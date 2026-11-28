@@ -761,6 +761,9 @@ What is left:
 
 ## Known rough edges
 
+- A read-only token may call `mental_model_list`, `_get`, `_search` and
+  `_history` over MCP (not yet released); before that every mental-model tool was
+  refused there, although REST already allowed the reads.
 - Mental models have per-model settings (`auto_refresh`, interval, `source_tags`,
   `source_types`, `source_limit`) and a history of 50 replaced versions (migration
   `00064`, not yet released). Staleness still follows every memory in the scope,

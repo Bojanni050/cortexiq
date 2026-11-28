@@ -1649,6 +1649,12 @@ var readOnlyTools = map[string]bool{
 	"list_jobs":              true,
 	"trace_causal_chain":     true,
 	"memory_stats":           true,
+	// Reading mental models only; create, update, refresh, clear and delete
+	// stay on the refused side.
+	"mental_model_list":    true,
+	"mental_model_get":     true,
+	"mental_model_search":  true,
+	"mental_model_history": true,
 }
 
 // readOnlyMCP rejects tools/call requests for mutating tools when the token is
