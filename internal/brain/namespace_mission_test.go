@@ -63,7 +63,11 @@ func TestIntegrationNamespaceMissionsAndDirectives(t *testing.T) {
 	}
 
 	// A child namespace inherits both.
-	if _, err := e.b.Reflect(e.ctx, "how do we deploy?", ReflectOptions{Namespaces: []string{e.ns + "/child"}}); err != nil {
+	inheriting := e.ns + "/child"
+	if _, err := e.b.CreateNamespace(e.ctx, inheriting, "child", ""); err != nil {
+		t.Fatalf("CreateNamespace: %v", err)
+	}
+	if _, err := e.b.Reflect(e.ctx, "how do we deploy?", ReflectOptions{Namespaces: []string{inheriting}}); err != nil {
 		t.Fatalf("Reflect: %v", err)
 	}
 	if !strings.Contains(e.r.chatSystem, "support the on-call engineer") ||
