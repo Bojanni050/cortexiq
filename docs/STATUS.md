@@ -761,6 +761,15 @@ What is left:
 
 ## Known rough edges
 
+- Namespaces have four text settings in `namespace_configs` (no migration, not
+  yet released): `consolidation.fact_mission` (fact extraction),
+  `consolidation.pattern_mission` (patterns), `reflect.mission` and
+  `reflect.directives` (hard rules for reflect and therefore mental models). The
+  nearest namespace wins, so a child's directives replace the parent's instead of
+  adding to them; an empty string switches an inherited text off. A reflect takes
+  them from the namespaces it names, not from their descendants. Changing them
+  does not reprocess old episodes or mark mental models stale. Directives are
+  prompt instructions, not an enforced filter.
 - A read-only token may call `mental_model_list`, `_get`, `_search` and
   `_history` over MCP (not yet released); before that every mental-model tool was
   refused there, although REST already allowed the reads.

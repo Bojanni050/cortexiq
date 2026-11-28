@@ -122,6 +122,10 @@ type Config struct {
 	// spends a reasoner call plus a critic call per proposal, and a deployment
 	// that wants memory to have opinions should say so.
 	HypothesisAutoPropose bool
+	// factMission and patternMission are per namespace only, so they have no
+	// process-wide setting; namespaceRunConfig fills them.
+	factMission    string
+	patternMission string
 	// HypothesisMaxProposals caps proposals per namespace per run. Zero means two.
 	HypothesisMaxProposals int
 	// RelationshipBatchSize is how many facts go into one relationship-extraction call.

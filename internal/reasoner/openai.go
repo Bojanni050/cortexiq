@@ -444,7 +444,7 @@ func (o *OpenAI) ReasonStructured(ctx context.Context, texts []string, subject s
 
 	msgs := []openai.ChatCompletionMessageParamUnion{
 		openai.SystemMessage(systemPrompt),
-		openai.UserMessage(structuredPrompt(texts, subject)),
+		openai.UserMessage(structuredPrompt(texts, subject) + missionBlock(ctx)),
 	}
 
 	const attempts = 2
@@ -664,7 +664,7 @@ func (o *OpenAI) ReasonPatterns(ctx context.Context, facts []models.Fact, relati
 		relLines = append(relLines, fmt.Sprintf("[Rel %d] %s --%s--> %s (confidence: %.2f)", r.ID, r.FromEntity, r.RelationType, r.ToEntity, r.Confidence))
 	}
 
-	prompt := patternPrompt(strings.Join(factLines, "\n"), strings.Join(relLines, "\n"))
+	prompt := patternPrompt(strings.Join(factLines, "\n"), strings.Join(relLines, "\n")) + missionBlock(ctx)
 
 	msgs := []openai.ChatCompletionMessageParamUnion{
 		openai.SystemMessage(patternSystemPrompt),

@@ -92,7 +92,7 @@ func (o *OpenAI) ReasonShapes(ctx context.Context, candidates []ShapeCandidate) 
 
 	msgs := []openai.ChatCompletionMessageParamUnion{
 		openai.SystemMessage(shapeSystemPrompt),
-		openai.UserMessage(shapePrompt(candidates)),
+		openai.UserMessage(shapePrompt(candidates) + missionBlock(ctx)),
 	}
 
 	var raw string

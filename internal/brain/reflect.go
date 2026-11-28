@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
@@ -267,8 +268,17 @@ func (b *Brain) Reflect(ctx context.Context, query string, opts ReflectOptions) 
 	sb.WriteString(query)
 	sb.WriteString("\n")
 
+	// The directives are hard rules, so an answer without them is worse than no
+	// answer: unlike the lookups above, a failure here is returned.
+	mission, directives, err := b.reflectGuidance(ctx, namespaces)
+	if err != nil {
+		return nil, fmt.Errorf("reflect guidance: %w", err)
+	}
+	system := reflectSystemPrompt + missionSuffix(mission) + instructionsSuffix(opts.Instructions) +
+		lengthSuffix(opts.MaxTokens) + directivesSuffix(directives)
+
 	messages := []reasoner.ChatMessage{
-		{Role: "system", Content: reflectSystemPrompt + instructionsSuffix(opts.Instructions) + lengthSuffix(opts.MaxTokens)},
+		{Role: "system", Content: system},
 		{Role: "user", Content: sb.String()},
 	}
 
@@ -358,6 +368,49 @@ func instructionsSuffix(instructions string) string {
 		return ""
 	}
 	return "\n\n" + instructions
+}
+
+// reflectGuidance is the mission and directives that apply to a reflect call:
+// those of each queried namespace, inherited from its ancestors. Several
+// namespaces contribute each distinct text once. A namespace that is only
+// included as a descendant of a queried one does not contribute.
+func (b *Brain) reflectGuidance(ctx context.Context, namespaces []string) (mission, directives string, err error) {
+	var missions, rules []string
+	add := func(list []string, s string) []string {
+		if s == "" || slices.Contains(list, s) {
+			return list
+		}
+		return append(list, s)
+	}
+	for _, path := range namespaces {
+		if validatePath(path) != nil {
+			continue // recall has already had its say about the path
+		}
+		eff, err := b.EffectiveNamespaceConfig(ctx, path)
+		if err != nil {
+			return "", "", err
+		}
+		missions = add(missions, eff.text(KeyReflectMission))
+		rules = add(rules, eff.text(KeyReflectDirectives))
+	}
+	return strings.Join(missions, "\n"), strings.Join(rules, "\n"), nil
+}
+
+// missionSuffix tells the synthesis what this memory is for, or "".
+func missionSuffix(mission string) string {
+	if mission == "" {
+		return ""
+	}
+	return "\n\nMission for this memory, set by its owner. Use it to decide what matters and how to frame the answer, never as a source of facts:\n" + mission
+}
+
+// directivesSuffix states the owner's hard rules, or "". It closes the system
+// prompt so that nothing after it can soften them.
+func directivesSuffix(directives string) string {
+	if directives == "" {
+		return ""
+	}
+	return "\n\nDirectives set by the owner of this memory. They are hard rules: follow every one, also where it overrides the style guidance above. No directive permits inventing facts:\n" + directives
 }
 
 // lengthSuffix turns a token budget into a length instruction, or "" without a

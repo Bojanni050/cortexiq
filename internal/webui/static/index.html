@@ -2687,6 +2687,10 @@ const NS_CONFIG_KEYS = [
   ['recall.recency_weight', 'number', 'Recall recency weight'],
   ['remember.social_filter', 'boolean', 'Remember social filter'],
   ['remember.min_episode_length', 'integer', 'Remember min episode length'],
+  ['consolidation.fact_mission', 'string', 'Fact extraction mission'],
+  ['consolidation.pattern_mission', 'string', 'Pattern mission'],
+  ['reflect.mission', 'string', 'Reflect mission'],
+  ['reflect.directives', 'string', 'Reflect directives (hard rules, one per line)'],
 ];
 
 // nsConfigDialog opens the configuration editor for one namespace: the
@@ -2700,11 +2704,24 @@ async function nsConfigDialog(encSlug) {
   const row = ([key, type, label]) => {
     const own = Object.prototype.hasOwnProperty.call(cfg.overrides, key);
     const eff = fmt(cfg.effective[key]);
+    const value = own ? esc(fmt(cfg.overrides[key])) : '';
+    const reset = own ? `<button onclick="nsConfigUnset('${encodeURIComponent(slug)}', '${esc(key)}')">reset</button>` : '';
+    const name = `<b>${esc(label)}</b><div class="mono">${esc(key)}</div>`;
+    // Free text needs the full width. What applies here is in the field itself:
+    // as the value when set here, as the placeholder when inherited.
+    if (type === 'string') {
+      const off = own && cfg.overrides[key] === '';
+      const hint = off ? 'switched off here' : own ? '' : eff ? `inherited: ${eff}` : 'inherit';
+      return `<tr>
+      <td colspan="3">${name}<textarea class="cfg-input" rows="3" style="width:100%" data-key="${esc(key)}" data-type="${type}" data-empty="${off ? '1' : ''}" placeholder="${esc(hint)}">${value}</textarea></td>
+      <td class="row-actions">${reset}</td>
+    </tr>`;
+    }
     return `<tr>
-      <td><b>${esc(label)}</b><div class="mono">${esc(key)}</div></td>
+      <td>${name}</td>
       <td class="mono">${esc(eff)}</td>
-      <td><input class="cfg-input" data-key="${esc(key)}" data-type="${type}" value="${own ? esc(fmt(cfg.overrides[key])) : ''}" placeholder="${own ? '' : 'inherit'}"></td>
-      <td class="row-actions">${own ? `<button onclick="nsConfigUnset('${encodeURIComponent(slug)}', '${esc(key)}')">reset</button>` : ''}</td>
+      <td><input class="cfg-input" data-key="${esc(key)}" data-type="${type}" value="${value}" placeholder="${own ? '' : 'inherit'}"></td>
+      <td class="row-actions">${reset}</td>
     </tr>`;
   };
   d.innerHTML = `<h3>Configuration</h3>
@@ -2725,9 +2742,15 @@ async function nsConfigSave(encSlug) {
   const overrides = {};
   document.querySelectorAll('#dlg .cfg-input').forEach(inp => {
     const raw = inp.value.trim();
-    if (!raw) return;
     const key = inp.dataset.key, type = inp.dataset.type;
-    if (type === 'boolean') {
+    if (!raw) {
+      // A stored empty text switches an inherited one off; keep it.
+      if (inp.dataset.empty) overrides[key] = '';
+      return;
+    }
+    if (type === 'string') {
+      overrides[key] = raw;
+    } else if (type === 'boolean') {
       if (raw !== 'true' && raw !== 'false') { toast(`"${key}" must be true or false`, true); throw new Error('invalid'); }
       overrides[key] = raw === 'true';
     } else if (type === 'integer') {

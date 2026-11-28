@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/Bojanni050/cortexiq/internal/models"
 	"github.com/jackc/pgx/v5"
@@ -24,7 +26,17 @@ const (
 	KeyRecallRecencyWeight              = "recall.recency_weight"
 	KeyRememberSocialFilter             = "remember.social_filter"
 	KeyRememberMinEpisodeLength         = "remember.min_episode_length"
+	// The missions and directives are free text written into reasoner prompts.
+	// An empty string is a real override: it switches an inherited one off.
+	KeyConsolidationFactMission    = "consolidation.fact_mission"
+	KeyConsolidationPatternMission = "consolidation.pattern_mission"
+	KeyReflectMission              = "reflect.mission"
+	KeyReflectDirectives           = "reflect.directives"
 )
+
+// maxNamespaceConfigTextLength bounds a text override. It is added to every
+// prompt of its stage, so it is paid for on every call.
+const maxNamespaceConfigTextLength = 4000
 
 // namespaceConfigKeyTypes maps every known key to its expected JSON type.
 // Used by validateNamespaceConfigOverrides to reject unknown keys and wrong
@@ -39,6 +51,15 @@ var namespaceConfigKeyTypes = map[string]string{
 	KeyRecallRecencyWeight:              "number",
 	KeyRememberSocialFilter:             "boolean",
 	KeyRememberMinEpisodeLength:         "integer",
+	KeyConsolidationFactMission:         "string",
+	KeyConsolidationPatternMission:      "string",
+	KeyReflectMission:                   "string",
+	KeyReflectDirectives:                "string",
+}
+
+// NamespaceConfigKeyType returns the JSON type of a known key, or "".
+func NamespaceConfigKeyType(key string) string {
+	return namespaceConfigKeyTypes[key]
 }
 
 // KnownNamespaceConfigKeys returns the sorted list of valid override keys.
@@ -76,6 +97,14 @@ func validateNamespaceConfigOverrides(overrides map[string]any) error {
 		case "boolean":
 			if _, ok := v.(bool); !ok {
 				return fmt.Errorf("brain: namespace config %q must be a boolean, got %T", k, v)
+			}
+		case "string":
+			s, ok := v.(string)
+			if !ok {
+				return fmt.Errorf("brain: namespace config %q must be a string, got %T", k, v)
+			}
+			if utf8.RuneCountInString(s) > maxNamespaceConfigTextLength {
+				return fmt.Errorf("brain: namespace config %q may be at most %d characters", k, maxNamespaceConfigTextLength)
 			}
 		}
 	}
@@ -132,8 +161,17 @@ func (e *EffectiveNamespaceConfig) get(key string) any {
 		return e.defaults.SocialFilter
 	case KeyRememberMinEpisodeLength:
 		return e.defaults.MinEpisodeLength
+	case KeyConsolidationFactMission, KeyConsolidationPatternMission,
+		KeyReflectMission, KeyReflectDirectives:
+		return ""
 	}
 	return nil
+}
+
+// text is a free-text override, trimmed; "" when nothing is set.
+func (e *EffectiveNamespaceConfig) text(key string) string {
+	s, _ := e.overrides[key].(string)
+	return strings.TrimSpace(s)
 }
 
 // SimilarityThreshold is the consolidation clustering threshold for this namespace.
@@ -227,6 +265,8 @@ func (b *Brain) namespaceRunConfig(ctx context.Context, nsID int64) Config {
 	cfg.BatchSize = eff.BatchSize()
 	cfg.MaxLLMCallsPerRun = eff.MaxLLMCallsPerRun()
 	cfg.MinEpisodeLength = eff.MinEpisodeLength()
+	cfg.factMission = eff.text(KeyConsolidationFactMission)
+	cfg.patternMission = eff.text(KeyConsolidationPatternMission)
 	return cfg
 }
 

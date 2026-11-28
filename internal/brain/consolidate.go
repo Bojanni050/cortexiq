@@ -437,7 +437,7 @@ func (b *Brain) consolidateEpisodesToFacts(ctx context.Context, nsID int64, cp *
 			}
 		}
 
-		facts, err := b.reasoner.ReasonStructured(ctx, texts, subject)
+		facts, err := b.reasoner.ReasonStructured(reasoner.WithMission(ctx, nsCfg.factMission), texts, subject)
 		llmCalls++
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("reason structured: %v", err))
@@ -1207,7 +1207,8 @@ func (b *Brain) consolidateToPatterns(ctx context.Context, nsID int64, cp *model
 	}
 
 	// Call reasoner for pattern extraction
-	patterns, err := b.reasoner.ReasonPatterns(ctx, facts, rels)
+	mission := b.namespaceRunConfig(ctx, nsID).patternMission
+	patterns, err := b.reasoner.ReasonPatterns(reasoner.WithMission(ctx, mission), facts, rels)
 	llmCalls++
 	if err != nil {
 		errs = append(errs, fmt.Sprintf("reason patterns: %v", err))

@@ -76,8 +76,8 @@ func namespaceConfigGetCmd(ctx context.Context, cmd *cli.Command) error {
 }
 
 // namespaceConfigSetCmd replaces the namespace's own overrides. Key/value
-// pairs are given as key=value; numbers and booleans are parsed, everything
-// else is stored as a string.
+// pairs are given as key=value; text keys keep the value as typed, for the
+// others numbers and booleans are parsed.
 func namespaceConfigSetCmd(ctx context.Context, cmd *cli.Command) error {
 	slug := cmd.Args().First()
 	if slug == "" {
@@ -89,7 +89,11 @@ func namespaceConfigSetCmd(ctx context.Context, cmd *cli.Command) error {
 		if !ok {
 			return fmt.Errorf("override must be key=value, got %q", pair)
 		}
-		overrides[k] = parseConfigValue(v)
+		if brain.NamespaceConfigKeyType(k) == "string" {
+			overrides[k] = v
+		} else {
+			overrides[k] = parseConfigValue(v)
+		}
 	}
 	bc := getBootstrap(cmd)
 	if err := bc.Brain.SetNamespaceConfig(ctx, slug, overrides); err != nil {

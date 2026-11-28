@@ -106,6 +106,7 @@ func (b *Brain) consolidateToShapePatterns(ctx context.Context, nsID int64) (cou
 		log.Printf("shape sweep: no samples for namespace %d: %v", nsID, err)
 	}
 
+	mission := b.namespaceRunConfig(ctx, nsID).patternMission
 	for start := 0; start < len(clusters); start += shapeBatch {
 		end := start + shapeBatch
 		if end > len(clusters) {
@@ -152,7 +153,7 @@ func (b *Brain) consolidateToShapePatterns(ctx context.Context, nsID int64) (cou
 			}
 		}
 
-		statements, err := b.reasoner.ReasonShapes(ctx, candidates)
+		statements, err := b.reasoner.ReasonShapes(reasoner.WithMission(ctx, mission), candidates)
 		llmCalls++
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("reason shapes: %v", err))

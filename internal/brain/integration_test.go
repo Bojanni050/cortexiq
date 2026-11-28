@@ -75,12 +75,17 @@ type fakeReasoner struct {
 	failurePats     []*reasoner.FailurePatternResult             // what ReasonFailurePatterns returns
 	goalAssess      []*reasoner.GoalProgressAssessment           // what ReasonGoalProgress returns
 	chatCalls       int
+	chatSystem      string   // system prompt of the last Chat call
+	missions        []string // mission carried by each ReasonStructured call
 }
 
 // Chat returns the canned chatAnswer, or a default grounded answer.
 func (r *fakeReasoner) Chat(_ context.Context, messages []reasoner.ChatMessage) (string, error) {
 	r.mu.Lock()
 	r.chatCalls++
+	if len(messages) > 0 && messages[0].Role == "system" {
+		r.chatSystem = messages[0].Content
+	}
 	r.mu.Unlock()
 	if r.chatAnswer != "" {
 		return r.chatAnswer, nil
@@ -90,9 +95,10 @@ func (r *fakeReasoner) Chat(_ context.Context, messages []reasoner.ChatMessage) 
 
 // ReasonStructured fakes the synthesis: the text is split on " || " into one fact
 // per part, and the text "NOFACT" yields no facts at all.
-func (r *fakeReasoner) ReasonStructured(_ context.Context, texts []string, subject string) ([]*reasoner.StructuredFact, error) {
+func (r *fakeReasoner) ReasonStructured(ctx context.Context, texts []string, subject string) ([]*reasoner.StructuredFact, error) {
 	r.mu.Lock()
 	r.subjects = append(r.subjects, subject)
+	r.missions = append(r.missions, reasoner.MissionFrom(ctx))
 	r.mu.Unlock()
 	if texts[0] == "NOFACT" {
 		return nil, nil
