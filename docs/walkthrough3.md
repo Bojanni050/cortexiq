@@ -161,3 +161,9 @@ Vervolg op [walkthrough2.md](walkthrough2.md), dat na 1000 regels is afgesloten.
 - Conclusions: `cortexiq-deploy <versie>` doet ophalen, stoppen, back-up, tag, starten en controleren. Vóór de tag-wissel zet het bij een fout de oude versie terug; daarna niet, omdat een migratie de database al kan hebben veranderd. Geïnstalleerd in `/usr/local/bin`, omdat een los bestand in de checkout een latere sync kan blokkeren. Geen automatische uitrol vanuit GitHub: dat vraagt een SSH-sleutel van de VPS in GitHub.
 - Actions: nieuw `scripts/deploy-prod.sh`; `scripts/backup-prod.sh` (elke `docker compose`-aanroep leest `/dev/null`); `docs/STATUS.md`; op `strato-vps` `/usr/local/bin/cortexiq-deploy`; validated: zeven scenario's met nagebootste docker en curl, op de server alleen de controle met de draaiende versie (`0.1.100`, niets gewijzigd). Een echte uitrol met het script is nog niet gedaan; de herstelde `backup-prod.sh` komt pas met de volgende release op de server.
 
+## 2026-11-28 (ontwerp delta-bijwerken van mental models)
+
+- Findings: een verversing schrijft het model altijd helemaal opnieuw. Bij het nalezen bleek ook dat een purge de huidige tekst van een model niet aanraakt, alleen de historie.
+- Conclusions: ontwerp met bewerkingen per sectie, optellende `based_on` en periodieke volledige verversing. Voorgestelde volgorde: eerst het purge-gat, dan overslaan zonder relevante wijziging, pas daarna delta, en alleen als meting dat rechtvaardigt.
+- Actions: nieuw `docs/design-mental-model-delta.md`; `docs/STATUS.md`; geen codewijziging. Niet gevalideerd: het purge-gat is uit de code gelezen, niet met een test aangetoond.
+

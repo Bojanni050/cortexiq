@@ -781,6 +781,10 @@ What is left:
 - A read-only token may call `mental_model_list`, `_get`, `_search` and
   `_history` over MCP (since `v0.1.100`); before that every mental-model tool was
   refused there, although REST already allowed the reads.
+- A purge erases the mental-model history written from the purged memory, but not
+  the model's current content: that is only marked stale and stays readable until
+  a refresh replaces it. See [design-mental-model-delta](design-mental-model-delta.md),
+  which also designs delta refresh (not built).
 - Mental models have per-model settings (`auto_refresh`, interval, `source_tags`,
   `source_types`, `source_limit`) and a history of 50 replaced versions (migration
   `00064`, since `v0.1.100`). Staleness still follows every memory in the scope,
