@@ -271,6 +271,14 @@ checkpoint moves on instead of freezing the namespace.
   defeated sticky; `overflow-x: clip` restores it. On screens wider than 1600px
   the context column starts at 600px instead of 432 — a starting width, since a
   saved width always wins and the grip still reaches the 320px floor.
+- Deploying, short form (since 2026-11-28): publish the release, wait for the
+  Release workflow, then `ssh strato-vps cortexiq-deploy <version>`. That is
+  `scripts/deploy-prod.sh`, installed in `/usr/local/bin` because
+  `cortexiq-sync-checkout` (path unit on `.env`, plus a weekly timer) moves
+  `/opt/cortexiq` to the deployed tag. The copy there does not update itself:
+  reinstall it with `install -m 755` after changing the script. It does not edit
+  `docker-compose.prod.yml`, so a new environment variable still has to be added
+  by hand. What it does is described below.
 - Deploying: production pulls the image CI built —
   `ghcr.io/bojanni050/cortexiq:${CORTEXIQ_IMAGE_TAG}`. To deploy, bump
   `CORTEXIQ_IMAGE_TAG` in `/opt/cortexiq/.env` to the new release and run

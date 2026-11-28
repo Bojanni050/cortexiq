@@ -28,16 +28,19 @@ verify="/tmp/cortexiq-verify-$$.dump"
 
 echo "Creating $backup"
 docker compose -f "$COMPOSE_FILE" exec -T postgres \
-  pg_dump -U "$DB_USER" -d "$DB_NAME" -Fc > "$backup"
+  pg_dump -U "$DB_USER" -d "$DB_NAME" -Fc > "$backup" </dev/null
+
+# Every docker compose call reads /dev/null: exec -T reads stdin and would
+# swallow the rest of a script that is being piped into the shell.
 
 # A dump that pg_dump could not finish would be empty or unreadable; fail loudly.
 test -s "$backup"
 
 # Verify by reading the dump inside the container. Piping it in via stdin is
 # avoided on purpose: cat then receives SIGPIPE and pipefail aborts the script.
-docker compose -f "$COMPOSE_FILE" cp "$backup" "postgres:$verify" >/dev/null
-docker compose -f "$COMPOSE_FILE" exec -T postgres pg_restore --list "$verify" > "$backup.toc"
-docker compose -f "$COMPOSE_FILE" exec -T postgres rm -f "$verify"
+docker compose -f "$COMPOSE_FILE" cp "$backup" "postgres:$verify" >/dev/null </dev/null
+docker compose -f "$COMPOSE_FILE" exec -T postgres pg_restore --list "$verify" > "$backup.toc" </dev/null
+docker compose -f "$COMPOSE_FILE" exec -T postgres rm -f "$verify" </dev/null
 sha256sum "$backup" > "$backup.sha256"
 
 # Off-box copy is optional but strongly recommended: a backup on the same disk

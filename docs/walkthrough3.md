@@ -154,3 +154,10 @@ Vervolg op [walkthrough2.md](walkthrough2.md), dat na 1000 regels is afgesloten.
 - Findings: productie stond op `v0.1.99` (schema 63); main had fase 1, fase 2, de leesrechten, de `max_tokens`-fix, de live Runs-status en de PPR-unie-vlag (uit).
 - Conclusions: één release met de vaste volgorde: image ophalen, app stoppen, geverifieerde dump, tag ophogen, `up -d`, controleren. Bij het uitvoeren via een heredoc over ssh slokte `docker compose exec -T` in het back-upscript de rest van het script op; de app stond daardoor iets langer stil en is daarna met een tweede opdracht gestart.
 - Actions: release `v0.1.100`; op `strato-vps` `CORTEXIQ_IMAGE_TAG=0.1.100`; `docs/STATUS.md`; validated: versie `v0.1.100`/`531f383`, schema 64, tabel `mental_model_versions` aanwezig, 3 mental models met de standaardinstellingen, `/ui/` 200, API en MCP 401 zonder token, geen fouten in de eerste logregels. De nieuwe functies zijn niet op productie uitgeprobeerd.
+
+## 2026-11-28 (uitrol als één opdracht)
+
+- Findings: de uitrol bestond uit losse handmatige stappen en bleef vandaag halverwege hangen, omdat `docker compose exec -T` in `backup-prod.sh` stdin opslokte. Op de server bleek `cortexiq-sync-checkout` de map `/opt/cortexiq` op de tag uit `.env` te houden.
+- Conclusions: `cortexiq-deploy <versie>` doet ophalen, stoppen, back-up, tag, starten en controleren. Vóór de tag-wissel zet het bij een fout de oude versie terug; daarna niet, omdat een migratie de database al kan hebben veranderd. Geïnstalleerd in `/usr/local/bin`, omdat een los bestand in de checkout een latere sync kan blokkeren. Geen automatische uitrol vanuit GitHub: dat vraagt een SSH-sleutel van de VPS in GitHub.
+- Actions: nieuw `scripts/deploy-prod.sh`; `scripts/backup-prod.sh` (elke `docker compose`-aanroep leest `/dev/null`); `docs/STATUS.md`; op `strato-vps` `/usr/local/bin/cortexiq-deploy`; validated: zeven scenario's met nagebootste docker en curl, op de server alleen de controle met de draaiende versie (`0.1.100`, niets gewijzigd). Een echte uitrol met het script is nog niet gedaan; de herstelde `backup-prod.sh` komt pas met de volgende release op de server.
+
