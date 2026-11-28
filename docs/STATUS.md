@@ -4,16 +4,16 @@ Living page: what this build is, what is switched on, and what is still open.
 For the dated snapshot it replaces, see [handoff-2026-10-18](handoff-2026-10-18.md) —
 that file is history and is deliberately not updated.
 
-Last updated: 2026-11-23, `v0.1.99` is the last deploy.
+Last updated: 2026-11-28, `v0.1.100` is the last deploy.
 
 ## Build
 
 | | |
 |---|---|
-| Latest release | `v0.1.99`, 2026-11-23 |
-| Release commit | `f9773e0` |
+| Latest release | `v0.1.100`, 2026-11-28 |
+| Release commit | `531f383` |
 | Every release | tagged and published; `gh release list` is the authoritative list |
-| Schema | `goose_db_version` reads `63`; migrations are append-only |
+| Schema | `goose_db_version` reads `64`; migrations are append-only |
 | How to check | `docker compose exec -T cortexiq /cortexiq version` — the image has no shell and `cortexiq` is not on `PATH`, so the absolute path matters |
 
 A binary built from a working tree reports `cortexiq dev (built from source)`.
@@ -761,8 +761,8 @@ What is left:
 
 ## Known rough edges
 
-- Namespaces have four text settings in `namespace_configs` (no migration, not
-  yet released): `consolidation.fact_mission` (fact extraction),
+- Namespaces have four text settings in `namespace_configs` (no migration, since
+  `v0.1.100`): `consolidation.fact_mission` (fact extraction),
   `consolidation.pattern_mission` (patterns), `reflect.mission` and
   `reflect.directives` (hard rules for reflect and therefore mental models). The
   nearest namespace wins, so a child's directives replace the parent's instead of
@@ -771,15 +771,15 @@ What is left:
   does not reprocess old episodes or mark mental models stale. Directives are
   prompt instructions, not an enforced filter.
 - A read-only token may call `mental_model_list`, `_get`, `_search` and
-  `_history` over MCP (not yet released); before that every mental-model tool was
+  `_history` over MCP (since `v0.1.100`); before that every mental-model tool was
   refused there, although REST already allowed the reads.
 - Mental models have per-model settings (`auto_refresh`, interval, `source_tags`,
   `source_types`, `source_limit`) and a history of 50 replaced versions (migration
-  `00064`, not yet released). Staleness still follows every memory in the scope,
+  `00064`, since `v0.1.100`). Staleness still follows every memory in the scope,
   so a filtered model can refresh without anything relevant having changed.
 - A mental model's `max_tokens` is a length instruction in the prompt (half a word
   per token), not the API's `max_tokens`, so a model can overshoot it. Until
-  2026-11-28 the value had no effect at all (not yet released).
+  2026-11-28 the value had no effect at all (fixed in `v0.1.100`).
 - No semantic versioning history before `v0.1.0`, so nothing can depend on
   "the API as of v0.x".
 - A row without an embedding stops the whole namespace run: scanning it into a
@@ -856,5 +856,6 @@ What is left:
 
 - 2026-11-19: `v0.1.94` uitgerold (a1d995c) met de context van een term op het Clean-up-scherm. Geen migratie of nieuwe omgevingsvariabele. Back-ups: `.env.bak-pre0.1.94`, geverifieerde dump `backups/cortexiq-20261119T104711Z.dump` (genomen direct na de uitrol; er is geen migratie, dus de database was identiek). De eerste dump van deze uitrol is verwijderd omdat mijn eigen `head -1` het script afbrak voor de verificatie.
 
+- 2026-11-28: `v0.1.100` uitgerold (531f383) met mental-model-instellingen en historie, missies en directives per namespace, leesrechten voor alleen-lezen tokens en de live Runs-status. Migratie `00064` toegepast (schema 64). Back-ups: `.env.bak-pre0.1.100`, geverifieerde dump `backups/cortexiq-20261128T204622Z.dump` (78 MB, checksum OK, genomen met de app-containers gestopt). Les: voer de stappen niet als `ssh ... bash -s <<EOF` uit, want `docker compose exec -T` in `backup-prod.sh` leest de rest van het script van stdin op en de app blijft dan stil staan; geef `</dev/null` mee of kopieer het script eerst.
 - 2026-11-20: `v0.1.95` uitgerold (427a952) met de Bulk-knop op het Clean-up-scherm (per groep blijft de spelling met de meeste feiten; één dry-run-totaal, één bevestiging). Geen migratie of nieuwe omgevingsvariabele. Server `strato-vps`, `/opt/cortexiq`. Back-ups: `.env.bak-pre0.1.95`, geverifieerde dump `backups/cortexiq-20261120T182145Z.dump` (64 MB, checksum OK, genomen met de app-containers gestopt). De knop is niet in de draaiende UI geprobeerd (de UI vraagt inloggen).
 - 2026-11-23: de consolidatie leest de modelbindings nu vóór elke run opnieuw uit de database (`Context.ReloadModelBindings`, alleen toegepast als reasoner/triage/critic, provider, base-URL of key veranderd is). Aanleiding: een binding die in het dashboard werd gewisseld bereikte het `cortexiq`-proces (mcp, met consolidatie) pas na een herstart, waardoor Hopscotch nog werd aangeroepen en 402 gaf. Nog niet uitgerold; productie is op `v0.1.98` en het `cortexiq`-proces is op 2026-11-23 07:19 UTC handmatig herstart. Een in het dashboard gewist binding blijft tot de volgende herstart op het huidige model staan.

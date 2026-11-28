@@ -148,3 +148,9 @@ Vervolg op [walkthrough2.md](walkthrough2.md), dat na 1000 regels is afgesloten.
 - Findings: een alleen-lezen token kreeg over MCP een 403 op elke mental-model-tool, ook op lijst, ophalen en zoeken, terwijl REST die leesacties al toestond.
 - Conclusions: `mental_model_list`, `_get`, `_search` en `_history` toegevoegd aan `readOnlyTools`; ze schrijven niets (zoeken kost wel een embedding-aanroep, net als recall). Aanmaken, bijwerken, verversen, legen en verwijderen blijven geweigerd. Die weigering komt alleen van deze poort en `readOnlyWeb`: de mental-model-functies in `brain` hebben zelf geen `requireWrite`.
 - Actions: `cmd/cli/mcp.go`, `cmd/cli/mcp_readonly_test.go`, `docs/STATUS.md`; validated met `go test ./cmd/cli`.
+
+## 2026-11-28 (release en uitrol v0.1.100)
+
+- Findings: productie stond op `v0.1.99` (schema 63); main had fase 1, fase 2, de leesrechten, de `max_tokens`-fix, de live Runs-status en de PPR-unie-vlag (uit).
+- Conclusions: één release met de vaste volgorde: image ophalen, app stoppen, geverifieerde dump, tag ophogen, `up -d`, controleren. Bij het uitvoeren via een heredoc over ssh slokte `docker compose exec -T` in het back-upscript de rest van het script op; de app stond daardoor iets langer stil en is daarna met een tweede opdracht gestart.
+- Actions: release `v0.1.100`; op `strato-vps` `CORTEXIQ_IMAGE_TAG=0.1.100`; `docs/STATUS.md`; validated: versie `v0.1.100`/`531f383`, schema 64, tabel `mental_model_versions` aanwezig, 3 mental models met de standaardinstellingen, `/ui/` 200, API en MCP 401 zonder token, geen fouten in de eerste logregels. De nieuwe functies zijn niet op productie uitgeprobeerd.
