@@ -201,6 +201,9 @@ func (b *Brain) ClearMentalModel(ctx context.Context, id int64) (*models.MentalM
 	}
 	defer tx.Rollback(ctx)
 
+	if err := lockMentalModelSources(ctx, tx, id, models.BasedOn{}); err != nil {
+		return nil, err
+	}
 	if err := archiveMentalModelContent(ctx, tx, id, "", "clear"); err != nil {
 		return nil, err
 	}
@@ -223,6 +226,50 @@ func (b *Brain) ClearMentalModel(ctx context.Context, id int64) (*models.MentalM
 		return nil, fmt.Errorf("clear mental model: commit: %w", err)
 	}
 	return &m, nil
+}
+
+// lockMentalModelSources holds, until tx ends, the memories behind a model's
+// current content and behind the content about to replace it, so a purge cannot
+// pass between reading them and writing. It fails with
+// ErrMentalModelSourcePurged when a source of the new content is already gone.
+// Episodes are locked before facts, the order PurgeEpisode takes them in.
+func lockMentalModelSources(ctx context.Context, tx pgx.Tx, id int64, next models.BasedOn) error {
+	var current models.BasedOn
+	if id != 0 {
+		var raw []byte
+		err := tx.QueryRow(ctx, `SELECT based_on FROM mental_models WHERE id = $1`, id).Scan(&raw)
+		if err != nil && err != pgx.ErrNoRows {
+			return fmt.Errorf("lock mental model sources: %w", err)
+		}
+		if len(raw) > 0 {
+			if err := json.Unmarshal(raw, &current); err != nil {
+				return fmt.Errorf("lock mental model sources: decode based_on: %w", err)
+			}
+		}
+	}
+	// table and query are constants of this package, never caller input.
+	for _, src := range []struct {
+		query     string
+		old, next []int64
+	}{
+		{`SELECT id FROM episodes WHERE id = ANY($1) ORDER BY id FOR SHARE`, current.Episodes, next.Episodes},
+		{`SELECT id FROM facts WHERE id = ANY($1) ORDER BY id FOR SHARE`, current.Facts, next.Facts},
+	} {
+		rows, err := tx.Query(ctx, src.query, append(slices.Clone(src.old), src.next...))
+		if err != nil {
+			return fmt.Errorf("lock mental model sources: %w", err)
+		}
+		found, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		if err != nil {
+			return fmt.Errorf("lock mental model sources: %w", err)
+		}
+		for _, want := range src.next {
+			if !slices.Contains(found, want) {
+				return ErrMentalModelSourcePurged
+			}
+		}
+	}
+	return nil
 }
 
 // archiveMentalModelContent stores the content that is about to be replaced by
@@ -254,9 +301,28 @@ func archiveMentalModelContent(ctx context.Context, tx pgx.Tx, id int64, next, r
 	return nil
 }
 
-// purgeMentalModelVersions deletes the versions written from any of the given
-// memories. It runs inside the purge transaction.
-func purgeMentalModelVersions(ctx context.Context, tx pgx.Tx, factIDs, episodeIDs []int64) error {
+// purgeMentalModels erases what the models still hold of purged memories: the
+// current content of every model written from one of them is emptied, and so is
+// every such version in the history. An emptied model is stale, so a refresh
+// writes it again from what is left.
+//
+// It runs inside the purge transaction, after the memories are deleted. That
+// order matters: a refresh holds a lock on its sources until it commits, so the
+// delete waits for it and these statements then see what it wrote.
+func purgeMentalModels(ctx context.Context, tx pgx.Tx, factIDs, episodeIDs []int64) error {
+	// Soft-deleted models are included: their text is still stored.
+	if _, err := tx.Exec(ctx, `
+		UPDATE mental_models m
+		SET content = '', based_on = '{}'::jsonb, last_memory_seen_at = NULL,
+		    last_refresh_failed_at = NULL, last_refresh_error = NULL, updated_at = now()
+		WHERE EXISTS (
+		    SELECT 1 FROM jsonb_array_elements_text(coalesce(m.based_on->'facts', '[]'::jsonb)) AS ref(id)
+		    WHERE ref.id::bigint = ANY($1::bigint[]))
+		   OR EXISTS (
+		    SELECT 1 FROM jsonb_array_elements_text(coalesce(m.based_on->'episodes', '[]'::jsonb)) AS ref(id)
+		    WHERE ref.id::bigint = ANY($2::bigint[]))`, factIDs, episodeIDs); err != nil {
+		return fmt.Errorf("purge: empty mental models: %w", err)
+	}
 	if _, err := tx.Exec(ctx, `
 		DELETE FROM mental_model_versions v
 		WHERE EXISTS (

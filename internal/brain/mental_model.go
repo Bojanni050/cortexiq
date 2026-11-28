@@ -25,6 +25,9 @@ var (
 	// ErrMentalModelRefreshInFlight means this process is already synthesizing
 	// the model. Callers should retry later rather than queue a second LLM call.
 	ErrMentalModelRefreshInFlight = errors.New("brain: mental model refresh already in progress")
+	// ErrMentalModelSourcePurged means a memory was purged while the content
+	// was being written from it. Nothing is stored; run the refresh again.
+	ErrMentalModelSourcePurged = errors.New("brain: a source memory was purged during the synthesis")
 )
 
 // mentalModelInstructions steer the reflect call that writes a model. Reflect is
@@ -243,7 +246,8 @@ func (b *Brain) CreateMentalModel(ctx context.Context, opts CreateMentalModelOpt
 		return nil, fmt.Errorf("create mental model %q: %w", name, err)
 	}
 
-	basedOn, err := marshalBasedOn(basedOnFromSources(reflectResult.Sources))
+	sources := basedOnFromSources(reflectResult.Sources)
+	basedOn, err := marshalBasedOn(sources)
 	if err != nil {
 		return nil, err
 	}
@@ -253,8 +257,17 @@ func (b *Brain) CreateMentalModel(ctx context.Context, opts CreateMentalModelOpt
 		return nil, fmt.Errorf("embed mental model query: %w", err)
 	}
 
+	tx, err := b.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("insert mental model: begin: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if err := lockMentalModelSources(ctx, tx, 0, sources); err != nil {
+		return nil, fmt.Errorf("create mental model %q: %w", name, err)
+	}
+
 	var m models.MentalModel
-	err = scanMentalModel(&m, b.pool.QueryRow(ctx, `
+	err = scanMentalModel(&m, tx.QueryRow(ctx, `
 		INSERT INTO mental_models (namespace_id, name, source_query, content, embedding, embedding_model, tags, max_tokens, last_refreshed_at, last_refreshed_source_query, last_memory_seen_at, based_on,
 			auto_refresh, min_refresh_interval_seconds, source_tags, source_types, source_limit)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $3, $9, $10, $11, $12, $13, $14, $15)
@@ -264,6 +277,9 @@ func (b *Brain) CreateMentalModel(ctx context.Context, opts CreateMentalModelOpt
 		settings.AutoRefresh, settings.MinRefreshIntervalSeconds, settings.SourceTags, settings.SourceTypes, settings.SourceLimit))
 	if err != nil {
 		return nil, fmt.Errorf("insert mental model: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("insert mental model: commit: %w", err)
 	}
 	return &m, nil
 }
@@ -537,7 +553,8 @@ func (b *Brain) RefreshMentalModel(ctx context.Context, id int64) (*models.Menta
 		return nil, fmt.Errorf("refresh mental model %q: %w (existing content kept)", m.Name, err)
 	}
 
-	basedOn, err := marshalBasedOn(basedOnFromSources(reflectResult.Sources))
+	sources := basedOnFromSources(reflectResult.Sources)
+	basedOn, err := marshalBasedOn(sources)
 	if err != nil {
 		return nil, err
 	}
@@ -547,6 +564,9 @@ func (b *Brain) RefreshMentalModel(ctx context.Context, id int64) (*models.Menta
 		return nil, fmt.Errorf("update mental model: begin: %w", err)
 	}
 	defer tx.Rollback(ctx)
+	if err := lockMentalModelSources(ctx, tx, id, sources); err != nil {
+		return nil, fmt.Errorf("refresh mental model %q: %w", m.Name, err)
+	}
 	if err := archiveMentalModelContent(ctx, tx, id, reflectResult.Answer, "refresh"); err != nil {
 		return nil, err
 	}

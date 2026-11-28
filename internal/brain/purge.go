@@ -147,9 +147,6 @@ func (b *Brain) PurgeEpisode(ctx context.Context, episodeID int64, opts PurgeOpt
 	}
 	counts.Embeddings = int(tag.RowsAffected())
 
-	if err := purgeMentalModelVersions(ctx, tx, factTargetIDs(facts), []int64{episodeID}); err != nil {
-		return counts, err
-	}
 	if _, err := tx.Exec(ctx, `DELETE FROM facts WHERE id = ANY($1)`, factTargetIDs(facts)); err != nil {
 		return counts, fmt.Errorf("purge episode: delete derived facts: %w", err)
 	}
@@ -158,6 +155,9 @@ func (b *Brain) PurgeEpisode(ctx context.Context, episodeID int64, opts PurgeOpt
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM episodes WHERE id = $1`, episodeID); err != nil {
 		return counts, fmt.Errorf("purge episode: delete: %w", err)
+	}
+	if err := purgeMentalModels(ctx, tx, factTargetIDs(facts), []int64{episodeID}); err != nil {
+		return counts, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return counts, fmt.Errorf("purge episode: commit: %w", err)
@@ -211,11 +211,11 @@ func (b *Brain) PurgeFact(ctx context.Context, factID int64, opts PurgeOptions) 
 	if err := logPurge(ctx, tx, nsID, "facts", factID, opts, counts); err != nil {
 		return counts, err
 	}
-	if err := purgeMentalModelVersions(ctx, tx, []int64{factID}, nil); err != nil {
-		return counts, err
-	}
 	if _, err := tx.Exec(ctx, `DELETE FROM facts WHERE id = $1`, factID); err != nil {
 		return counts, fmt.Errorf("purge fact: delete: %w", err)
+	}
+	if err := purgeMentalModels(ctx, tx, []int64{factID}, nil); err != nil {
+		return counts, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return counts, fmt.Errorf("purge fact: commit: %w", err)
@@ -295,8 +295,8 @@ func (b *Brain) PurgeNamespace(ctx context.Context, slug string, opts PurgeOptio
 	if err := logPurge(ctx, tx, nsID, "namespaces", nsID, opts, counts); err != nil {
 		return counts, err
 	}
-	// A global mental model survives the namespace, but its history may quote
-	// from it.
+	// A global or parent mental model survives the namespace, but its text may
+	// quote from it. The ids are collected before the cascade removes the rows.
 	var factIDs, episodeIDs []int64
 	if err := tx.QueryRow(ctx,
 		`SELECT
@@ -305,15 +305,15 @@ func (b *Brain) PurgeNamespace(ctx context.Context, slug string, opts PurgeOptio
 	).Scan(&factIDs, &episodeIDs); err != nil {
 		return counts, fmt.Errorf("purge namespace: collect ids: %w", err)
 	}
-	if err := purgeMentalModelVersions(ctx, tx, factIDs, episodeIDs); err != nil {
-		return counts, err
-	}
 	// Everything else (facts, episodes, relationships, patterns, contexts,
 	// progress, contradictions, causal links, hypotheses, goals, failures,
 	// feedback, mental models, namespace config, retractions) hangs off the
 	// namespace with ON DELETE CASCADE.
 	if _, err := tx.Exec(ctx, `DELETE FROM namespaces WHERE id = $1`, nsID); err != nil {
 		return counts, fmt.Errorf("purge namespace: delete: %w", err)
+	}
+	if err := purgeMentalModels(ctx, tx, factIDs, episodeIDs); err != nil {
+		return counts, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return counts, fmt.Errorf("purge namespace: commit: %w", err)

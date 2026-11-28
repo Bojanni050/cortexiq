@@ -76,6 +76,7 @@ type fakeReasoner struct {
 	goalAssess      []*reasoner.GoalProgressAssessment           // what ReasonGoalProgress returns
 	chatCalls       int
 	chatSystem      string   // system prompt of the last Chat call
+	onChat          func()   // runs inside Chat, to interleave a write with a synthesis
 	missions        []string // mission carried by each ReasonStructured call
 }
 
@@ -86,7 +87,11 @@ func (r *fakeReasoner) Chat(_ context.Context, messages []reasoner.ChatMessage) 
 	if len(messages) > 0 && messages[0].Role == "system" {
 		r.chatSystem = messages[0].Content
 	}
+	hook := r.onChat
 	r.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 	if r.chatAnswer != "" {
 		return r.chatAnswer, nil
 	}

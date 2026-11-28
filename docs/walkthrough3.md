@@ -167,3 +167,9 @@ Vervolg op [walkthrough2.md](walkthrough2.md), dat na 1000 regels is afgesloten.
 - Conclusions: ontwerp met bewerkingen per sectie, optellende `based_on` en periodieke volledige verversing. Voorgestelde volgorde: eerst het purge-gat, dan overslaan zonder relevante wijziging, pas daarna delta, en alleen als meting dat rechtvaardigt.
 - Actions: nieuw `docs/design-mental-model-delta.md`; `docs/STATUS.md`; geen codewijziging. Niet gevalideerd: het purge-gat is uit de code gelezen, niet met een test aangetoond.
 
+## 2026-11-28 (purge leegt ook de huidige tekst van mental models)
+
+- Findings: een purge wiste de historie van een mental model, maar liet de huidige tekst staan; die bleef leesbaar tot een verversing, en met automatisch verversen uit onbeperkt. Een verversing die tijdens een purge liep kon de gewiste informatie bovendien opnieuw wegschrijven.
+- Conclusions: de purge leegt elk model (ook een verwijderd model) dat op de bron rustte, ná het verwijderen van de rijen. Aanmaken, verversen en legen houden een gedeeld slot op hun bronnen tot de commit; is een bron al weg, dan wordt niets opgeslagen (`ErrMentalModelSourcePurged`). Episodes vóór facts, de volgorde van `PurgeEpisode`. Niet gedekt: tekst uit afgeleide patronen, want `based_on` registreert die niet.
+- Actions: `internal/brain/purge.go`, `mental_model_settings.go` (`purgeMentalModels`, `lockMentalModelSources`), `mental_model.go`, `integration_test.go` (`onChat`), nieuw `mental_model_purge_test.go`; `docs/STATUS.md`, `docs/design-mental-model-delta.md`. Validated: build, vet en unit-tests lokaal; de nieuwe integratietest draait alleen in CI en is niet falend gezien op de oude code.
+

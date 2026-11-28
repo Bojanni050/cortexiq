@@ -56,15 +56,15 @@ De grenzen zijn voorstellen, niet gemeten. De periodieke volledige verversing is
 - Historie: `replaced_by` krijgt de waarde `delta` (de kolom heeft geen CHECK).
 - MCP, REST en dashboard: `refresh_mode` bij aanmaken en bijwerken; bij een handmatige verversing een keuze om volledig te forceren.
 
-## Los hiervan: purge laat de huidige tekst staan
+## Los hiervan: purge liet de huidige tekst staan (hersteld)
 
-Dit is een bestaand gat, ook zonder delta. `purgeMentalModelVersions` wist de historie die op een gepurgede herinnering rustte, maar de rij in `mental_models` blijft ongemoeid. Het model wordt alleen als verouderd gemarkeerd (`retracted_grounding`). Daardoor blijft de gewiste informatie leesbaar en vindbaar tot de volgende verversing; met `auto_refresh` uit onbeperkt, en ook als die verversing geen bronnen vindt (dan blijft de oude tekst staan).
+**Hersteld op 2026-11-28** (`purgeMentalModels`, plus een slot op de bronnen tijdens verversen). Zo was het: `purgeMentalModelVersions` wist de historie die op een gepurgede herinnering rustte, maar de rij in `mental_models` blijft ongemoeid. Het model wordt alleen als verouderd gemarkeerd (`retracted_grounding`). Daardoor blijft de gewiste informatie leesbaar en vindbaar tot de volgende verversing; met `auto_refresh` uit onbeperkt, en ook als die verversing geen bronnen vindt (dan blijft de oude tekst staan).
 
-Voorstel: de purge leegt in dezelfde transactie `content` en `based_on` van elk model dat op een gepurgede bron rust, zodat het opnieuw wordt opgebouwd. Dit hoort vóór delta.
+De purge leegt nu in dezelfde transactie `content` en `based_on` van elk model dat op een gepurgede bron rust, zodat het opnieuw wordt opgebouwd.
 
 ## Volgorde
 
-1. Purge-gat dichten.
+1. Purge-gat dichten (gedaan).
 2. Overslaan als er niets relevants is bijgekomen of weggevallen. Zonder delta-synthese, en vangt waarschijnlijk al een groot deel van het verspringen en de kosten.
 3. Delta-synthese achter `refresh_mode`.
 
