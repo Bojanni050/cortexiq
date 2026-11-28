@@ -211,13 +211,15 @@ func TestIntegrationPurgeDryRunDeletesNothing(t *testing.T) {
 
 func TestIntegrationPurgeNamespaceRefusesChildren(t *testing.T) {
 	e := newEnv(t, nil)
-	child := e.ns + "-child"
+	child := e.ns + "/child"
 	if _, err := e.b.CreateNamespace(e.ctx, child, child, ""); err != nil {
 		t.Fatalf("CreateNamespace(child): %v", err)
 	}
 
-	if _, err := e.b.PurgeNamespace(e.ctx, e.ns, PurgeOptions{Reason: "test", Actor: "test"}); err == nil {
-		t.Fatal("purged a namespace that still has children")
+	// The message matters: any SQL error would also make this call fail.
+	if _, err := e.b.PurgeNamespace(e.ctx, e.ns, PurgeOptions{Reason: "test", Actor: "test"}); err == nil ||
+		!strings.Contains(err.Error(), "child namespaces") {
+		t.Fatalf("purge with children = %v, want a refusal naming the children", err)
 	}
 	if _, err := e.b.PurgeNamespace(e.ctx, "/", PurgeOptions{Reason: "test"}); err == nil {
 		t.Fatal("purged the root namespace")

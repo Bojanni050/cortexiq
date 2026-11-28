@@ -173,3 +173,8 @@ Vervolg op [walkthrough2.md](walkthrough2.md), dat na 1000 regels is afgesloten.
 - Conclusions: de purge leegt elk model (ook een verwijderd model) dat op de bron rustte, ná het verwijderen van de rijen. Aanmaken, verversen en legen houden een gedeeld slot op hun bronnen tot de commit; is een bron al weg, dan wordt niets opgeslagen (`ErrMentalModelSourcePurged`). Episodes vóór facts, de volgorde van `PurgeEpisode`. Niet gedekt: tekst uit afgeleide patronen, want `based_on` registreert die niet.
 - Actions: `internal/brain/purge.go`, `mental_model_settings.go` (`purgeMentalModels`, `lockMentalModelSources`), `mental_model.go`, `integration_test.go` (`onChat`), nieuw `mental_model_purge_test.go`; `docs/STATUS.md`, `docs/design-mental-model-delta.md`. Validated: build, vet en unit-tests lokaal; de nieuwe integratietest draait alleen in CI en is niet falend gezien op de oude code.
 
+## 2026-11-28 (namespace purgen werkte nooit)
+
+- Findings: de nieuwe purge-test faalde in CI op `PurgeNamespace`: de controle op onderliggende namespaces vroeg een kolom `parent_id` op die niet bestaat. Elke namespace-purge gaf dus een fout. De bestaande test slaagde juist door die fout, en gebruikte `-child`, wat geen kind is.
+- Conclusions: kinderen bepalen op het pad, zoals bij hernoemen. De test controleert nu de foutmelding.
+- Actions: `internal/brain/purge.go`, `purge_integration_test.go`; validated in CI.

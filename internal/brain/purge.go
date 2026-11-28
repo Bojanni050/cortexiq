@@ -256,7 +256,7 @@ func (b *Brain) PurgeNamespace(ctx context.Context, slug string, opts PurgeOptio
 
 	var children int
 	if err := tx.QueryRow(ctx,
-		`SELECT count(*) FROM namespaces WHERE parent_id = $1`, nsID,
+		`SELECT count(*) FROM namespaces WHERE slug LIKE $1 ESCAPE ''`, likePatternForDescendants(slug),
 	).Scan(&children); err != nil {
 		return counts, fmt.Errorf("purge namespace: count children: %w", err)
 	}
