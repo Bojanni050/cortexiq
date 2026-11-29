@@ -4,14 +4,14 @@ Living page: what this build is, what is switched on, and what is still open.
 For the dated snapshot it replaces, see [handoff-2026-10-18](handoff-2026-10-18.md) —
 that file is history and is deliberately not updated.
 
-Last updated: 2026-11-28, `v0.1.100` is the last deploy.
+Last updated: 2026-11-29, `v0.1.101` is the last deploy.
 
 ## Build
 
 | | |
 |---|---|
-| Latest release | `v0.1.100`, 2026-11-28 |
-| Release commit | `531f383` |
+| Latest release | `v0.1.101`, 2026-11-29 |
+| Release commit | `3a1fe21` |
 | Every release | tagged and published; `gh release list` is the authoritative list |
 | Schema | `goose_db_version` reads `64`; migrations are append-only |
 | How to check | `docker compose exec -T cortexiq /cortexiq version` — the image has no shell and `cortexiq` is not on `PATH`, so the absolute path matters |
@@ -274,8 +274,8 @@ checkpoint moves on instead of freezing the namespace.
 - Deploying, short form (since 2026-11-28): publish the release, wait for the
   Release workflow, then `ssh strato-vps cortexiq-deploy <version>`. That is
   `scripts/deploy-prod.sh`, installed in `/usr/local/bin` because
-  `cortexiq-sync-checkout` (path unit on `.env`, plus a weekly timer) moves
-  `/opt/cortexiq` to the deployed tag. The copy there does not update itself:
+  `cortexiq-sync-checkout` (run by the unit `cortexiq-checkout-sync`: a path
+  unit on `.env`, plus a weekly timer) moves `/opt/cortexiq` to the deployed tag. The copy there does not update itself:
   reinstall it with `install -m 755` after changing the script. It does not edit
   `docker-compose.prod.yml`, so a new environment variable still has to be added
   by hand. What it does is described below.
@@ -782,8 +782,8 @@ What is left:
   `_history` over MCP (since `v0.1.100`); before that every mental-model tool was
   refused there, although REST already allowed the reads.
 - A purge empties every mental model written from the purged memory, content and
-  history (not yet released; `v0.1.100` only erases the history, so the current
-  text stays readable there until a refresh). Text that came from a derived
+  history (since `v0.1.101`; `v0.1.100` erased only the history). Purging a
+  namespace also works since `v0.1.101`; before that it always failed. Text that came from a derived
   pattern is not traced, because `based_on` does not record patterns. Delta
   refresh is designed, not built: [design](design-mental-model-delta.md).
 - Mental models have per-model settings (`auto_refresh`, interval, `source_tags`,

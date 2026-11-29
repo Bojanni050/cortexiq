@@ -178,3 +178,9 @@ Vervolg op [walkthrough2.md](walkthrough2.md), dat na 1000 regels is afgesloten.
 - Findings: de nieuwe purge-test faalde in CI op `PurgeNamespace`: de controle op onderliggende namespaces vroeg een kolom `parent_id` op die niet bestaat. Elke namespace-purge gaf dus een fout. De bestaande test slaagde juist door die fout, en gebruikte `-child`, wat geen kind is.
 - Conclusions: kinderen bepalen op het pad, zoals bij hernoemen. De test controleert nu de foutmelding.
 - Actions: `internal/brain/purge.go`, `purge_integration_test.go`; validated in CI.
+
+## 2026-11-29 (v0.1.101 uitgerold)
+
+- Findings: productie draaide v0.1.100, met het purge-gat en de kapotte namespace-purge. Bij het opstarten meldde de log dat de reranker (Jina) 403 geeft wegens onvoldoende saldo; recall valt dan terug op de samengevoegde volgorde.
+- Conclusions: uitrol met `cortexiq-deploy`, de eerste echte versiewissel met dat script. De server-unit heet `cortexiq-checkout-sync` (het script `cortexiq-sync-checkout`).
+- Actions: release v0.1.101 op `3a1fe21`, uitgerold; backup `backups/cortexiq-20261129T022503Z.dump`, `.env.bak-pre0.1.101`; geen migraties; `docs/STATUS.md`. Validated: versie 0.1.101, containers draaien, checkout op `3a1fe21`, geen error/panic/fatal in de eerste logregels. Een purge is op productie niet geprobeerd.
