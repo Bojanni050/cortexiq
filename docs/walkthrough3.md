@@ -184,3 +184,9 @@ Vervolg op [walkthrough2.md](walkthrough2.md), dat na 1000 regels is afgesloten.
 - Findings: productie draaide v0.1.100, met het purge-gat en de kapotte namespace-purge. Bij het opstarten meldde de log dat de reranker (Jina) 403 geeft wegens onvoldoende saldo; recall valt dan terug op de samengevoegde volgorde.
 - Conclusions: uitrol met `cortexiq-deploy`, de eerste echte versiewissel met dat script. De server-unit heet `cortexiq-checkout-sync` (het script `cortexiq-sync-checkout`).
 - Actions: release v0.1.101 op `3a1fe21`, uitgerold; backup `backups/cortexiq-20261129T022503Z.dump`, `.env.bak-pre0.1.101`; geen migraties; `docs/STATUS.md`. Validated: versie 0.1.101, containers draaien, checkout op `3a1fe21`, geen error/panic/fatal in de eerste logregels. Een purge is op productie niet geprobeerd.
+
+## 2026-12-02 (Web-GUI make-over en Reflect in zijmenu)
+
+- Findings: de GUI was toe aan een make-over; de Reflect-pagina bestond (`renderReflect`) maar ontbrak in `NAV_GROUPS`, dus er was geen menuknop.
+- Conclusions: nieuw thema en shell in het bestaande `index.html`; voor Reflect alleen de tab-id toevoegen na `recall`.
+- Actions: `internal/webui/static/index.html` (commit `ed2be11`, details in `status.md`); validated met `go build ./...` en `go test ./internal/webui/...`.
