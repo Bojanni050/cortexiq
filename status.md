@@ -1,5 +1,10 @@
 # Status
 
+## 2026-12-02 — Notes die twee dingen onderscheiden blijven staan
+- **`NormalizeEntity`** ([entity.go](file:///k:/Projects/cortexiq/internal/brain/entity.go)): een trailing `(note)` wordt niet meer standaard gestript. Alleen een note die *waar* aanduidt verdwijnt — een domein (`vectorize.io`), een pad (`hermes/default`) of een lijst met voorbeelden (`mn-ask, mn-search, mn-stats`). Een note die *welk ding* aanduidt blijft deel van de naam, dus `Hermes agent (PC)` en `Hermes agent (VPS)` zijn vanaf nu twee entiteiten, ook in de relatiegraaf.
+- **Clean-up** ([cleanup.go](file:///k:/Projects/cortexiq/internal/brain/cleanup.go)): `distinctNotes` slaat een duplicaatgroep over zodra dezelfde basisnaam twee verschillende notes draagt. De kale spelling tussen "(PC)" en "(VPS)" is ambigu, dus er is niets te kiezen en de groep verdwijnt uit het scherm. Eén note naast de kale naam blijft een "Check first"-vraag.
+- **Verificatie**: `go build ./...` en `go test ./...` groen; nieuwe tests in `entity_test.go` en `cleanup_test.go` (`TestBuildCleanupNotesThatNameTwoThingsAreNotAGroup`). Bestaande namen worden niet teruggesplitst; `canonicalize relationships` laat genoteerde namen vanaf nu staan.
+
 ## 2026-11-29 — Web UI Look & Feel Make-over ("Botanical Intelligence")
 - **Design system & thema's** ([index.html](file:///k:/Projects/cortexiq/internal/webui/static/index.html)):
   - Nieuw *Botanical Intelligence* kleurenpalet gebaseerd op CortexIQ's dual-hemisphere brein-icoon: diepe mineraal/obsidiaan surfaces met smaragdgroen (`#3db896`) en warm olijf (`#9fb053`) in dark mode, en helder mineraal-albast met salie-accenten (`#147a63` / `#7b8936`) in light mode.

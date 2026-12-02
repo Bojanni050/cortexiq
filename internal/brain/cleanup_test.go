@@ -108,6 +108,45 @@ func TestBuildCleanupKeepOnlyForDecidableGroups(t *testing.T) {
 	}
 }
 
+// Two different notes on one base name name two things, and the bare spelling between
+// them is neither: the Hermes agent on the PC and the one on the VPS are not
+// duplicates, so there is nothing to merge and nothing to ask.
+func TestBuildCleanupNotesThatNameTwoThingsAreNotAGroup(t *testing.T) {
+	c := buildCleanup(
+		map[string]int{"Hermes agent": 406, "Hermes agent (PC)": 2, "Hermes agent (VPS)": 2},
+		map[string]int{},
+		100)
+	if c.DuplicateTotal != 0 || len(c.Duplicates) != 0 {
+		t.Fatalf("two different notes are not a duplicate group: %+v", c.Duplicates)
+	}
+
+	c = buildCleanup(
+		map[string]int{"Foundation": 2, "Foundation (Gaia)": 1, "Foundation (PC)": 1},
+		map[string]int{},
+		100)
+	if c.DuplicateTotal != 0 {
+		t.Fatalf("Gaia and PC are two things, so the bare name is ambiguous: %+v", c.Duplicates)
+	}
+
+	// One note next to the bare name stays a question for the reader.
+	c = buildCleanup(
+		map[string]int{"Foundation": 2, "Foundation (Gaia)": 1},
+		map[string]int{},
+		100)
+	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupQualifier || c.Duplicates[0].Keep != "" {
+		t.Fatalf("one note next to the bare name stays a question: %+v", c.Duplicates)
+	}
+
+	// The same note in another case is one note, not two.
+	c = buildCleanup(
+		map[string]int{"Foundation": 2, "Foundation (PC)": 1, "foundation (pc)": 1},
+		map[string]int{},
+		100)
+	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupQualifier {
+		t.Fatalf("(PC) and (pc) are one note: %+v", c.Duplicates)
+	}
+}
+
 // The keep must be a spelling the group already carries. NormalizeEntity trims words
 // such as "config" and "server", so its answer can be shorter than every spelling in
 // the group — merging there would weld the group onto a different entity.

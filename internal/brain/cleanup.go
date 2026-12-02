@@ -273,6 +273,13 @@ func buildCleanup(factCounts, relCounts map[string]int, limit int) *Cleanup {
 		if len(names) < 2 {
 			continue
 		}
+		// Two different notes on one base name name two things: "hermes agent (pc)"
+		// and "hermes agent (vps)" are two machines, and the bare spelling between
+		// them is neither. Listing them would invite a merge that erases what the
+		// note says, so there is nothing to ask here.
+		if distinctNotes(names) > 1 {
+			continue
+		}
 		g := DuplicateGroup{Kind: duplicateKind(names)}
 		if g.Kind == DupCase || g.Kind == DupArticle {
 			// Nothing to weigh: capitals and a leading "the" are the same name under
@@ -425,6 +432,32 @@ func stripNote(k string) string {
 		k = strings.TrimSpace(k[:i])
 	}
 	return k
+}
+
+// distinctNotes counts how many different "(note)"s a group carries. One note next
+// to the bare name stays a question ("Foundation" and "Foundation (Gaia)"), but two
+// different notes mean the bare name is ambiguous and every spelling stands alone.
+func distinctNotes(names []string) int {
+	seen := map[string]bool{}
+	for _, n := range names {
+		if note, ok := noteOf(entityKey(n)); ok {
+			seen[note] = true
+		}
+	}
+	return len(seen)
+}
+
+// noteOf returns the text of a trailing "(note)". It is read from the folded spelling
+// so that "(PC)" and "(pc)" count as the same note.
+func noteOf(k string) (string, bool) {
+	if !strings.HasSuffix(k, ")") {
+		return "", false
+	}
+	i := strings.LastIndex(k, " (")
+	if i <= 0 {
+		return "", false
+	}
+	return strings.TrimSpace(k[i+2 : len(k)-1]), true
 }
 
 // stripArticle drops a leading "the ", which never changes what a name means.

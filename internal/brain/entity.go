@@ -73,6 +73,10 @@ var entityClauseWords = map[string]bool{
 // stored: it would count as a source for every cluster question it shares a
 // target with.
 //
+// A trailing "(note)" stays part of the name unless it says where the name was read
+// or where it sits: "(PC)" and "(VPS)" are two machines, while "(vectorize.io)" is a
+// source and "(hermes/default)" is a path.
+//
 // It is deterministic on purpose, so the same rule can be applied once at write
 // time, retroactively by `cortexiq canonicalize relationships`, and shown as a
 // dry run before it touches anything.
@@ -101,9 +105,12 @@ func NormalizeEntity(name string) (string, bool) {
 		if i := strings.LastIndex(s, " "); i > 0 && entityTrimWords[s[i+1:]] {
 			s = s[:i]
 		}
-		// "hindsight cloud (vectorize.io)" names the same product as "hindsight cloud".
-		if strings.HasSuffix(s, ")") {
-			if i := strings.LastIndex(s, " ("); i > 0 {
+		// "hindsight cloud (vectorize.io)" names the same product as "hindsight cloud",
+		// but "hermes agent (pc)" and "hermes agent (vps)" are two machines. A note is
+		// only dropped when it says where rather than which: a source, a path or a
+		// list of examples.
+		if i := strings.LastIndex(s, " ("); i > 0 && strings.HasSuffix(s, ")") {
+			if noteIsSource(s[i+2 : len(s)-1]) {
 				s = s[:i]
 			}
 		}
@@ -131,6 +138,26 @@ func NormalizeEntity(name string) (string, bool) {
 		return "", false
 	}
 	return s, true
+}
+
+// noteIsSource reports whether a trailing "(note)" is where the name was read or
+// where it sits, rather than which thing is meant. "Hermes agent (PC)" and "Hermes
+// agent (VPS)" are two machines and "Foundation (Gaia)" is a project, so a note like
+// that stays part of the name; a domain, a path or a list of examples goes.
+func noteIsSource(note string) bool {
+	note = strings.TrimSpace(note)
+	if note == "" {
+		return true
+	}
+	// A list names examples or sources, not the thing itself: the dry run left
+	// "slash-commands (mn-ask, mn-search, mn-stats)" standing as a name with a
+	// sentence in it.
+	if strings.Contains(note, ",") {
+		return true
+	}
+	// One token with a dot is a domain ("vectorize.io"), one with a slash is a path
+	// in a tree ("hermes/default"): both say where, not which.
+	return !strings.ContainsAny(note, " \t") && strings.ContainsAny(note, "./\\")
 }
 
 // placeholderRelationTypes are the words a model writes when it has no relation to

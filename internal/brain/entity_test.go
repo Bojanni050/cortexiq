@@ -17,6 +17,11 @@ func TestNormalizeEntityFoldsNameVariants(t *testing.T) {
 		{"Hindsight's MCP server", "hindsight", true},
 		{"Hindsight Cloud", "hindsight cloud", true},
 		{"Hindsight Cloud (vectorize.io)", "hindsight cloud", true},
+		// A note that says which machine or project is meant stays part of the name:
+		// the Hermes agent on the PC and the one on the VPS are two things.
+		{"Hermes agent (PC)", "hermes agent (pc)", true},
+		{"Hermes agent (VPS)", "hermes agent (vps)", true},
+		{"Foundation (Gaia)", "foundation (gaia)", true},
 
 		{"Claude Desktop", "claude desktop", true},
 		{"The working Claude Desktop setup", "claude desktop", true},
