@@ -1,0 +1,21 @@
+# Status
+
+## 2026-11-29 — Web UI Look & Feel Make-over ("Botanical Intelligence")
+- **Design system & thema's** ([index.html](file:///k:/Projects/cortexiq/internal/webui/static/index.html)):
+  - Nieuw *Botanical Intelligence* kleurenpalet gebaseerd op CortexIQ's dual-hemisphere brein-icoon: diepe mineraal/obsidiaan surfaces met smaragdgroen (`#3db896`) en warm olijf (`#9fb053`) in dark mode, en helder mineraal-albast met salie-accenten (`#147a63` / `#7b8936`) in light mode.
+  - Subtiele dual-hemisphere ambient achtergrondglow met fijn dot-grid, haarlijnborders, frosted-glass topbar, verfijnde typografie (`14.5px` basis, `tabular-nums`), en consistente `theme-color` synchronisatie.
+- **Navigatie, Shell & Quick Jump (`Ctrl+K` / `⌘K`)**:
+  - Vernieuwde sidebar rail met logo-badge, gestylede Namespace picker met icoon, actieve link-indicatorbalk en pill-stijl thema-toggle.
+  - Command Palette (`#cmdk`, te openen via `Ctrl+K` / `⌘K` of de knop in rail/topbar) voor direct zoeken en springen naar alle 25 tabs en snelle acties (thema wisselen, contextpaneel tonen/verbergen, consolidatie starten).
+- **Overview, Recall, Reflect, Graph & Actie-modals**:
+  - **Overview**: vernieuwd met een Consolidation Pulse-statusbalk, klikbare KPI-tegels (navigeren direct naar het betreffende tabblad) en een twee-koloms indeling met *Recent facts* en *Explore & Maintain* snelkoppelingen.
+  - **Recall & Reflect**: hero-zoekbalk (`.query-hero`), gestylede filterstrook, en op Reflect verbeterde Markdown-rendering (`.md`) voor het gesynthetiseerde antwoord en trace-kaarten.
+  - **Graph**: subtiele dot-grid canvas-achtergrond, frosted-glass inspector (`.gpanel`) en hover-tooltip (`.gtip`), en geharmoniseerde Cytoscape-stijlkleuren voor dark en light mode.
+  - **Eigen modale dialogs**: alle 9 browser-native `confirm()`- en `prompt()`-popups (incl. API-token prompt, purge/delete bevestigingen, hypothesis reject, contradiction resolve, entity merge dry-run & bulk merge, weak relation dismiss en manual price delete) vervangen door gestylede `uiConfirm()` en `uiPrompt()` dialogs (`#modal-ui`).
+- **Verificatie**:
+  - Beide `<script>`-blokken in `internal/webui/static/index.html` gecontroleerd met `node --check` (0 syntaxisfouten) en 93 inline event-handlers geverifieerd.
+  - `go test -run 'Test(Root|UI|Unknown|Vendor|Graph|Timeline|Cleanup|Relationship|Merge|Entity|PathID|Remember|ErrStatus|Total|Recall|Parse|Facts|Brand)' ./internal/webui/...` geslaagd; `go build ./...` uitgevoerd.
+
+## 2026-12-02 — Reflect in zijmenu
+- `reflect` toegevoegd aan de groep Memory in `NAV_GROUPS` (`internal/webui/static/index.html`); de pagina bestond al maar had geen menuknop.
+- Gecontroleerd: scriptsyntaxis ok, alle tabs staan in het menu, `go test ./internal/webui/...` geslaagd. Niet in de draaiende app bekeken.
