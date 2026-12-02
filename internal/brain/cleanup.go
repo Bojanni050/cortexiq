@@ -263,44 +263,69 @@ func buildCleanup(factCounts, relCounts map[string]int, limit int) *Cleanup {
 		}
 		s.rels = v
 	}
-	groups := map[string][]string{}
+	// Spellings that ignore punctuation and a note are only candidates for the same
+	// thing when the note does not say which thing is meant: "hermes agent (pc)" and
+	// "hermes agent (vps)" are two machines. They are grouped by base name and by
+	// that note, so the bare spellings and each noted set still fold among themselves
+	// — "Hermes" and "hermes" stay a case-only duplicate of their own.
+	groups := map[string]map[string][]string{}
 	for n := range all {
-		k := cleanupKey(n)
-		groups[k] = append(groups[k], n)
+		k, note := cleanupKey(n), distinguishingNote(n)
+		if groups[k] == nil {
+			groups[k] = map[string][]string{}
+		}
+		groups[k][note] = append(groups[k][note], n)
 	}
 
-	for _, names := range groups {
-		if len(names) < 2 {
-			continue
-		}
-		// Two different notes on one base name name two things: "hermes agent (pc)"
-		// and "hermes agent (vps)" are two machines, and the bare spelling between
-		// them is neither. Listing them would invite a merge that erases what the
-		// note says, so there is nothing to ask here.
-		if distinctNotes(names) > 1 {
-			continue
-		}
-		g := DuplicateGroup{Kind: duplicateKind(names)}
-		if g.Kind == DupCase || g.Kind == DupArticle {
-			// Nothing to weigh: capitals and a leading "the" are the same name under
-			// the rule the system writes names with, so the merge target follows from
-			// the group. A note stays a question, because it can name a second thing.
-			g.Keep = canonicalSpelling(names)
-		}
-		for _, n := range names {
-			s := all[n]
-			g.Variants = append(g.Variants, EntityVariant{Name: n, Facts: s.facts, Relations: s.rels})
-			g.Facts += s.facts
-			g.Relations += s.rels
-		}
-		sort.Slice(g.Variants, func(i, j int) bool {
-			a, b := g.Variants[i], g.Variants[j]
-			if a.Facts+a.Relations != b.Facts+b.Relations {
-				return a.Facts+a.Relations > b.Facts+b.Relations
+	for _, byNote := range groups {
+		var sets [][]string
+		bare := byNote[""]
+		var noted [][]string
+		for note, names := range byNote {
+			if note != "" {
+				noted = append(noted, names)
 			}
-			return a.Name < b.Name
-		})
-		c.Duplicates = append(c.Duplicates, g)
+		}
+		switch len(noted) {
+		case 0:
+			sets = [][]string{bare}
+		case 1:
+			// One note next to the bare name stays a question: "Foundation" and
+			// "Foundation (Gaia)" may be one thing.
+			both := append(append([]string{}, bare...), noted[0]...)
+			sets = [][]string{both}
+		default:
+			// Two different notes mean the bare name is ambiguous, and merging any of
+			// these would erase what the note says. The bare spellings still fold with
+			// each other; the noted ones only with the same note.
+			sets = append(noted, bare)
+		}
+		for _, names := range sets {
+			if len(names) < 2 {
+				continue
+			}
+			g := DuplicateGroup{Kind: duplicateKind(names)}
+			if g.Kind == DupCase || g.Kind == DupArticle {
+				// Nothing to weigh: capitals and a leading "the" are the same name under
+				// the rule the system writes names with, so the merge target follows from
+				// the group. A note stays a question, because it can name a second thing.
+				g.Keep = canonicalSpelling(names)
+			}
+			for _, n := range names {
+				s := all[n]
+				g.Variants = append(g.Variants, EntityVariant{Name: n, Facts: s.facts, Relations: s.rels})
+				g.Facts += s.facts
+				g.Relations += s.rels
+			}
+			sort.Slice(g.Variants, func(i, j int) bool {
+				a, b := g.Variants[i], g.Variants[j]
+				if a.Facts+a.Relations != b.Facts+b.Relations {
+					return a.Facts+a.Relations > b.Facts+b.Relations
+				}
+				return a.Name < b.Name
+			})
+			c.Duplicates = append(c.Duplicates, g)
+		}
 	}
 	sort.Slice(c.Duplicates, func(i, j int) bool {
 		a, b := c.Duplicates[i], c.Duplicates[j]
@@ -434,17 +459,17 @@ func stripNote(k string) string {
 	return k
 }
 
-// distinctNotes counts how many different "(note)"s a group carries. One note next
-// to the bare name stays a question ("Foundation" and "Foundation (Gaia)"), but two
-// different notes mean the bare name is ambiguous and every spelling stands alone.
-func distinctNotes(names []string) int {
-	seen := map[string]bool{}
-	for _, n := range names {
-		if note, ok := noteOf(entityKey(n)); ok {
-			seen[note] = true
-		}
+// distinguishingNote is the note in a name when it says which thing is meant — or ""
+// when it does not. One note next to the bare name stays a question ("Foundation" and
+// "Foundation (Gaia)"), but "(pc)" and "(vps)" are two machines, while a source, a
+// path or a list of examples says where the name came from and nothing about which
+// thing it is.
+func distinguishingNote(name string) string {
+	note, ok := noteOf(entityKey(name))
+	if !ok || noteIsSource(note) {
+		return ""
 	}
-	return len(seen)
+	return note
 }
 
 // noteOf returns the text of a trailing "(note)". It is read from the folded spelling

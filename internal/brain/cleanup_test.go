@@ -147,6 +147,42 @@ func TestBuildCleanupNotesThatNameTwoThingsAreNotAGroup(t *testing.T) {
 	}
 }
 
+// Two notes that each name a thing do not hide the spellings inside them: "Hermes" and
+// "hermes" are still one name under the rule the system writes names with, and so are
+// the two spellings of the VPS instance. Only the unfixable question between the notes
+// is left alone.
+func TestBuildCleanupNotesFoldAmongThemselves(t *testing.T) {
+	c := buildCleanup(
+		map[string]int{
+			"Hermes": 9, "hermes": 8,
+			"Hermes (Strato-VPS)": 5, "hermes (Strato-VPS)": 4,
+			"Hermes (root instance on Strato VPS)": 3,
+		},
+		map[string]int{},
+		100)
+	if c.DuplicateTotal != 2 {
+		t.Fatalf("want the bare pair and the VPS pair, got %+v", c.Duplicates)
+	}
+	for _, g := range c.Duplicates {
+		if g.Kind != DupCase || g.Keep == "" {
+			t.Fatalf("a capitals-only difference is decided, not asked: %+v", g)
+		}
+	}
+
+	// A note that lists sources says nothing about which thing is meant, so it does not
+	// split the name: these two are one entity to weigh.
+	c = buildCleanup(
+		map[string]int{
+			"GTM trigger 65 (White Vision, GTM-WS8KZDBH)":                      2,
+			"GTM trigger 65 (White Vision, white-vision.nl, GTM-WS8KZDBH v33)": 1,
+		},
+		map[string]int{},
+		100)
+	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupQualifier {
+		t.Fatalf("a list of sources is not a distinguishing note: %+v", c.Duplicates)
+	}
+}
+
 // The keep must be a spelling the group already carries. NormalizeEntity trims words
 // such as "config" and "server", so its answer can be shorter than every spelling in
 // the group — merging there would weld the group onto a different entity.
