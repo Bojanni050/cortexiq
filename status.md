@@ -1,5 +1,11 @@
 # Status
 
+## 2026-12-02 — Duplicaatgroepen per note (v0.1.104)
+- **Aanleiding**: de regel uit v0.1.103 sloeg een hele basisnaam over zodra er twee notes stonden. Op de echte data verborg dat ook eerlijke duplicaten (`Hermes`/`hermes`) en behandelde het een bronnenlijst (`GTM trigger 65 (White Vision, GTM-WS8KZDBH)`) als note die *welk ding* aanduidt.
+- **`buildCleanup`** ([cleanup.go](file:///k:/Projects/cortexiq/internal/brain/cleanup.go)): spellings worden nu gegroepeerd per basisnaam *en* per onderscheidende note. De kale set en elke genoemde set vouwen apart; alleen als er precies één note is, gaat die met de kale naam mee als "Check first"-vraag. Nieuwe helper `distinguishingNote`, die `noteIsSource` hergebruikt zodat bron-/padnoten niet splitsen.
+- **Verificatie**: `go test ./...` groen, plus een tijdelijke test die `buildCleanup` op 2.082 feit- en 10.568 relatiespellings uit productie draaide (weer verwijderd). Uitkomst daar: `Hermes`/`hermes` → 1 case-groep met keep `hermes`; `hermes (Strato-VPS)`/`Hermes (Strato-VPS)` → 1 case-groep; `Hermes agent` + `(PC)` + `(VPS)` → geen groep; GTM trigger 65 → 1 vraag; 137 groepen totaal.
+- **Uitgerold**: commit `4f4fb57`, release v0.1.104, backup `backups/cortexiq-20261202T223214Z.dump`, vorige versie 0.1.103. Geen migratie of nieuwe omgevingsvariabele.
+
 ## 2026-12-02 — Notes die twee dingen onderscheiden blijven staan
 - **`NormalizeEntity`** ([entity.go](file:///k:/Projects/cortexiq/internal/brain/entity.go)): een trailing `(note)` wordt niet meer standaard gestript. Alleen een note die *waar* aanduidt verdwijnt — een domein (`vectorize.io`), een pad (`hermes/default`) of een lijst met voorbeelden (`mn-ask, mn-search, mn-stats`). Een note die *welk ding* aanduidt blijft deel van de naam, dus `Hermes agent (PC)` en `Hermes agent (VPS)` zijn vanaf nu twee entiteiten, ook in de relatiegraaf.
 - **Clean-up** ([cleanup.go](file:///k:/Projects/cortexiq/internal/brain/cleanup.go)): `distinctNotes` slaat een duplicaatgroep over zodra dezelfde basisnaam twee verschillende notes draagt. De kale spelling tussen "(PC)" en "(VPS)" is ambigu, dus er is niets te kiezen en de groep verdwijnt uit het scherm. Eén note naast de kale naam blijft een "Check first"-vraag.
