@@ -190,3 +190,9 @@ Vervolg op [walkthrough2.md](walkthrough2.md), dat na 1000 regels is afgesloten.
 - Findings: de GUI was toe aan een make-over; de Reflect-pagina bestond (`renderReflect`) maar ontbrak in `NAV_GROUPS`, dus er was geen menuknop.
 - Conclusions: nieuw thema en shell in het bestaande `index.html`; voor Reflect alleen de tab-id toevoegen na `recall`.
 - Actions: `internal/webui/static/index.html` (commit `ed2be11`, details in `status.md`); validated met `go build ./...` en `go test ./internal/webui/...`.
+
+## 2026-12-02 (v0.1.102 uitgerold)
+
+- Findings: CI startte niet voor `ed2be11` en vertraagd voor `f4dca94` door een GitHub-storing met Webhooks en Actions.
+- Conclusions: pas releasen na een groene CI; daarna de gewone uitrol met `cortexiq-deploy`.
+- Actions: release v0.1.102 op `f4dca94`, uitgerold; backup `backups/cortexiq-20261202T193340Z.dump`; geen migraties; `docs/STATUS.md`, `status.md`. Validated: versie 0.1.102, containers draaien, checkout op `f4dca94`, het nieuwe menu staat in de uitgeserveerde UI, geen error/panic/fatal in de eerste logregels. De GUI is niet visueel bekeken.

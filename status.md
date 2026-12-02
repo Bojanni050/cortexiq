@@ -19,3 +19,6 @@
 ## 2026-12-02 — Reflect in zijmenu
 - `reflect` toegevoegd aan de groep Memory in `NAV_GROUPS` (`internal/webui/static/index.html`); de pagina bestond al maar had geen menuknop.
 - Gecontroleerd: scriptsyntaxis ok, alle tabs staan in het menu, `go test ./internal/webui/...` geslaagd. Niet in de draaiende app bekeken.
+
+## 2026-12-02 — v0.1.102 uitgerold
+- Release op `f4dca94` na groene CI, uitgerold op productie met `cortexiq-deploy 0.1.102`; vorige versie 0.1.101.
