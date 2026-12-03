@@ -1,6 +1,9 @@
 package brain
 
-import "testing"
+import (
+	"strconv"
+	"testing"
+)
 
 func TestGroupKey(t *testing.T) {
 	same := [][]string{
@@ -335,5 +338,23 @@ func TestBuildCleanupEmpty(t *testing.T) {
 	}
 	if c.DuplicateTotal != 0 || c.IslandTotal != 0 {
 		t.Errorf("nothing to clean up: %+v", c)
+	}
+}
+
+// The sweep reads the duplicate groups whole. The hundred is a rule for the screen,
+// and a pass that stopped where the screen stops would keep meeting the same hundred
+// groups while everything behind them waited.
+func TestBuildDuplicatesIsNotCappedLikeTheScreen(t *testing.T) {
+	facts := map[string]int{}
+	for i := 0; i < 150; i++ {
+		facts["tool "+strconv.Itoa(i)] = 1
+		facts["Tool "+strconv.Itoa(i)] = 1
+	}
+	if got := len(buildDuplicates(facts, map[string]int{})); got != 150 {
+		t.Errorf("the sweep works on every group: got %d of 150", got)
+	}
+	c := buildCleanup(facts, map[string]int{}, defaultCleanupLimit)
+	if len(c.Duplicates) != defaultCleanupLimit || c.DuplicateTotal != 150 {
+		t.Errorf("the screen shows %d of %d, want 100 of 150", len(c.Duplicates), c.DuplicateTotal)
 	}
 }

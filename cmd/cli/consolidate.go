@@ -8,6 +8,8 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -167,6 +169,9 @@ func sweepCleanup(ctx context.Context, bc *bootstrap.Context, namespaces []strin
 			log.Printf("Clean-up sweep: cannot read the duplicate groups: %v", err)
 		default:
 			log.Printf("Clean-up sweep: %s", sweepLine(rep))
+			for _, line := range sweepDetail(rep) {
+				log.Print(line)
+			}
 		}
 		t.Reset(every)
 	}
@@ -180,7 +185,33 @@ func sweepLine(rep brain.SweepReport) string {
 	line := fmt.Sprintf("%d merged of %d groups that needed no judgement; %d facts and %d relations rewritten",
 		rep.Merged, rep.Decidable, rep.Facts, rep.Relations)
 	if rep.Failed > 0 {
-		line += fmt.Sprintf("; %d refused, first: %s", rep.Failed, rep.FirstError)
+		line += fmt.Sprintf("; %d refused", rep.Failed)
 	}
 	return line
+}
+
+// sweepDetail names the groups the counts are about, one line each. The summary says
+// how much changed; these say which names, so a merge that turns out wrong can be
+// found in the log.
+func sweepDetail(rep brain.SweepReport) []string {
+	lines := make([]string, 0, len(rep.Folded)+len(rep.Refused))
+	for _, m := range rep.Folded {
+		lines = append(lines, fmt.Sprintf("Clean-up sweep: folded %s into %q (%d facts, %d relations)",
+			quoteNames(m.Folded), m.Keep, m.Facts, m.Relations))
+	}
+	for _, r := range rep.Refused {
+		lines = append(lines, fmt.Sprintf("Clean-up sweep: could not fold %s into %q: %s",
+			quoteNames(r.Folded), r.Keep, r.Error))
+	}
+	return lines
+}
+
+// quoteNames writes a list of spellings so a name that is empty or holds a space
+// cannot be misread in the log.
+func quoteNames(names []string) string {
+	out := make([]string, len(names))
+	for i, n := range names {
+		out[i] = strconv.Quote(n)
+	}
+	return strings.Join(out, ", ")
 }

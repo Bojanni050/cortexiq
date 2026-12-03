@@ -146,21 +146,9 @@ func (b *Brain) Cleanup(ctx context.Context, namespaceSlugs []string, opts Clean
 		opts.Limit = maxCleanupLimit
 	}
 
-	factCounts, err := b.entityCounts(ctx,
-		`SELECT btrim(entity), count(*) FROM facts
-		 WHERE namespace_id = ANY($1) AND deleted_at IS NULL AND btrim(coalesce(entity, '')) <> ''
-		 GROUP BY 1`, nsIDs)
+	factCounts, relCounts, err := b.entitySpellings(ctx, nsIDs)
 	if err != nil {
-		return nil, fmt.Errorf("cleanup fact entities: %w", err)
-	}
-	relCounts, err := b.entityCounts(ctx,
-		`SELECT e, count(*) FROM (
-		   SELECT btrim(from_entity) AS e FROM relationships WHERE namespace_id = ANY($1) AND deleted_at IS NULL
-		   UNION ALL
-		   SELECT btrim(to_entity) FROM relationships WHERE namespace_id = ANY($1) AND deleted_at IS NULL
-		 ) x WHERE e <> '' GROUP BY e`, nsIDs)
-	if err != nil {
-		return nil, fmt.Errorf("cleanup relation entities: %w", err)
+		return nil, err
 	}
 
 	c := buildCleanup(factCounts, relCounts, opts.Limit)
@@ -217,6 +205,28 @@ func (b *Brain) Cleanup(ctx context.Context, namespaceSlugs []string, opts Clean
 	return c, types.Err()
 }
 
+// entitySpellings reads every entity spelling in the namespaces and how often it is
+// used, in facts and in relations.
+func (b *Brain) entitySpellings(ctx context.Context, nsIDs []int64) (factCounts, relCounts map[string]int, err error) {
+	factCounts, err = b.entityCounts(ctx,
+		`SELECT btrim(entity), count(*) FROM facts
+		 WHERE namespace_id = ANY($1) AND deleted_at IS NULL AND btrim(coalesce(entity, '')) <> ''
+		 GROUP BY 1`, nsIDs)
+	if err != nil {
+		return nil, nil, fmt.Errorf("cleanup fact entities: %w", err)
+	}
+	relCounts, err = b.entityCounts(ctx,
+		`SELECT e, count(*) FROM (
+		   SELECT btrim(from_entity) AS e FROM relationships WHERE namespace_id = ANY($1) AND deleted_at IS NULL
+		   UNION ALL
+		   SELECT btrim(to_entity) FROM relationships WHERE namespace_id = ANY($1) AND deleted_at IS NULL
+		 ) x WHERE e <> '' GROUP BY e`, nsIDs)
+	if err != nil {
+		return nil, nil, fmt.Errorf("cleanup relation entities: %w", err)
+	}
+	return factCounts, relCounts, nil
+}
+
 // entityCounts runs a query that returns (name, count) rows.
 func (b *Brain) entityCounts(ctx context.Context, query string, nsIDs []int64) (map[string]int, error) {
 	rows, err := b.pool.Query(ctx, query, nsIDs)
@@ -236,11 +246,11 @@ func (b *Brain) entityCounts(ctx context.Context, query string, nsIDs []int64) (
 	return out, rows.Err()
 }
 
-// buildCleanup is the pure part of Cleanup: duplicates and islands from how often
-// each spelling is used in facts and in relations.
-func buildCleanup(factCounts, relCounts map[string]int, limit int) *Cleanup {
-	c := &Cleanup{Duplicates: []DuplicateGroup{}, Islands: []Island{}, Weak: []WeakRelation{}, Unmapped: []UnmappedType{}}
-
+// buildDuplicates is the pure part of the duplicate report: every group of spellings
+// that may be one entity, the biggest first, uncapped. Cleanup cuts the list to what
+// the screen shows; the background sweep takes it whole, so a pass never goes blind
+// to a group that sits past the first hundred.
+func buildDuplicates(factCounts, relCounts map[string]int) []DuplicateGroup {
 	// Group every spelling, from facts or relations, under one key.
 	type spelling struct{ facts, rels int }
 	all := map[string]*spelling{}
@@ -267,6 +277,7 @@ func buildCleanup(factCounts, relCounts map[string]int, limit int) *Cleanup {
 	// set still fold among themselves — "Hermes" and "hermes" stay a case-only
 	// duplicate of their own.
 	groups := map[string]map[string][]string{}
+	gs := []DuplicateGroup{}
 	for n := range all {
 		// A spelling that names a path is a literal string to code and configuration:
 		// "sessions/" and "sessions" are not one thing that got typed two ways, and
@@ -332,16 +343,24 @@ func buildCleanup(factCounts, relCounts map[string]int, limit int) *Cleanup {
 				}
 				return a.Name < b.Name
 			})
-			c.Duplicates = append(c.Duplicates, g)
+			gs = append(gs, g)
 		}
 	}
-	sort.Slice(c.Duplicates, func(i, j int) bool {
-		a, b := c.Duplicates[i], c.Duplicates[j]
+	sort.Slice(gs, func(i, j int) bool {
+		a, b := gs[i], gs[j]
 		if a.Facts+a.Relations != b.Facts+b.Relations {
 			return a.Facts+a.Relations > b.Facts+b.Relations
 		}
 		return a.Variants[0].Name < b.Variants[0].Name
 	})
+	return gs
+}
+
+// buildCleanup is the rest of the pure part: the duplicate groups as the screen shows
+// them, and the islands.
+func buildCleanup(factCounts, relCounts map[string]int, limit int) *Cleanup {
+	c := &Cleanup{Islands: []Island{}, Weak: []WeakRelation{}, Unmapped: []UnmappedType{}}
+	c.Duplicates = buildDuplicates(factCounts, relCounts)
 	c.DuplicateTotal = len(c.Duplicates)
 	if len(c.Duplicates) > limit {
 		c.Duplicates = c.Duplicates[:limit]
