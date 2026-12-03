@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Bojanni050/cortexiq/internal/auth"
 	"github.com/Bojanni050/cortexiq/internal/bootstrap"
 	"github.com/Bojanni050/cortexiq/internal/brain"
 	"github.com/Bojanni050/cortexiq/internal/llmreg"
@@ -39,13 +40,65 @@ func init() {
 // source. Both containers receive the same deployment tokens, so the dashboard
 // can scrape the MCP process without a separate secret.
 func metricsToken(bc *bootstrap.Context) string {
-	if bc.Config.APIToken != "" {
+	if bc.Config != nil && bc.Config.APIToken != "" {
 		return bc.Config.APIToken
 	}
 	if secret, ok := bc.Auth.Secret(); ok {
 		return secret
 	}
 	return ""
+}
+
+func newHTTPMux(bc *bootstrap.Context) *http.ServeMux {
+	mux := http.NewServeMux()
+	reg := bc.Registry
+	if reg == nil && bc.Pool != nil {
+		reg = llmreg.NewStore(bc.Pool)
+	}
+	ui := &webui.Handler{
+		Brain:        bc.Brain,
+		Auth:         bc.Auth,
+		Registry:     reg,
+		MetricsToken: metricsToken(bc),
+		Prices:       bc.Prices,
+	}
+	if bc.Config != nil {
+		ui.Models = webui.ModelEnv{
+			Reasoner:  bc.Config.ReasonerModel,
+			Triage:    bc.Config.TriageModel,
+			Embedding: bc.Config.EmbeddingModel,
+			Reranker:  bc.Config.RerankerModel,
+			Critic:    bc.Config.CriticModel,
+			MaxTokens: bc.Config.ReasonerMaxTokens,
+			JSONMode:  bc.Config.ReasonerJSONMode,
+		}
+		ui.MetricsSource = bc.Config.MetricsSource
+	}
+	ui.Register(mux)
+	mux.Handle("/metrics", auth.Require(bc.Auth, promhttp.Handler()))
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		if bc.Brain != nil {
+			if err := bc.Brain.Health(r.Context()); err != nil {
+				log.Printf("healthz check failed: %v", err)
+				http.Error(w, "unhealthy", http.StatusServiceUnavailable)
+				return
+			}
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+	mux.HandleFunc("/readyz", func(w http.ResponseWriter, r *http.Request) {
+		if bc.Brain != nil {
+			if err := bc.Brain.Ready(r.Context()); err != nil {
+				log.Printf("readyz check failed: %v", err)
+				http.Error(w, "not ready", http.StatusServiceUnavailable)
+				return
+			}
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ready"))
+	})
+	return mux
 }
 
 func serveHTTP(ctx context.Context, cmd *cli.Command) error {
@@ -57,47 +110,20 @@ func serveHTTP(ctx context.Context, cmd *cli.Command) error {
 	port := cmd.String("port")
 	addr := net.JoinHostPort(host, port)
 
-	mux := http.NewServeMux()
-	ui := &webui.Handler{
-		Brain:    bc.Brain,
-		Auth:     bc.Auth,
-		Registry: llmreg.NewStore(bc.Pool),
-		Models: webui.ModelEnv{
-			Reasoner:  bc.Config.ReasonerModel,
-			Triage:    bc.Config.TriageModel,
-			Embedding: bc.Config.EmbeddingModel,
-			Reranker:  bc.Config.RerankerModel,
-			Critic:    bc.Config.CriticModel,
-			MaxTokens: bc.Config.ReasonerMaxTokens,
-			JSONMode:  bc.Config.ReasonerJSONMode,
-		},
-		MetricsSource: bc.Config.MetricsSource,
-		MetricsToken:  metricsToken(bc),
-		Prices:        bc.Prices,
-	}
+	mux := newHTTPMux(bc)
 	if !bc.Auth.Enabled() {
 		log.Println("WARNING: no API token configured; the dashboard API is unauthenticated")
 	}
-	ui.Register(mux)
-	mux.Handle("/metrics", promhttp.Handler())
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		if err := bc.Brain.Health(r.Context()); err != nil {
-			http.Error(w, err.Error(), http.StatusServiceUnavailable)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ok"))
-	})
-	mux.HandleFunc("/readyz", func(w http.ResponseWriter, r *http.Request) {
-		if err := bc.Brain.Ready(r.Context()); err != nil {
-			http.Error(w, err.Error(), http.StatusServiceUnavailable)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ready"))
-	})
 
-	srv := &http.Server{Addr: addr, Handler: mux}
+	// ReadTimeout/IdleTimeout bound slow clients; WriteTimeout is omitted so long
+	// LLM-backed reflect or consolidation requests stay bounded by their context.
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
 
 	ctx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer cancel()

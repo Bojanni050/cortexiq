@@ -2,9 +2,11 @@
 package llmreg
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -83,4 +85,66 @@ func upperFirst(s string) string {
 		return s
 	}
 	return string(s[0]-'a'+'A') + s[1:]
+}
+
+func TestIntegrationEncryptedProviderKeys(t *testing.T) {
+	dsn := os.Getenv("CORTEXIQ_TEST_DSN")
+	if dsn == "" {
+		t.Skip("CORTEXIQ_TEST_DSN not set; skipping integration test")
+	}
+	ctx := context.Background()
+	pool, err := db.Open(ctx, dsn, "fake", 32)
+	if err != nil {
+		t.Fatalf("open database: %v", err)
+	}
+	defer pool.Close()
+
+	key := bytes.Repeat([]byte{0x5a}, 32)
+	store, err := NewStoreWithKey(pool, key)
+	if err != nil {
+		t.Fatalf("NewStoreWithKey: %v", err)
+	}
+	slug := fmt.Sprintf("enc-test-%d", time.Now().UnixNano())
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM llm_providers WHERE slug = $1`, slug)
+	})
+
+	saved, err := store.UpsertProvider(ctx, Provider{
+		Slug:    slug,
+		Name:    "Encrypted Provider",
+		BaseURL: "https://api.example.com/v1",
+		APIKey:  "sk-secret-9876",
+	})
+	if err != nil {
+		t.Fatalf("UpsertProvider: %v", err)
+	}
+	if saved.APIKey != "sk-secret-9876" || saved.Masked().KeyHint != "…9876" {
+		t.Fatalf("saved = %+v, want decrypted key and …9876 hint", saved.Masked())
+	}
+
+	var raw string
+	if err := pool.QueryRow(ctx, `SELECT api_key FROM llm_providers WHERE slug = $1`, slug).Scan(&raw); err != nil {
+		t.Fatalf("query raw api_key: %v", err)
+	}
+	if !strings.HasPrefix(raw, encryptedPrefix) || strings.Contains(raw, "sk-secret-9876") {
+		t.Fatalf("raw stored api_key = %q, want encrypted ciphertext", raw)
+	}
+
+	// Updating metadata with an empty key must keep the encrypted key intact.
+	updated, err := store.UpsertProvider(ctx, Provider{
+		Slug:    slug,
+		Name:    "Renamed Provider",
+		BaseURL: "https://api.example.com/v1",
+	})
+	if err != nil {
+		t.Fatalf("UpsertProvider update: %v", err)
+	}
+	if updated.APIKey != "sk-secret-9876" {
+		t.Fatalf("after empty-key update, APIKey = %q, want preserved secret", updated.APIKey)
+	}
+
+	got, err := store.Provider(ctx, slug)
+	if err != nil || got.APIKey != "sk-secret-9876" {
+		t.Fatalf("Provider() = (%+v, %v)", got.Masked(), err)
+	}
 }

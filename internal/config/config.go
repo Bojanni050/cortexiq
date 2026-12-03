@@ -77,6 +77,10 @@ type Config struct {
 	// APITokens is a JSON array of {name, token, scope} that is added to
 	// APIToken: "rw" (default) or "ro" per caller.
 	APITokens string `env:"CORTEXIQ_API_TOKENS" envDefault:""`
+	// EncryptionKey is an optional 32-byte key (64 hex chars or base64) used to
+	// encrypt dashboard-configured provider API keys in Postgres. Empty leaves
+	// new keys unencrypted and keeps existing plaintext rows readable.
+	EncryptionKey string `env:"CORTEXIQ_ENCRYPTION_KEY" envDefault:""`
 	// MetricsSource is the /metrics URL of the process that runs consolidation
 	// and answers MCP traffic. The split production deployment serves the
 	// dashboard from its own process, whose Prometheus registry stays empty of

@@ -218,7 +218,7 @@ answer. One question is noise on a set this size, so read this as "no regression
 not as a gain. The set cannot show the benefit BM25 is there for: it has 60
 documents and its identifier questions were already at 1.00. The difference showed
 on real data instead (rare terms such as a port number or a model name rank above
-generic words; see walkthrough2.md, 2026-11-11).
+generic words; see `archive/walkthrough2.md`, 2026-11-11).
 
 Run-to-run variance, measured the same day: the old code gave an identical result in
 5 of 5 runs. The BM25 code is not fully stable. In most runs it gave hit@1 0.78,

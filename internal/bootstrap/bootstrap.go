@@ -39,6 +39,9 @@ type Context struct {
 	// Prices is the cost table refresher. The dashboard writes the rates it is
 	// given and republishes them through this instance.
 	Prices *modelprice.Refresher
+	// Registry stores dashboard-configured LLM providers and bindings, encrypting
+	// provider keys at rest when CORTEXIQ_ENCRYPTION_KEY is configured.
+	Registry *llmreg.Store
 
 	// embedder is the raw (uncached) embedder, kept for the start-up warm-up.
 	embedder embedder.Embedder
@@ -100,6 +103,17 @@ func New(ctx context.Context) (*Context, error) {
 		return nil, fmt.Errorf("build reasoner: %w", err)
 	}
 
+	encKey, err := llmreg.ParseKey(cfg.EncryptionKey)
+	if err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("CORTEXIQ_ENCRYPTION_KEY: %w", err)
+	}
+	registry, err := llmreg.NewStoreWithKey(pool, encKey)
+	if err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("init provider registry: %w", err)
+	}
+
 	// Prices come from the providers' own catalogues. The old
 	// CORTEXIQ_MODEL_PRICES table had drifted away from the models actually in
 	// use, so the cost estimate was silently counting nothing.
@@ -108,7 +122,7 @@ func New(ctx context.Context) (*Context, error) {
 		BaseURL: cfg.OpenAIBaseURL,
 		APIKey:  cfg.OpenAIAPIKey,
 	}}
-	if providers, err := llmreg.NewStore(pool).Providers(ctx); err != nil {
+	if providers, err := registry.Providers(ctx); err != nil {
 		logger.Warn("model prices: cannot list providers", "err", err)
 	} else {
 		for _, p := range providers {
@@ -125,7 +139,7 @@ func New(ctx context.Context) (*Context, error) {
 	// Rates entered in the dashboard are the fallback for models no catalogue
 	// prices. They live in the database because the dashboard process is not
 	// necessarily this one, so a save is read back here rather than signalled.
-	prices.SetManualPrices(llmreg.NewStore(pool))
+	prices.SetManualPrices(registry)
 	prices.Start(context.WithoutCancel(ctx))
 
 	q, err := queries.New()
@@ -265,7 +279,7 @@ func New(ctx context.Context) (*Context, error) {
 	// after a restart or it lasts only as long as the process that accepted it.
 	// The database therefore wins over the environment at startup, exactly as it
 	// does when the change is made live.
-	bindingsSig, _, err := applyModelBindings(ctx, pool, br, cfg, "")
+	bindingsSig, _, err := applyModelBindings(ctx, registry, br, cfg, "")
 	if err != nil {
 		pool.Close()
 		return nil, err
@@ -278,6 +292,7 @@ func New(ctx context.Context) (*Context, error) {
 		Pool:        pool,
 		Logger:      logger,
 		Auth:        tokenSet,
+		Registry:    registry,
 		// Prices is the refresher this process already runs, handed to the
 		// dashboard so a saved rate is republished here without a restart.
 		Prices: prices,
@@ -416,15 +431,15 @@ func buildReasoner(cfg *config.Config) (reasoner.Reasoner, error) {
 // applied and applied is false, so a caller that polls does not rebuild the
 // clients (and race the readers of the old ones) for a binding that has not
 // moved. Pass "" to apply unconditionally.
-func applyModelBindings(ctx context.Context, pool *pgxpool.Pool, br *brain.Brain, cfg *config.Config, last string) (sig string, applied bool, err error) {
-	bindings, err := llmreg.NewStore(pool).Bindings(ctx)
+func applyModelBindings(ctx context.Context, reg *llmreg.Store, br *brain.Brain, cfg *config.Config, last string) (sig string, applied bool, err error) {
+	bindings, err := reg.Bindings(ctx)
 	if err != nil {
 		return "", false, fmt.Errorf("load model bindings: %w", err)
 	}
 	if len(bindings) == 0 {
 		return "", false, nil
 	}
-	providers, err := llmreg.NewStore(pool).Providers(ctx)
+	providers, err := reg.Providers(ctx)
 	if err != nil {
 		return "", false, fmt.Errorf("load providers: %w", err)
 	}
@@ -507,7 +522,11 @@ func bindingsFingerprint(bindings map[string]llmreg.Binding, bySlug map[string]l
 func (c *Context) ReloadModelBindings(ctx context.Context) (bool, error) {
 	c.bindingsMu.Lock()
 	defer c.bindingsMu.Unlock()
-	sig, applied, err := applyModelBindings(ctx, c.Pool, c.Brain, c.Config, c.bindingsSig)
+	reg := c.Registry
+	if reg == nil {
+		reg = llmreg.NewStore(c.Pool)
+	}
+	sig, applied, err := applyModelBindings(ctx, reg, c.Brain, c.Config, c.bindingsSig)
 	if err != nil {
 		return false, err
 	}

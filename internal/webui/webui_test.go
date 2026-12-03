@@ -2,6 +2,7 @@ package webui
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bojanni050/cortexiq/internal/auth"
 	"github.com/Bojanni050/cortexiq/internal/brain"
 	"github.com/Bojanni050/cortexiq/internal/scope"
 )
@@ -457,5 +459,61 @@ func TestBrandAssetsAreServed(t *testing.T) {
 		if rec.Code == http.StatusOK {
 			t.Errorf("GET /ui/brand/%s should not be served, got 200", name)
 		}
+	}
+}
+
+func TestWriteErrMasksInternalErrors(t *testing.T) {
+	rec := httptest.NewRecorder()
+	writeErr(rec, http.StatusBadRequest, errors.New("namespace is required"))
+	var body map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode 400 body: %v", err)
+	}
+	if body["error"] != "namespace is required" {
+		t.Fatalf("400 error = %q, want original validation message", body["error"])
+	}
+
+	rec = httptest.NewRecorder()
+	writeErr(rec, http.StatusInternalServerError, errors.New("dial tcp 10.0.0.5:5432: connection refused"))
+	body = nil
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode 500 body: %v", err)
+	}
+	if body["error"] != "internal server error" {
+		t.Fatalf("500 error = %q, want masked message", body["error"])
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	tokens, err := auth.ParseSet("", "secret")
+	if err != nil {
+		t.Fatalf("ParseSet: %v", err)
+	}
+	mux := http.NewServeMux()
+	(&Handler{Auth: tokens}).Register(mux)
+
+	for _, path := range []string{"/ui", "/ui/app.css", "/ui/app.js", "/ui/brand/mark-96.png", "/api/v1/status"} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+			t.Errorf("%s X-Content-Type-Options = %q, want nosniff", path, got)
+		}
+		if got := rec.Header().Get("X-Frame-Options"); got != "DENY" {
+			t.Errorf("%s X-Frame-Options = %q, want DENY", path, got)
+		}
+		if got := rec.Header().Get("Referrer-Policy"); got != "no-referrer" {
+			t.Errorf("%s Referrer-Policy = %q, want no-referrer", path, got)
+		}
+	}
+
+	cssRec := httptest.NewRecorder()
+	mux.ServeHTTP(cssRec, httptest.NewRequest(http.MethodGet, "/ui/app.css", nil))
+	if cssRec.Code != http.StatusOK || !strings.Contains(cssRec.Header().Get("Content-Type"), "text/css") {
+		t.Errorf("GET /ui/app.css = %d (%q)", cssRec.Code, cssRec.Header().Get("Content-Type"))
+	}
+	jsRec := httptest.NewRecorder()
+	mux.ServeHTTP(jsRec, httptest.NewRequest(http.MethodGet, "/ui/app.js", nil))
+	if jsRec.Code != http.StatusOK || !strings.Contains(jsRec.Header().Get("Content-Type"), "text/javascript") {
+		t.Errorf("GET /ui/app.js = %d (%q)", jsRec.Code, jsRec.Header().Get("Content-Type"))
 	}
 }

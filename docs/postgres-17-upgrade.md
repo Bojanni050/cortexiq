@@ -72,7 +72,7 @@ after 19:15 UTC exists only in the new volume.
   On an old image it stops with "pg_textsearch is not installed" instead of
   half-applying.
 - Recall gets faster as the corpus grows; see the benchmark in
-  `docs/walkthrough2.md` (2026-11-11).
+  `docs/archive/walkthrough2.md` (2026-11-11).
 
 ## 0. Rehearse on a copy (do this first, off the VPS)
 

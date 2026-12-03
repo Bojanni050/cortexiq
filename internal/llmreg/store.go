@@ -40,9 +40,25 @@ type Binding struct {
 }
 
 // Store is the database side of the registry: providers and their bindings.
-type Store struct{ pool *pgxpool.Pool }
+type Store struct {
+	pool *pgxpool.Pool
+	key  []byte
+}
 
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
+
+// NewStoreWithKey creates a Store that encrypts provider API keys at rest with
+// the given 32-byte AES-256-GCM key. An empty key leaves keys unencrypted.
+func NewStoreWithKey(pool *pgxpool.Pool, key []byte) (*Store, error) {
+	if len(key) != 0 && len(key) != 32 {
+		return nil, ErrEncryptionKeyInvalid
+	}
+	var copyKey []byte
+	if len(key) == 32 {
+		copyKey = append([]byte(nil), key...)
+	}
+	return &Store{pool: pool, key: copyKey}, nil
+}
 
 func validPurpose(purpose string) bool {
 	switch purpose {
@@ -69,6 +85,11 @@ func (s *Store) Providers(ctx context.Context) ([]Provider, error) {
 		if err := rows.Scan(&p.Slug, &p.Name, &p.BaseURL, &p.APIKey, &p.Created, &p.Updated); err != nil {
 			return nil, fmt.Errorf("list providers: scan: %w", err)
 		}
+		key, err := decryptSecret(s.key, p.APIKey)
+		if err != nil {
+			return nil, fmt.Errorf("list providers: %s: %w", p.Slug, err)
+		}
+		p.APIKey = key
 		out = append(out, p)
 	}
 	return out, rows.Err()
@@ -87,6 +108,11 @@ func (s *Store) Provider(ctx context.Context, slug string) (Provider, error) {
 	if err != nil {
 		return Provider{}, fmt.Errorf("load provider: %w", err)
 	}
+	key, err := decryptSecret(s.key, p.APIKey)
+	if err != nil {
+		return Provider{}, fmt.Errorf("load provider: %w", err)
+	}
+	p.APIKey = key
 	return p, nil
 }
 
@@ -104,9 +130,13 @@ func (s *Store) UpsertProvider(ctx context.Context, p Provider) (Provider, error
 	if p.Name == "" {
 		p.Name = p.Slug
 	}
+	storedKey, err := encryptSecret(s.key, p.APIKey)
+	if err != nil {
+		return Provider{}, fmt.Errorf("save provider: %w", err)
+	}
 
 	var out Provider
-	err := s.pool.QueryRow(ctx,
+	err = s.pool.QueryRow(ctx,
 		`INSERT INTO llm_providers (slug, name, base_url, api_key)
 		 VALUES ($1, $2, $3, $4)
 		 ON CONFLICT (slug) DO UPDATE SET
@@ -115,11 +145,17 @@ func (s *Store) UpsertProvider(ctx context.Context, p Provider) (Provider, error
 		     api_key = CASE WHEN EXCLUDED.api_key = '' THEN llm_providers.api_key ELSE EXCLUDED.api_key END,
 		     updated_at = now()
 		 RETURNING slug, name, base_url, api_key, created_at, updated_at`,
-		p.Slug, p.Name, p.BaseURL, p.APIKey,
+		p.Slug, p.Name, p.BaseURL, storedKey,
 	).Scan(&out.Slug, &out.Name, &out.BaseURL, &out.APIKey, &out.Created, &out.Updated)
 	if err != nil {
 		return Provider{}, fmt.Errorf("save provider: %w", err)
 	}
+	// Decrypt the returned key so Masked() computes KeyHint from the real secret.
+	plainKey, err := decryptSecret(s.key, out.APIKey)
+	if err != nil {
+		return Provider{}, fmt.Errorf("save provider: %w", err)
+	}
+	out.APIKey = plainKey
 	return out, nil
 }
 

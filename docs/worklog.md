@@ -1,4 +1,33 @@
-# Status
+# Worklog
+
+## 2026-12-03 — Monolithische bestanden opgesplitst
+- **Web UI (`internal/webui`)**:
+  - [internal/webui/static/index.html](../internal/webui/static/index.html) teruggebracht van 5.200 naar 82 regels door CSS ([app.css](../internal/webui/static/app.css)) en JS ([app.js](../internal/webui/static/app.js)) uit te lichten en via `embed.FS` te serveren (`/ui/app.css`, `/ui/app.js`).
+  - [internal/webui/webui.go](../internal/webui/webui.go) opgesplitst per domein naar [memory.go](../internal/webui/memory.go), [recall.go](../internal/webui/recall.go), [reasoning.go](../internal/webui/reasoning.go) en [ops.go](../internal/webui/ops.go).
+- **Reasoner & Brain**:
+  - [internal/reasoner/openai.go](../internal/reasoner/openai.go) opgesplitst in client/JSON-helpers (`openai.go`), kernextractie ([extract.go](../internal/reasoner/extract.go)) en hogere redeneerstappen ([reasoning_stages.go](../internal/reasoner/reasoning_stages.go)).
+  - [internal/brain/consolidate.go](../internal/brain/consolidate.go) opgesplitst in orchestratie (`consolidate.go`), episode→fact ([consolidate_facts.go](../internal/brain/consolidate_facts.go)) en relaties/causaal/patronen ([consolidate_graph.go](../internal/brain/consolidate_graph.go)).
+  - [internal/brain/mental_model.go](../internal/brain/mental_model.go) opgesplitst in CRUD/refresh (`mental_model.go`) en freshness/sweep/annotaties ([mental_model_freshness.go](../internal/brain/mental_model_freshness.go)).
+- **MCP-server (`cmd/cli`)**:
+  - [cmd/cli/mcp.go](../cmd/cli/mcp.go) opgesplitst in server/transporten (`mcp.go`) en tool-registraties in [mcp_tools_memory.go](../cmd/cli/mcp_tools_memory.go), [mcp_tools_mental_models.go](../cmd/cli/mcp_tools_mental_models.go) en [mcp_tools_reasoning.go](../cmd/cli/mcp_tools_reasoning.go).
+- **Verificatie**: `gofmt -l .`, `go vet ./...`, `go build ./...`, `node --check internal/webui/static/app.js` en alle non-socket tests in `cmd/cli`, `internal/brain`, `internal/webui` en `internal/reasoner` groen.
+
+## 2026-12-03 — HTTP-server hardening, API-foutmaskering & provider-key encryptie
+- **Server-timeouts & `/metrics` auth**:
+  - [cmd/cli/server.go](../cmd/cli/server.go): `ReadHeaderTimeout` (10s), `ReadTimeout` (30s) en `IdleTimeout` (120s) toegevoegd op de dashboard-HTTP-server (`WriteTimeout` bewust weggelaten voor LLM-calls). `/metrics` gemount achter `auth.Require`, foutdetails op `/healthz`/`/readyz` naar de serverlog verplaatst (`unhealthy` / `not ready` extern), en `newHTTPMux` uitgelicht voor tests ([cmd/cli/server_test.go](../cmd/cli/server_test.go)).
+  - [cmd/cli/mcp.go](../cmd/cli/mcp.go): `ReadHeaderTimeout` (10s) en `IdleTimeout` (120s) toegevoegd aan de MCP-HTTP-server zonder `ReadTimeout`/`WriteTimeout` zodat langlopende `/sse`- en `/mcp`-streams open blijven.
+- **Security headers & `500`-maskering** ([internal/webui/webui.go](../internal/webui/webui.go)):
+  - `securityHeaders` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`) op alle `/ui`- en `/api/v1/`-routes gezet.
+  - `writeErr` logt `5xx`-fouten nu server-side en geeft alleen `"internal server error"` terug aan de browser; `4xx`-validatiemeldingen blijven intact.
+- **Provider API-keys at rest** ([internal/llmreg/crypto.go](../internal/llmreg/crypto.go), [internal/llmreg/store.go](../internal/llmreg/store.go), [internal/config/config.go](../internal/config/config.go), [internal/bootstrap/bootstrap.go](../internal/bootstrap/bootstrap.go)):
+  - Optionele `CORTEXIQ_ENCRYPTION_KEY` (32-byte hex/base64, AES-256-GCM met `enc:v1:`-prefix) toegevoegd; bestaande plaintext-rijen blijven backwards-compatible leesbaar en `UpsertProvider` ontsleutelt de returnwaarde zodat `KeyHint` blijft kloppen. Gedocumenteerd in [.env.example](../.env.example), [docker-compose.yml](../docker-compose.yml) en [docker-compose.prod.example.yml](../docker-compose.prod.example.yml).
+- **Verificatie**: unit-tests toegevoegd in [internal/llmreg/crypto_test.go](../internal/llmreg/crypto_test.go), [internal/llmreg/store_integration_test.go](../internal/llmreg/store_integration_test.go), [internal/webui/webui_test.go](../internal/webui/webui_test.go) en [cmd/cli/server_test.go](../cmd/cli/server_test.go).
+
+## 2026-12-03 — Repo-hygiëne opgeschoond
+- **Tracked toolbestanden & `.gitignore`**: `.claude/settings.local.json` en `opencode.jsonc` uit de git-index gehaald (`git rm --cached`, lokaal behouden), `.claude/settings.local.json` toegevoegd aan `.gitignore` en de 49 losse `.openchamber/screenshots/...`-regels samengevat tot `.openchamber/`.
+- **Lokale rommel verwijderd**: `nul` (Windows-artefact) en `opencode.jsonc.openchamber.backup` opgeruimd.
+- **Statusdocumentatie gelijkgetrokken**: `status.md` verplaatst naar [docs/worklog.md](worklog.md) ([agents.md](../agents.md) bijgewerkt om hiernaar te verwijzen) en [docs/STATUS.md](STATUS.md) bijgewerkt naar `v0.1.108` (`46120ff`).
+- **Walkthroughs gearchiveerd**: `docs/walkthrough.md`, `docs/walkthrough2.md` en `docs/walkthrough3.md` verplaatst naar `docs/archive/` en de verwijzingen in [handoff-2026-10-18.md](handoff-2026-10-18.md), [postgres-17-upgrade.md](postgres-17-upgrade.md), [QUALITY_EVALUATION.md](QUALITY_EVALUATION.md) en [STATUS.md](STATUS.md) bijgewerkt.
 
 ## 2026-12-03 — De sweep ziet alles en zegt wat hij vouwt (v0.1.108)
 - **Aanleiding**: het open punt uit v0.1.107. `SweepCleanup` vroeg het rapport aan `Cleanup`, en dat rapport kapt zijn `Duplicates` af op `Limit` (standaard 100). Een pass zag daardoor nooit een groep die voorbij die grens stond, terwijl `DuplicateTotal` ze wel meetelde — dezelfde honderd groepen elke zes uur. En de logregel gaf alleen aantallen: `7 merged of 7 groups ...; 29 facts and 171 relations rewritten`. Welke namen dat waren, stond nergens; precies het bezwaar dat Bo bij de sweep had.

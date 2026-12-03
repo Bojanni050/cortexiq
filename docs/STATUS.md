@@ -4,14 +4,14 @@ Living page: what this build is, what is switched on, and what is still open.
 For the dated snapshot it replaces, see [handoff-2026-10-18](handoff-2026-10-18.md) —
 that file is history and is deliberately not updated.
 
-Last updated: 2026-12-02, `v0.1.102` is the last deploy.
+Last updated: 2026-12-03, `v0.1.108` is the last deploy (see [worklog.md](worklog.md) for the per-change session log).
 
 ## Build
 
 | | |
 |---|---|
-| Latest release | `v0.1.102`, 2026-12-02 |
-| Release commit | `f4dca94` |
+| Latest release | `v0.1.108`, 2026-12-03 |
+| Release commit | `46120ff` |
 | Every release | tagged and published; `gh release list` is the authoritative list |
 | Schema | `goose_db_version` reads `64`; migrations are append-only |
 | How to check | `docker compose exec -T cortexiq /cortexiq version` — the image has no shell and `cortexiq` is not on `PATH`, so the absolute path matters |
@@ -204,7 +204,7 @@ same inputs, Mistral failed to parse 13 of 40 fact calls and 6 of 20 relation ba
 48 genuinely different pairs in the same-fact review; Gemma had no parse errors on those stages and
 merged 0 of 48 (it misses 3 of 20 true twins, which leaves a duplicate rather than losing
 information). That measurement is `internal/reasoner/modeleval_test.go` (`-tags modeleval`); the
-numbers are in `walkthrough2.md`.
+numbers are in [`archive/walkthrough2.md`](archive/walkthrough2.md).
 
 It also produced a rule this page had to contradict: do not bind a reasoner model in the dashboard,
 because that path built the client with JSON mode forced on and Gemma failed every stage that returns
