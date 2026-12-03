@@ -35,13 +35,6 @@ func TestMergeTargets(t *testing.T) {
 			want: []string{"  Monitor  ", "MONITOR"},
 		},
 		{
-			name: "punctuation keeps its choice",
-			g: DuplicateGroup{Kind: DupPunctuation, Variants: []EntityVariant{
-				{Name: "read endpoint"}, {Name: "read-endpoint"},
-			}},
-			want: nil,
-		},
-		{
 			name: "a note keeps its choice",
 			g: DuplicateGroup{Kind: DupQualifier, Variants: []EntityVariant{
 				{Name: "Foundation"}, {Name: "Foundation (Gaia)"},

@@ -1,5 +1,12 @@
 # Status
 
+## 2026-12-03 — Een scheidingsteken is geen typo (v0.1.106)
+- **Aanleiding**: het Clean-up-scherm bood `Google Ads` en `google-ads` als één entiteit aan. Bo: dat is contextafhankelijk — `Google Ads` is het product, `google-ads` de naam van een package of MCP-server — dus beide moeten blijven.
+- **`buildCleanup`** ([cleanup.go](file:///k:/Projects/cortexiq/internal/brain/cleanup.go)): `cleanupKey` (die elke letter/cijfer overhield en dus alle scheidingstekens weggooide) is vervangen door `groupKey`, die de identiteit van het systeem volgt: lowercase, leidend "the" eraf, note eraf, verder alles laten staan. Daarmee vervalt de punctuatieklasse (`DupPunctuation` weg, `duplicateKind` kent nog note > article > case). Een note telt alleen met een spatie vóór de haakjes, zodat `hide()` en `postChatCompletion(...)` code-identifiers blijven.
+- **UI** ([index.html](file:///k:/Projects/cortexiq/internal/webui/static/index.html)): punctuatie-chip en -label weg, uitleg zegt nu dat een scheidingsteken nooit als duplicaat geldt.
+- **Verificatie**: `go test ./...` groen; `TestGroupKey`, `TestBuildCleanupSeparatorsArePartOfTheName` en de aangepaste punctuatie-verwachtingen. Op de productiedata (2.089 feit- en 10.728 relatiespellings): 126 groepen (74 case, 9 article, 43 qualifier), `Google Ads`/`google-ads` komen niet meer voor, `Hermes`/`hermes` blijven een case-groep en `(PC)`/`(VPS)` blijven gescheiden.
+- **Uitgerold**: commit `TBD`, release v0.1.106. Geen migratie of nieuwe omgevingsvariabele.
+
 ## 2026-12-03 — Paden zijn geen duplicaten (v0.1.105)
 - **Aanleiding**: het Clean-up-scherm bood `sessions` en `sessions/` als één entiteit aan, met een Keep-knop per spelling. Bo: die moeten beide blijven bestaan vanwege code en paden.
 - **`buildCleanup`** ([cleanup.go](file:///k:/Projects/cortexiq/internal/brain/cleanup.go)): nieuwe `isPathLike` — een naam met `/` of `\` (na het strippen van de note) komt niet in een duplicaatgroep. Capitals meegerekend, want `Hermes/desktop` en `hermes/desktop` zijn op Linux twee paden.

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-	"unicode"
 )
 
 // ErrRelationshipNotFound means there is no live relation with that id: it never
@@ -52,8 +51,6 @@ const (
 	// DupCase: the spellings differ only in capitals. The graph already folds these
 	// into one entity, but facts and relations still carry every spelling.
 	DupCase = "case"
-	// DupPunctuation: they differ in hyphens, slashes, spaces or similar.
-	DupPunctuation = "punctuation"
 	// DupArticle: one carries a leading "the", as in "the aside element" next to
 	// "aside element". Dropping the article loses nothing, and the system writes the
 	// name without it, so such a group is decidable like DupCase.
@@ -77,8 +74,8 @@ type DuplicateGroup struct {
 	// Keep is the spelling the group should be merged into when that needs no
 	// judgement: the form NormalizeEntity writes, which every new fact and
 	// relation will carry. It is set for DupCase and DupArticle only. A group that
-	// differs in punctuation or carries a "(note)" can hold two different things,
-	// so there the choice stays with the reader and Keep is empty.
+	// carries a "(note)" can hold two different things, so there the choice stays
+	// with the reader and Keep is empty.
 	Keep      string `json:"keep,omitempty"`
 	Facts     int    `json:"facts"`
 	Relations int    `json:"relations"`
@@ -263,11 +260,12 @@ func buildCleanup(factCounts, relCounts map[string]int, limit int) *Cleanup {
 		}
 		s.rels = v
 	}
-	// Spellings that ignore punctuation and a note are only candidates for the same
-	// thing when the note does not say which thing is meant: "hermes agent (pc)" and
-	// "hermes agent (vps)" are two machines. They are grouped by base name and by
-	// that note, so the bare spellings and each noted set still fold among themselves
-	// — "Hermes" and "hermes" stay a case-only duplicate of their own.
+	// Two spellings are candidates for the same thing when they differ only in
+	// capitals, a leading "the", or a note that does not say which thing is meant:
+	// "hermes agent (pc)" and "hermes agent (vps)" are two machines. They are
+	// grouped by that base and by that note, so the bare spellings and each noted
+	// set still fold among themselves — "Hermes" and "hermes" stay a case-only
+	// duplicate of their own.
 	groups := map[string]map[string][]string{}
 	for n := range all {
 		// A spelling that names a path is a literal string to code and configuration:
@@ -277,7 +275,10 @@ func buildCleanup(factCounts, relCounts map[string]int, limit int) *Cleanup {
 		if isPathLike(n) {
 			continue
 		}
-		k, note := cleanupKey(n), distinguishingNote(n)
+		k, note := groupKey(n), distinguishingNote(n)
+		if k == "" {
+			continue
+		}
 		if groups[k] == nil {
 			groups[k] = map[string][]string{}
 		}
@@ -415,55 +416,53 @@ func isPathLike(name string) bool {
 	return strings.ContainsAny(stripNote(entityKey(name)), "/\\")
 }
 
-// cleanupKey is what makes two spellings the same entity: capitals, punctuation,
-// a trailing "(note)" and a leading "the" are ignored. A name that would shrink to
-// nothing (only symbols) keeps its own lower-cased form.
-func cleanupKey(s string) string {
-	k := stripQualifier(entityKey(s))
-	var sb strings.Builder
-	for _, r := range k {
-		// + and # carry meaning ("C++", "C#", "F#"); every other symbol is a separator.
-		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '+' || r == '#' {
-			sb.WriteRune(r)
-		}
-	}
-	if sb.Len() == 0 {
-		return entityKey(s)
-	}
-	return sb.String()
+// groupKey is what makes two spellings candidates for the same entity: capitals, a
+// doubled space, a leading "the" and a trailing "(note)" are set aside. Every
+// separator stays, because a separator carries meaning: "Google Ads" is the product
+// and "google-ads" the name of a package or an MCP server, "negative_prompt" is not
+// "negative prompt", and ".gitignore" is not "gitignore". The write path keeps those
+// apart too, so a difference it preserves is not a typo this tab may fold away.
+func groupKey(s string) string {
+	return stripQualifier(entityKey(s))
 }
 
-// duplicateKind says how far apart the spellings of a group are. A note outranks an
-// article: "(Gaia)" may name a second thing, while a "the" in front is only the same
-// name with a word on it.
+// duplicateKind says how far apart the spellings of a group are. A differing note
+// outranks an article: "(Gaia)" may name a second thing, while a "the" in front is
+// only the same name with a word on it. Two spellings that carry the same note are as
+// decidable as two that carry none — "Hermes (Strato-VPS)" and its lower-case twin are
+// one name written two ways.
 func duplicateKind(names []string) string {
-	folded := map[string]bool{}
-	note, article := false, false
+	notes := map[string]bool{}
+	article := false
 	for _, n := range names {
 		k := entityKey(n)
-		folded[k] = true
-		if stripNote(k) != k {
-			note = true
+		note := ""
+		if got, ok := noteOf(k); ok {
+			note = got
 		}
+		notes[note] = true
 		if stripArticle(k) != k {
 			article = true
 		}
 	}
 	switch {
-	case len(folded) == 1:
-		return DupCase
-	case note:
+	case len(notes) > 1:
 		return DupQualifier
 	case article:
 		return DupArticle
 	default:
-		return DupPunctuation
+		return DupCase
 	}
 }
 
 // stripQualifier drops a trailing "(note)" and a leading "the " from a folded name.
+// A note has a space before it; a parenthesis glued to the word belongs to a call or
+// a signature ("hide()", "postChatCompletion(...)") and is part of the name.
 func stripQualifier(k string) string {
-	return stripArticle(stripNote(k))
+	if i := strings.LastIndex(k, " ("); i > 0 && strings.HasSuffix(k, ")") {
+		k = strings.TrimSpace(k[:i])
+	}
+	return stripArticle(k)
 }
 
 // stripNote drops a trailing "(note)", which may name a second thing.

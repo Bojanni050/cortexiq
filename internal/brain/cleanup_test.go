@@ -2,36 +2,42 @@ package brain
 
 import "testing"
 
-func TestCleanupKey(t *testing.T) {
+func TestGroupKey(t *testing.T) {
 	same := [][]string{
 		{"CortexIQ", "cortexiq", " cortexIQ "},
-		{"Hermes agent", "hermes agent", "Hermes Agent", "hermes-agent", "The Hermes agent", "Hermes agent (hermes/desktop)"},
-		{"White Vision", "white-vision"},
-		{"Gaia-Cloud", "Gaia Cloud"},
-		{"Chronicle-Gaia/clipper/", "Chronicle-Gaia clipper"},
+		{"Hermes agent", "Hermes Agent", "The Hermes agent", "Hermes agent (hermes/desktop)"},
 	}
 	for _, names := range same {
-		want := cleanupKey(names[0])
+		want := groupKey(names[0])
 		for _, n := range names[1:] {
-			if got := cleanupKey(n); got != want {
-				t.Errorf("cleanupKey(%q) = %q, want %q (same as %q)", n, got, want, names[0])
+			if got := groupKey(n); got != want {
+				t.Errorf("groupKey(%q) = %q, want %q (same as %q)", n, got, want, names[0])
 			}
 		}
 	}
+	// A separator is part of the name, so these never become one entity.
+	apart := [][2]string{
+		{"Google Ads", "google-ads"},
+		{"negative prompt", "negative_prompt"},
+		{"cortexiq log", "cortexiq-log"},
+		{".gitignore", "gitignore"},
+		{"sessions", "sessions/"},
+	}
+	for _, pair := range apart {
+		if groupKey(pair[0]) == groupKey(pair[1]) {
+			t.Errorf("groupKey(%q) and groupKey(%q) must differ", pair[0], pair[1])
+		}
+	}
 	// Different things must not collapse together.
-	if cleanupKey("Bo") == cleanupKey("Bojan") {
+	if groupKey("Bo") == groupKey("Bojan") {
 		t.Error("Bo and Bojan are aliases that spelling cannot tell, they must stay apart")
 	}
-	if cleanupKey("Hermes") == cleanupKey("Hermes agent") {
+	if groupKey("Hermes") == groupKey("Hermes agent") {
 		t.Error("Hermes and Hermes agent are different names")
 	}
 	// Symbols that change the meaning of a name must keep names apart.
-	if cleanupKey("C++") == cleanupKey("C#") || cleanupKey("C++") == cleanupKey("C") || cleanupKey("C#") == cleanupKey("C") {
-		t.Errorf("C, C++ and C# are different things: %q %q %q", cleanupKey("C"), cleanupKey("C++"), cleanupKey("C#"))
-	}
-	// A name of only separators keeps its own form instead of an empty key.
-	if cleanupKey("???") == "" || cleanupKey("???") == cleanupKey("!!!") {
-		t.Errorf("symbol-only names must keep their own key: %q vs %q", cleanupKey("???"), cleanupKey("!!!"))
+	if groupKey("C++") == groupKey("C#") || groupKey("C++") == groupKey("C") || groupKey("C#") == groupKey("C") {
+		t.Errorf("C, C++ and C# are different things: %q %q %q", groupKey("C"), groupKey("C++"), groupKey("C#"))
 	}
 }
 
@@ -41,8 +47,6 @@ func TestDuplicateKind(t *testing.T) {
 		want  string
 	}{
 		{[]string{"CortexIQ", "cortexiq", "cortexIQ"}, DupCase},
-		{[]string{"White Vision", "white-vision"}, DupPunctuation},
-		{[]string{"Gaia-Cloud", "Gaia Cloud"}, DupPunctuation},
 		{[]string{"Foundation", "Foundation (Gaia)"}, DupQualifier},
 		{[]string{"Hermes agent", "The Hermes agent"}, DupArticle},
 		// A note anywhere in the group makes it the less safe kind, even when a
@@ -85,7 +89,6 @@ func TestBuildCleanupKeepOnlyForDecidableGroups(t *testing.T) {
 		map[string]int{
 			"Monitor": 3, "monitor": 2,
 			"aside element": 4, "the aside element": 1,
-			"Hermes agent": 4, "hermes-agent": 3,
 			"Foundation": 2, "Foundation (Gaia)": 1,
 		},
 		map[string]int{},
@@ -101,10 +104,21 @@ func TestBuildCleanupKeepOnlyForDecidableGroups(t *testing.T) {
 	if got := byKind[DupArticle].Keep; got != "aside element" {
 		t.Errorf("article group should carry %q, got %q", "aside element", got)
 	}
-	for _, kind := range []string{DupPunctuation, DupQualifier} {
-		if got := byKind[kind].Keep; got != "" {
-			t.Errorf("%s group must leave the choice open, got keep %q", kind, got)
-		}
+	if got := byKind[DupQualifier].Keep; got != "" {
+		t.Errorf("a group with a note must leave the choice open, got keep %q", got)
+	}
+}
+
+// A separator is part of a name, not a typo: "Google Ads" is the product and
+// "google-ads" the name of a package or an MCP server, and both must keep existing.
+// The write path keeps them apart too, so the tab suggests nothing.
+func TestBuildCleanupSeparatorsArePartOfTheName(t *testing.T) {
+	c := buildCleanup(
+		map[string]int{"Google Ads": 3, "google-ads": 0, "negative prompt": 4, "negative_prompt": 2},
+		map[string]int{"Google Ads": 15, "google-ads": 1},
+		100)
+	if c.DuplicateTotal != 0 {
+		t.Fatalf("a space and a hyphen are two different names: %+v", c.Duplicates)
 	}
 }
 
@@ -203,13 +217,14 @@ func TestBuildCleanupPathsAreLiteral(t *testing.T) {
 		t.Fatalf("a slash is part of the name: %+v", c.Duplicates)
 	}
 
-	// Punctuation between words stays a question, paths are the exception.
+	// A dash between words is part of the name, not a typo: "cortexiq log" is a
+	// command and "cortexiq-log" a file, and both must keep existing.
 	c = buildCleanup(
 		map[string]int{"cortexiq log": 2, "cortexiq-log": 1},
 		map[string]int{},
 		100)
-	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupPunctuation {
-		t.Fatalf("a dash between words is still punctuation: %+v", c.Duplicates)
+	if c.DuplicateTotal != 0 {
+		t.Fatalf("a dash between words is not a duplicate: %+v", c.Duplicates)
 	}
 
 	// A path inside the note does not make the name itself a path.
