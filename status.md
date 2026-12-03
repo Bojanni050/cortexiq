@@ -5,6 +5,7 @@
 - **`NormalizeEntity`** ([entity.go](file:///k:/Projects/cortexiq/internal/brain/entity.go)): nieuwe `trimEdges` vervangt beide trimplekken. Een punt aan het begin blijft staan wanneer er een letter of cijfer op volgt (ook als de naam als `` `.env` `` binnenkomt), een punt aan het eind is een punt en verdwijnt. `startsAName` doet die controle.
 - **Verificatie**: `go build ./...` en `go test ./...` groen; nieuwe gevallen in `TestNormalizeEntityFoldsNameVariants` (`.env`, `.gitignore`, `` `.env` ``, `Google Ads.`).
 - **Uitgerold**: commit `aa57503`, release v0.1.107, backup `backups/cortexiq-20261203T051334Z.dump`. Geen migratie of nieuwe omgevingsvariabele. Prod: `/cortexiq version` → v0.1.107/aa57503, healthz 200, 0 fouten in de log. Bestaande namen zijn niet herschreven; `cortexiq canonicalize relationships` past de regel toe op wat al in de database staat.
+- **Reparatie**: de schade was meetbaar — in `relationships` stonden 16 rijen met `gitignore`, 15 met `env`, 1 met `gitconfig` en 3 met `env.example` (feiten hadden de punt nog). Alle vier zijn met een UPDATE op `from_entity`/`to_entity` naar de gepunte spelling gezet; daarna 0 kale namen over. Terug te draaien met de backup van de deploy.
 - **Open punt**: de achtergrond-sweep ziet per pass maar 100 groepen (`CleanupOptions{}` → `Limit` 100) en logt niet wélke groepen hij vouwt.
 
 ## 2026-12-03 — Een scheidingsteken is geen typo (v0.1.106)
