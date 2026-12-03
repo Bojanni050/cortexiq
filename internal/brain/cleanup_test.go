@@ -183,6 +183,45 @@ func TestBuildCleanupNotesFoldAmongThemselves(t *testing.T) {
 	}
 }
 
+// A path is copied into code and configuration verbatim, so a trailing separator or a
+// leading slash is not a typo to fold away: "sessions/" and "sessions" are two things
+// that must both keep existing.
+func TestBuildCleanupPathsAreLiteral(t *testing.T) {
+	c := buildCleanup(
+		map[string]int{"sessions": 0, "sessions/": 0},
+		map[string]int{"sessions": 14, "sessions/": 2},
+		100)
+	if c.DuplicateTotal != 0 {
+		t.Fatalf("a path is not a duplicate: %+v", c.Duplicates)
+	}
+
+	c = buildCleanup(
+		map[string]int{"hermes/default": 1},
+		map[string]int{"/hermes/default": 2, "hermes/default": 1, "/home/hermes/apps": 2, "/home/hermes/apps/": 3},
+		100)
+	if c.DuplicateTotal != 0 {
+		t.Fatalf("a slash is part of the name: %+v", c.Duplicates)
+	}
+
+	// Punctuation between words stays a question, paths are the exception.
+	c = buildCleanup(
+		map[string]int{"cortexiq log": 2, "cortexiq-log": 1},
+		map[string]int{},
+		100)
+	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupPunctuation {
+		t.Fatalf("a dash between words is still punctuation: %+v", c.Duplicates)
+	}
+
+	// A path inside the note does not make the name itself a path.
+	c = buildCleanup(
+		map[string]int{"computeSafeWatermark": 3, "computeSafeWatermark (gaia-api/src/kairos/worker.js)": 1},
+		map[string]int{},
+		100)
+	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupQualifier {
+		t.Fatalf("a note may name a path without the name being one: %+v", c.Duplicates)
+	}
+}
+
 // The keep must be a spelling the group already carries. NormalizeEntity trims words
 // such as "config" and "server", so its answer can be shorter than every spelling in
 // the group — merging there would weld the group onto a different entity.

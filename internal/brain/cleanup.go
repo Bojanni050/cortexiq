@@ -270,6 +270,13 @@ func buildCleanup(factCounts, relCounts map[string]int, limit int) *Cleanup {
 	// — "Hermes" and "hermes" stay a case-only duplicate of their own.
 	groups := map[string]map[string][]string{}
 	for n := range all {
+		// A spelling that names a path is a literal string to code and configuration:
+		// "sessions/" and "sessions" are not one thing that got typed two ways, and
+		// merging them would rewrite a path in the facts. Capitals included, nothing
+		// about them is ours to decide, so they are never part of a group.
+		if isPathLike(n) {
+			continue
+		}
 		k, note := cleanupKey(n), distinguishingNote(n)
 		if groups[k] == nil {
 			groups[k] = map[string][]string{}
@@ -398,6 +405,14 @@ func identityKey(name string) string {
 		return canonical
 	}
 	return entityKey(name)
+}
+
+// isPathLike reports whether a spelling names a path or a file rather than a thing.
+// A slash, a backslash or a trailing separator is what a path is made of, and a path
+// is copied into code and configuration verbatim, so it is nobody's duplicate. The
+// trailing note is ignored: a note may hold a path without the name being one.
+func isPathLike(name string) bool {
+	return strings.ContainsAny(stripNote(entityKey(name)), "/\\")
 }
 
 // cleanupKey is what makes two spellings the same entity: capitals, punctuation,
