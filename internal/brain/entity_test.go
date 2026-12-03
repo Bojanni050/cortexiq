@@ -31,6 +31,13 @@ func TestNormalizeEntityFoldsNameVariants(t *testing.T) {
 		{"claude_desktop_config.json", "claude_desktop_config.json", true},
 		{"claude_desktop_config.json entry", "claude_desktop_config.json", true},
 
+		// A dot at the edge is a full stop, except the one that starts a file name:
+		// ".env" is the file, and cutting the dot off leaves an entity nobody wrote.
+		{".env", ".env", true},
+		{".gitignore", ".gitignore", true},
+		{"`.env`", ".env", true},
+		{"Google Ads.", "google ads", true},
+
 		{"npx", "npx", true},
 		{"npx mcp-remote", "mcp-remote", true},
 		{"npx with mcp-remote", "mcp-remote", true},

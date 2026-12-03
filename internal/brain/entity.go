@@ -77,12 +77,16 @@ var entityClauseWords = map[string]bool{
 // or where it sits: "(PC)" and "(VPS)" are two machines, while "(vectorize.io)" is a
 // source and "(hermes/default)" is a path.
 //
+// A leading dot is part of the name: ".env" and ".gitignore" are the names of
+// files, and cutting the dot off leaves an entity ("env", "gitignore") that is not
+// the thing the graph was talking about.
+//
 // It is deterministic on purpose, so the same rule can be applied once at write
 // time, retroactively by `cortexiq canonicalize relationships`, and shown as a
 // dry run before it touches anything.
 func NormalizeEntity(name string) (string, bool) {
 	s := strings.ToLower(strings.Join(strings.Fields(name), " "))
-	s = strings.Trim(s, " \t.,;:!?'\"`")
+	s = trimEdges(s)
 	if s == "" {
 		return "", false
 	}
@@ -114,7 +118,7 @@ func NormalizeEntity(name string) (string, bool) {
 				s = s[:i]
 			}
 		}
-		s = strings.Trim(strings.TrimSpace(s), ".,;:!?'\"`")
+		s = trimEdges(s)
 		// "Hindsight's MCP server" owns the same name as "Hindsight". This runs
 		// before the quotes go, or the possessive would lose its apostrophe and
 		// leave "hindsights" — and the possessive sits mid-string, so trimming
@@ -138,6 +142,28 @@ func NormalizeEntity(name string) (string, bool) {
 		return "", false
 	}
 	return s, true
+}
+
+// trimEdges cuts the sentence punctuation a name is wrapped in, and keeps the one
+// dot that belongs to it. "Google Ads." ends in a full stop, but ".env" (or
+// "`.env`") starts with a file name: dropping that dot at write time turned one file
+// into an entity called "env", apart from every relation that still spelled it with
+// the dot.
+func trimEdges(s string) string {
+	s = strings.TrimSpace(strings.Trim(strings.TrimSpace(s), "`'\""))
+	if rest, ok := strings.CutPrefix(s, "."); ok && startsAName(rest) {
+		return "." + strings.Trim(rest, " \t.,;:!?`'\"")
+	}
+	return strings.Trim(s, " \t.,;:!?`'\"")
+}
+
+// startsAName reports whether the text begins with a letter or a digit, which is
+// how a dot proves it is not punctuation but the start of ".env" or ".config".
+func startsAName(s string) bool {
+	for _, r := range s {
+		return unicode.IsLetter(r) || unicode.IsDigit(r)
+	}
+	return false
 }
 
 // noteIsSource reports whether a trailing "(note)" is where the name was read or
