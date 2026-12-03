@@ -1,5 +1,12 @@
 # Status
 
+## 2026-12-03 — Een punt aan het begin is deel van de naam (v0.1.107)
+- **Aanleiding**: het open punt uit v0.1.105/106. `NormalizeEntity` trims randleestekens inclusief `.`, dus zodra een relatie over een bestand werd geschreven werd `.env` → `env` en `.gitignore` → `gitignore`. Het Clean-up-scherm liet die namen sinds v0.1.106 netjes apart, maar de schrijfkant vouwde ze alsnog — een entiteit die niemand zo geschreven heeft, los van elk feit dat het bestand nog mét punt spelt.
+- **`NormalizeEntity`** ([entity.go](file:///k:/Projects/cortexiq/internal/brain/entity.go)): nieuwe `trimEdges` vervangt beide trimplekken. Een punt aan het begin blijft staan wanneer er een letter of cijfer op volgt (ook als de naam als `` `.env` `` binnenkomt), een punt aan het eind is een punt en verdwijnt. `startsAName` doet die controle.
+- **Verificatie**: `go build ./...` en `go test ./...` groen; nieuwe gevallen in `TestNormalizeEntityFoldsNameVariants` (`.env`, `.gitignore`, `` `.env` ``, `Google Ads.`).
+- **Uitgerold**: commit `aa57503`, release v0.1.107, backup `backups/cortexiq-20261203T051334Z.dump`. Geen migratie of nieuwe omgevingsvariabele. Prod: `/cortexiq version` → v0.1.107/aa57503, healthz 200, 0 fouten in de log. Bestaande namen zijn niet herschreven; `cortexiq canonicalize relationships` past de regel toe op wat al in de database staat.
+- **Open punt**: de achtergrond-sweep ziet per pass maar 100 groepen (`CleanupOptions{}` → `Limit` 100) en logt niet wélke groepen hij vouwt.
+
 ## 2026-12-03 — Een scheidingsteken is geen typo (v0.1.106)
 - **Aanleiding**: het Clean-up-scherm bood `Google Ads` en `google-ads` als één entiteit aan. Bo: dat is contextafhankelijk — `Google Ads` is het product, `google-ads` de naam van een package of MCP-server — dus beide moeten blijven.
 - **`buildCleanup`** ([cleanup.go](file:///k:/Projects/cortexiq/internal/brain/cleanup.go)): `cleanupKey` (die elke letter/cijfer overhield en dus alle scheidingstekens weggooide) is vervangen door `groupKey`, die de identiteit van het systeem volgt: lowercase, leidend "the" eraf, note eraf, verder alles laten staan. Daarmee vervalt de punctuatieklasse (`DupPunctuation` weg, `duplicateKind` kent nog note > article > case). Een note telt alleen met een spatie vóór de haakjes, zodat `hide()` en `postChatCompletion(...)` code-identifiers blijven.
