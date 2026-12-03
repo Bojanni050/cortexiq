@@ -1,5 +1,12 @@
 # Status
 
+## 2026-12-03 — Paden zijn geen duplicaten (v0.1.105)
+- **Aanleiding**: het Clean-up-scherm bood `sessions` en `sessions/` als één entiteit aan, met een Keep-knop per spelling. Bo: die moeten beide blijven bestaan vanwege code en paden.
+- **`buildCleanup`** ([cleanup.go](file:///k:/Projects/cortexiq/internal/brain/cleanup.go)): nieuwe `isPathLike` — een naam met `/` of `\` (na het strippen van de note) komt niet in een duplicaatgroep. Capitals meegerekend, want `Hermes/desktop` en `hermes/desktop` zijn op Linux twee paden.
+- **Verificatie**: `go test ./...` groen; nieuwe test `TestBuildCleanupPathsAreLiteral` (`sessions`/`sessions/`, `hermes/default` vs `/hermes/default`, en een note met een pad erin). Op de productiedata vallen 24 basisnamen weg, allemaal paden (`memories/`, `plans/`, `dist/`, `drizzle/`, `/hermes/default`, `~/.gitconfig`, `httpdocs/cloud/cron.php`); 115 groepen blijven over.
+- **Uitgerold**: commit `ff6759c`, release v0.1.105, backup `backups/cortexiq-20261203T014646Z.dump`. Geen migratie of nieuwe omgevingsvariabele.
+- **Open punt**: `NormalizeEntity` trims aan de randen punten, dus `.gitignore` wordt bij het schrijven van relaties `gitignore`. Dat is een aparte write-time kwestie, nog niet aangepakt.
+
 ## 2026-12-02 — Duplicaatgroepen per note (v0.1.104)
 - **Aanleiding**: de regel uit v0.1.103 sloeg een hele basisnaam over zodra er twee notes stonden. Op de echte data verborg dat ook eerlijke duplicaten (`Hermes`/`hermes`) en behandelde het een bronnenlijst (`GTM trigger 65 (White Vision, GTM-WS8KZDBH)`) als note die *welk ding* aanduidt.
 - **`buildCleanup`** ([cleanup.go](file:///k:/Projects/cortexiq/internal/brain/cleanup.go)): spellings worden nu gegroepeerd per basisnaam *en* per onderscheidende note. De kale set en elke genoemde set vouwen apart; alleen als er precies één note is, gaat die met de kale naam mee als "Check first"-vraag. Nieuwe helper `distinguishingNote`, die `noteIsSource` hergebruikt zodat bron-/padnoten niet splitsen.
