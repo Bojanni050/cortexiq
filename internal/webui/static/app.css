@@ -418,7 +418,7 @@ td.nsname { padding-left: calc(16px + var(--depth, 0) * 18px); }
 @keyframes livepulse { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
 
 /* ---------- tags, confidence, row actions ---------- */
-.tagbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.tagbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
 .tagchip {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
   border: 1px solid var(--border); background: var(--panel); color: var(--muted);
@@ -427,9 +427,44 @@ td.nsname { padding-left: calc(16px + var(--depth, 0) * 18px); }
 .tagchip:hover { color: var(--fg); border-color: var(--border-2); background: var(--panel-2); }
 .tagchip.on { background: color-mix(in srgb, var(--accent-2) 17%, transparent); border-color: color-mix(in srgb, var(--accent-2) 50%, transparent); color: var(--accent-2); }
 .tagchip em { font-style: normal; opacity: .68; font-size: 11px; font-variant-numeric: tabular-nums; }
+.tagchip.static { cursor: default; }
+.tagchip.static:hover { color: var(--muted); border-color: var(--border); background: var(--panel); }
 .taglegend { font-size: 11.5px; opacity: .55; margin-left: 2px; }
 .tagreport { background: transparent; border: 0; color: var(--muted); font: inherit; font-size: 11.5px; cursor: pointer; padding: 2px 6px; text-decoration: underline dotted; }
 .tagreport:hover { color: var(--fg); }
+
+/* The tag vocabulary as a dropdown: one button that says what is filtered,
+   with the full list behind it. A hundred chips at the top of a list pushed the
+   list itself off the screen. */
+.tagpick { position: relative; }
+.tagpick-btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px 5px 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-2); background: var(--panel); color: var(--fg);
+  font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.tagpick-btn:hover { background: var(--panel-2); }
+.tagpick-btn.on { border-color: color-mix(in srgb, var(--accent-2) 55%, transparent); color: var(--accent-2); }
+.tagpick-btn > svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .7; transition: transform .15s; }
+.tagpick.open .tagpick-btn > svg { transform: rotate(180deg); }
+.tagpick-panel {
+  display: none; position: absolute; z-index: 60; top: calc(100% + 6px); left: 0; width: 320px;
+  background: var(--panel); border: 1px solid var(--border-2); border-radius: var(--radius-sm);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .35); padding: 10px;
+}
+.tagpick.open .tagpick-panel { display: block; }
+.tagpick-find > input { width: 100%; padding: 6px 10px; font-size: 13px; }
+.tagpick-list { max-height: 300px; overflow: auto; display: flex; flex-direction: column; gap: 1px; margin: 8px 0; }
+.tagopt {
+  display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px;
+  font-size: 12.5px; color: var(--muted); cursor: pointer;
+}
+.tagopt:hover { background: var(--panel-2); color: var(--fg); }
+.tagopt.on { color: var(--accent-2); }
+.tagopt > input { margin: 0; accent-color: var(--accent-2); flex: none; }
+.tagopt > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tagopt > em { font-style: normal; opacity: .6; font-size: 11px; font-variant-numeric: tabular-nums; }
+.tagempty { padding: 6px; font-size: 12.5px; }
+.tagpick-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted); }
 .tr-quick { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 14px; }
 td.tagcell { white-space: nowrap; }
 .conf { display: inline-flex; align-items: center; gap: 8px; min-width: 92px; vertical-align: middle; }

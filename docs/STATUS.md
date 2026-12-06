@@ -108,6 +108,16 @@ it landed:
   that process only; when it cannot be reached the strip says so instead of inventing a
   time (unreleased).
 
+- **The tag vocabulary is a dropdown, not a wall** — production carries over a
+  hundred tags, and a chip per tag on the Episodes, Facts and Recall tabs pushed the
+  list it was filtering off the screen. Those tabs now show one control that names the
+  active filter (`Tags`, one tag, or `3 tags`) and opens a searchable checkbox list with
+  the unfiltered count behind each tag, plus the `counts by period` report in its footer.
+  The panel survives the refetch a tick causes (`state.tagPanel`, `state.tagQuery`).
+  Recall lost the filter entirely: it is a search, its results already carry their tags,
+  and a filter set on Facts silently narrowing a search was the worst of both. The tags
+  on a result row are labels there, not buttons (unreleased).
+
 - **Clean-up no longer asks what it can decide** — a group whose spellings differ
   only in capitals (`Monitor`, `monitor`) holds no information to weigh, yet the
   screen asked for a Keep press per spelling, and the Bulk rule "keep the spelling

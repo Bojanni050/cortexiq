@@ -1,5 +1,5 @@
 const API = '/api/v1';
-const state = { tab: 'overview', ns: '', nsMap: {}, page: {}, filter: {}, lists: {}, tags: [], tagVocab: [], mmBusy: new Set(), ctxTab: null };
+const state = { tab: 'overview', ns: '', nsMap: {}, page: {}, filter: {}, lists: {}, tags: [], tagVocab: [], tagPanel: false, tagQuery: '', mmBusy: new Set(), ctxTab: null };
 
 const icons = {
   overview: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
@@ -208,6 +208,8 @@ function setNamespace(ns) {
   // not exist there.
   state.tags = [];
   state.tagVocab = [];
+  state.tagPanel = false;
+  state.tagQuery = '';
   state.ctxTab = null;
   rememberNS(ns);
   refresh();
@@ -328,12 +330,22 @@ function badge(v) { return v ? `<span class="badge ${esc(v)}">${esc(v)}</span>` 
 
 // --- tags -------------------------------------------------------------------
 // The active tag set is AND: every selected tag must be present. It is applied
-// by the server (list endpoints and recall both accept `tags`), so it narrows
-// the whole result set and the totals, not just the rows currently on screen.
+// by the server (the list endpoints accept `tags`), so it narrows the whole
+// result set and the totals, not just the rows currently on screen.
+//
+// The vocabulary lives in a dropdown, not in a chip per tag: production carries
+// over a hundred tags, and the wall of chips pushed the list it was filtering
+// off the screen. Only the active filter stays visible. The panel is drawn from
+// that same toggle so a refetch underneath it keeps it open — state.tagPanel is
+// what survives the repaint, not the DOM.
 function tagQS() { return state.tags.length ? '&tags=' + encodeURIComponent(state.tags.join(',')) : ''; }
 
-function tagChips(tags) {
-  return (tags || []).map(t => `<button class="tagchip" title="Narrow to ${esc(t)}" onclick="toggleTag('${esc(t)}')">${esc(t)}</button>`).join(' ');
+// tagChips renders the tags of one row. On a result the chips are labels, not
+// controls: the recall page has no tag filter to narrow.
+function tagChips(tags, clickable) {
+  return (tags || []).map(t => clickable
+    ? `<button class="tagchip" title="Narrow to ${esc(t)}" data-tag="${esc(t)}" onclick="toggleTag(this.dataset.tag)">${esc(t)}</button>`
+    : `<span class="tagchip static">${esc(t)}</span>`).join(' ');
 }
 
 // tagCountLabel splits the total into what it is made of. A single number here
@@ -348,19 +360,64 @@ function tagCountLabel(t) {
   return '0';
 }
 
-// tagBarHTML renders the vocabulary from state.tagVocab. Counts are unfiltered,
-// so they say how much switching a tag on would show.
-function tagBarHTML() {
-  const vocab = state.tagVocab || [];
-  if (!vocab.length) return '';
-  const chips = vocab.map(t => {
+// tagOptionsHTML draws the checkbox list, narrowed by the panel's own find box.
+// It is rebuilt on every keystroke instead of the whole bar, so the caret stays
+// where the reader put it.
+function tagOptionsHTML() {
+  const q = (state.tagQuery || '').trim().toLowerCase();
+  const vocab = (state.tagVocab || []).filter(t => !q || t.tag.toLowerCase().includes(q));
+  if (!vocab.length) {
+    return `<div class="tagempty muted">${q ? 'No tag matches “' + esc(state.tagQuery) + '”' : 'No tags in this namespace'}</div>`;
+  }
+  return vocab.map(t => {
     const on = state.tags.includes(t.tag);
-    const title = `${t.facts} fact${t.facts === 1 ? '' : 's'}, ${t.episodes} episode${t.episodes === 1 ? '' : 's'} - click to filter`;
-    return `<button class="tagchip${on ? ' on' : ''}" title="${esc(title)}" onclick="toggleTag('${esc(t.tag)}')">${esc(t.tag)}<em>${tagCountLabel(t)}</em></button>`;
+    const title = `${t.facts} fact${t.facts === 1 ? '' : 's'}, ${t.episodes} episode${t.episodes === 1 ? '' : 's'}`;
+    return `<label class="tagopt${on ? ' on' : ''}" title="${esc(title)}"><input type="checkbox"${on ? ' checked' : ''} data-tag="${esc(t.tag)}" onchange="toggleTag(this.dataset.tag)"><span>${esc(t.tag)}</span><em>${tagCountLabel(t)}</em></label>`;
   }).join('');
-  const clear = state.tags.length ? `<button class="tagchip" onclick="clearTags()">clear</button>` : '';
-  const hint = state.tags.length ? `<span class="muted">${state.tags.length > 1 ? 'all of these tags' : 'this tag'}</span>` : '';
-  return `<div class="tagbar" data-tagbar>${chips}${clear}${hint}<span class="taglegend">f = facts · e = episodes</span><button class="tagreport" onclick="tagsReport()" title="Count tags over a period instead of filtering by them">counts by period</button></div>`;
+}
+
+// tagBarInner is the control: the button that says what is filtered, the panel
+// behind it, and a clear next to it once something is on. Counts in the panel
+// are unfiltered, so they say how much switching a tag on would show.
+function tagBarInner() {
+  const n = state.tags.length;
+  const label = n === 0 ? 'Tags' : n === 1 ? esc(state.tags[0]) : `${n} tags`;
+  const clear = n ? `<button class="tagchip" onclick="clearTags()">clear</button><span class="muted">${n > 1 ? 'all of these tags' : 'this tag'}</span>` : '';
+  return `<div class="tagpick${state.tagPanel ? ' open' : ''}">
+      <button class="tagpick-btn${n ? ' on' : ''}" onclick="toggleTagPanel()" aria-expanded="${state.tagPanel ? 'true' : 'false'}" title="Filter by tag">${label}<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="tagpick-panel">
+        <div class="tagpick-find"><input id="tagfind" placeholder="Find a tag…" value="${esc(state.tagQuery || '')}" oninput="setTagQuery(this.value)" onkeydown="if(event.key==='Escape'){event.target.value='';setTagQuery('')}"></div>
+        <div class="tagpick-list">${tagOptionsHTML()}</div>
+        <div class="tagpick-foot"><span>f = facts · e = episodes</span><button class="tagreport" onclick="tagsReport()" title="Count tags over a period instead of filtering by them">counts by period</button></div>
+      </div>
+    </div>${clear}`;
+}
+
+// tagBarHTML wraps the control for the tab that renders it. No vocabulary means
+// no control: a button that opens an empty list is noise.
+function tagBarHTML() {
+  return (state.tagVocab || []).length ? `<div class="tagbar" data-tagbar>${tagBarInner()}</div>` : '';
+}
+
+// paintTagBar repaints the control in place, for the toggles that must not
+// refetch a list.
+function paintTagBar() {
+  document.querySelectorAll('[data-tagbar]').forEach(el => { el.innerHTML = tagBarInner(); });
+}
+
+function toggleTagPanel() {
+  state.tagPanel = !state.tagPanel;
+  paintTagBar();
+  if (state.tagPanel) {
+    const find = document.getElementById('tagfind');
+    if (find) find.focus();
+  }
+}
+
+function setTagQuery(v) {
+  state.tagQuery = v;
+  const list = document.querySelector('.tagpick-list');
+  if (list) list.innerHTML = tagOptionsHTML();
 }
 
 // isoDay speaks the YYYY-MM-DD the API accepts, in local time: a UTC date would
@@ -466,34 +523,35 @@ async function tagsReport(since) {
   if (!d.open) d.showModal();
 }
 
-// tagBar fetches the namespace's tag vocabulary and returns the rendered bar.
-// The vocabulary is kept in state so a toggle can repaint in place on tabs that
-// must not refetch (recall).
+// tagBar fetches the namespace's tag vocabulary and returns the rendered
+// control. The vocabulary is kept in state so a toggle can repaint in place.
 async function tagBar() {
   state.tagVocab = await apiList('/tags' + nsQS('&limit=100'));
   return tagBarHTML();
 }
 
-function repaintTagBars() {
-  document.querySelectorAll('[data-tagbar]').forEach(el => { el.innerHTML = tagBarHTML(); });
-}
-
 function toggleTag(t) {
   const i = state.tags.indexOf(t);
   if (i >= 0) state.tags.splice(i, 1); else state.tags.push(t);
-  // Recall is a snapshot: narrowing it should not wipe the query and results the
-  // reader is looking at. Lists do refetch, because their pages and totals change.
-  if (state.tab === 'recall') { repaintTagBars(); return; }
   state.page[state.tab] = 0;
   refresh();
 }
 
 function clearTags() {
   state.tags = [];
-  if (state.tab === 'recall') { repaintTagBars(); return; }
   state.page[state.tab] = 0;
   refresh();
 }
+
+// One listener closes the panel when the click lands outside it. The button sits
+// inside .tagpick, so re-clicking it toggles rather than opening and closing in
+// the same click.
+document.addEventListener('click', e => {
+  if (!state.tagPanel || e.target.closest('.tagpick')) return;
+  state.tagPanel = false;
+  state.tagQuery = '';
+  paintTagBar();
+});
 /* ---------- theme ---------- */
 const THEME_KEY = 'cq.theme';
 const ICON_SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
@@ -871,6 +929,10 @@ function stat(key, tone, num, lbl, tab) {
 }
 function goTab(id) {
   state.tab = id;
+  // The tag panel is a per-view popover: carrying it (or its find text) to
+  // another tab leaves a filter nobody typed there.
+  state.tagPanel = false;
+  state.tagQuery = '';
   if (location.hash.slice(1) !== id) location.hash = id;
   refresh();
 }
@@ -942,13 +1004,15 @@ async function renderOverview() {
 }
 
 async function renderRecall() {
-  const bar = await tagBar();
+  // No tag filter here on purpose: recall is a search, and the tags of the
+  // results are already on their rows. The tag vocabulary lives on the list
+  // tabs, where narrowing is the point.
   document.getElementById('content').innerHTML =
     `<div class="query-hero">
       <svg class="hero-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
       <input id="q" placeholder="Ask your memory anything…" autofocus>
       <button class="primary" onclick="doRecall()">Recall</button>
-    </div>` + bar + '<div class="toolbar filters">' +
+    </div>` + '<div class="toolbar filters">' +
     `<label class="muted"><input type="checkbox" id="rt-fact" checked> Facts</label>` +
     `<label class="muted"><input type="checkbox" id="rt-episode" checked> Episodes</label>` +
     `<label class="muted">Graph arm <select id="rt-graph"><option value="">default</option><option value="on">on</option><option value="off">off</option></select></label>` +
@@ -970,7 +1034,6 @@ async function doRecall() {
   if (!types.length) { toast('Pick facts, episodes or both', true); return; }
   const body = { query: q, namespaces: [state.ns], limit: Number(document.getElementById('rlimit').value), trace: true };
   if (types.length === 1) body.types = types;
-  if (state.tags.length) body.tags = state.tags;
   const asOf = document.getElementById('rasof').value;
   if (asOf) body.as_of = new Date(asOf).toISOString();
   const graph = document.getElementById('rt-graph').value;
@@ -986,7 +1049,7 @@ async function doRecall() {
         const boost = (t.recency_factor != null && (t.recency_factor !== 1 || t.importance_factor !== 1))
           ? `recency ×${t.recency_factor.toFixed(2)}<br>importance ×${t.importance_factor.toFixed(2)}` : '<span class="muted">-</span>';
         return `<tr><td class="muted">${i + 1}</td>
-          <td><span class="badge pending">${esc(r.type)}</span></td><td class="tagcell">${tagChips(r.tags)}</td><td class="wrap" style="min-width:280px">${esc(r.content)}</td>
+          <td><span class="badge pending">${esc(r.type)}</span></td><td class="tagcell">${tagChips(r.tags, false)}</td><td class="wrap" style="min-width:280px">${esc(r.content)}</td>
           <td>${pct(r.score)}</td><td>${armCell(t.vector_rank, t.vector_similarity, 3)}</td>
           <td>${armCell(t.keyword_rank, t.keyword_score, 3)}</td>${graph ? `<td>${armCell(t.graph_rank, t.graph_score, 2)}</td>` : ''}<td class="mono">${(t.fused_score || 0).toFixed(3)}</td>
           <td class="muted">${boost}</td><td class="muted">${ts(r.occurred_at || r.created_at)}</td></tr>`;

@@ -1,3 +1,9 @@
+## 2026-12-06 — De tagvocabulaire zit in een dropdown
+- **Aanleiding**: de Recall-pagina begon met elke tag als chip naast elkaar (productie: 100+ tags, twee rijen hoog), waardoor de zoekbalk en de resultaten weggedrukt werden en de pagina bovendien een tagfilter had die niemand daar verwacht. Bo: tags in een dropdown, en weg van de Recall-pagina.
+- **`tagpick`** ([app.js](../internal/webui/static/app.js), [app.css](../internal/webui/static/app.css)): één knop die zegt wat er gefilterd is (`Tags`, of de tagnaam, of `3 tags`), met daarachter een paneel met zoekveld, checkbox per tag met `f`/`e`-counts en de voet met de legenda en `counts by period`. De lijst wordt per toetsaanslag opnieuw getekend (`tagOptionsHTML`) in plaats van de hele balk, zodat de cursor in het zoekveld blijft. `state.tagPanel`/`state.tagQuery` houden het paneel open over de refetch heen die een vinkje veroorzaakt; een klik buiten het paneel, een tabwissel of een andere namespace sluit het en wist het zoekveld.
+- **Recall** ([app.js](../internal/webui/static/app.js)): de tagbalk is weg, en daarmee ook `tags` in de recall-request — een filter dat je op de Facts-tab aanzet hoort een zoekopdracht niet stil te versmallen. De tags op een resultaatrij zijn nu labels (`tagChips(tags, false)`) in plaats van knoppen, want er is op die pagina geen filter meer om ze op te zetten.
+- **Verificatie**: `node --check` op `app.js` schoon, `go build ./...` en `go test ./internal/webui/` groen. Met een lokale stub (echte `index.html`/`app.css`/`app.js`, nagemaakte `/api/v1/*`) in de browser bekeken: de balk is één knop, het paneel toont 53 tags met tellers, een vinkje zet het label op de tagnaam, laat het paneel open en zet er een `clear` naast; op `#recall` staat geen tagbalk meer.
+
 # Worklog
 
 ## 2026-12-06 — Een adres tussen haakjes wordt nooit gevouwen
