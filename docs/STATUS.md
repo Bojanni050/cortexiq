@@ -120,8 +120,14 @@ it landed:
   the same treatment, because dropping the article loses nothing. A note that says
   *which* instance is meant (`Varnish (white-vision.nl server)`, `Hermes (PC)`) is part
   of the identity: it never joins the bare spelling in a group, and `MergeEntities`
-  refuses to fold across it. A note that only says *where* the name was read (a source,
-  a path, a list) still asks (`qualifier`), because folding it drops that text.
+  refuses to fold across it. A note that carries an address — a domain or a path
+  (`Varnish cache (white-vision.nl)`, `integration tests (external_test.go)`) — is part
+  of the identity for the same reason: the text tells the reader which machine or which
+  file, and a fold cannot be taken back. Only a list of examples
+  (`GTM trigger 65 (White Vision, GTM-WS8KZDBH)`) still asks (`qualifier`), because
+  folding it drops that list. The write path keeps its own rule (`noteIsSource` still
+  drops a domain or a path from the name it writes), so new facts land on the bare
+  name while the old addressed spelling keeps its own; the clean-up never welds them.
 - **And the sweep takes it without anyone pressing** — `Brain.SweepCleanup`
   (`internal/brain/cleanup_sweep.go`) walks the same duplicate groups and merges the
   decidable ones through `MergeEntities`, one group per transaction, so the rules for

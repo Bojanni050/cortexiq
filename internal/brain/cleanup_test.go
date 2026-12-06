@@ -13,8 +13,13 @@ func TestMergeCrossNoteKeepsTheInstanceApart(t *testing.T) {
 	refused := [][2]string{
 		{"Varnish", "Varnish (white-vision.nl server)"},
 		{"Varnish (white-vision.nl server)", "Varnish"},
+		{"Varnish", "Varnish (white-vision.nl)"},
+		{"varnish cache", "Varnish cache (white-vision.nl)"},
 		{"Hermes (PC)", "Hermes (VPS)"},
+		{"Hermes", "Hermes (hermes/desktop)"},
 		{"Foundation", "Foundation (Gaia)"},
+		{"computeSafeWatermark", "computeSafeWatermark (gaia-api/src/kairos/worker.js)"},
+		{"integration tests", "integration tests (external_test.go)"},
 	}
 	for _, pair := range refused {
 		err := mergeCrossNote(pair[0], pair[1])
@@ -25,8 +30,7 @@ func TestMergeCrossNoteKeepsTheInstanceApart(t *testing.T) {
 	allowed := [][2]string{
 		{"Varnish", "varnish"},
 		{"Varnish (white-vision.nl server)", "varnish (white-vision.nl server)"},
-		{"Hermes", "Hermes (hermes/desktop)"},
-		{"computeSafeWatermark", "computesafewatermark (gaia-api/src/kairos/worker.js)"},
+		{"computeSafeWatermark", "computesafewatermark (vectorize, gaia)"},
 	}
 	for _, pair := range allowed {
 		if err := mergeCrossNote(pair[0], pair[1]); err != nil {
@@ -119,12 +123,14 @@ func TestBuildCleanupDuplicatesCountAcrossFactsAndRelations(t *testing.T) {
 // name, so it must not carry a spelling to merge into: that choice stays with the
 // reader.
 func TestBuildCleanupKeepOnlyForDecidableGroups(t *testing.T) {
+	// The only note this tab still asks about is a list of examples, so the fixture
+	// stays a list: an address there would not form a group at all.
 	c := buildCleanup(
 		map[string]int{
 			"Monitor": 3, "monitor": 2,
 			"aside element": 4, "the aside element": 1,
-			"computeSafeWatermark":                                 2,
-			"computeSafeWatermark (gaia-api/src/kairos/worker.js)": 1,
+			"computeSafeWatermark":                   2,
+			"computeSafeWatermark (vectorize, gaia)": 1,
 		},
 		map[string]int{},
 		100)
@@ -139,8 +145,11 @@ func TestBuildCleanupKeepOnlyForDecidableGroups(t *testing.T) {
 	if got := byKind[DupArticle].Keep; got != "aside element" {
 		t.Errorf("article group should carry %q, got %q", "aside element", got)
 	}
+	if byKind[DupQualifier].Kind != DupQualifier {
+		t.Fatalf("the example list should still be a question: %+v", c.Duplicates)
+	}
 	if got := byKind[DupQualifier].Keep; got != "" {
-		t.Errorf("a group that folds a note away must leave the choice open, got keep %q", got)
+		t.Errorf("a group that folds an example list away must leave the choice open, got keep %q", got)
 	}
 }
 
@@ -227,8 +236,21 @@ func TestBuildCleanupNotesFoldAmongThemselves(t *testing.T) {
 		}
 	}
 
-	// A note that lists sources says nothing about which thing is meant, so it does not
-	// split the name: these two are one entity to weigh.
+	// A note that lists examples says nothing about which thing is meant, so it does
+	// not split the name: these two are one entity to weigh.
+	c = buildCleanup(
+		map[string]int{
+			"GTM trigger 65 (White Vision, GTM-WS8KZDBH)":     2,
+			"GTM trigger 65 (White Vision, GTM-WS8KZDBH v33)": 1,
+		},
+		map[string]int{},
+		100)
+	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupQualifier {
+		t.Fatalf("a list of examples is not a distinguishing note: %+v", c.Duplicates)
+	}
+
+	// An address anywhere in the note makes it a source or a machine, not an
+	// example list, so nothing is folded across it.
 	c = buildCleanup(
 		map[string]int{
 			"GTM trigger 65 (White Vision, GTM-WS8KZDBH)":                      2,
@@ -236,8 +258,8 @@ func TestBuildCleanupNotesFoldAmongThemselves(t *testing.T) {
 		},
 		map[string]int{},
 		100)
-	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupQualifier {
-		t.Fatalf("a list of sources is not a distinguishing note: %+v", c.Duplicates)
+	if c.DuplicateTotal != 0 {
+		t.Fatalf("a domain in the note keeps the spellings apart: %+v", c.Duplicates)
 	}
 }
 
@@ -271,13 +293,14 @@ func TestBuildCleanupPathsAreLiteral(t *testing.T) {
 		t.Fatalf("a dash between words is not a duplicate: %+v", c.Duplicates)
 	}
 
-	// A path inside the note does not make the name itself a path.
+	// A path inside the note is an address, so the noted spelling names its own
+	// thing and is never offered as a fold of the bare name.
 	c = buildCleanup(
 		map[string]int{"computeSafeWatermark": 3, "computeSafeWatermark (gaia-api/src/kairos/worker.js)": 1},
 		map[string]int{},
 		100)
-	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupQualifier {
-		t.Fatalf("a note may name a path without the name being one: %+v", c.Duplicates)
+	if c.DuplicateTotal != 0 {
+		t.Fatalf("a path in the note keeps the spelling out of the fold: %+v", c.Duplicates)
 	}
 }
 

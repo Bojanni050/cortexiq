@@ -12,19 +12,19 @@ import (
 // to fold into it.
 var ErrMergeInvalid = errors.New("brain: merge needs a spelling to keep and at least one other")
 
-// ErrMergeNote means a merge would fold a spelling that says which thing is meant
-// ("Varnish (white-vision.nl server)") into one that says nothing or says another
-// thing. The note is the only part of a name that tells two instances apart, so a
-// merge never drops or rewrites it.
+// ErrMergeNote means a merge would fold a spelling that carries a note — an instance
+// ("Varnish (white-vision.nl server)"), an address ("Nextcloud (bcnd.nl)", a file or a
+// path) — into one that says nothing or says something else. That text is what tells
+// two rows apart, so a merge never drops or rewrites it.
 var ErrMergeNote = errors.New("brain: merge cannot change the note in a name")
 
 const maxEntityNameLen = 200
 
-// mergeCrossNote reports whether folding variant into keep would move it across the
-// note that says which instance is meant. A note that says where the name was read (a
-// source, a path, a list) is not such a note, so folding that one away stays allowed.
+// mergeCrossNote reports whether folding variant into keep would move it across a note
+// that must survive. A list of examples is not such a note: it says which examples were
+// listed, not which thing is meant, so folding that one away stays allowed.
 func mergeCrossNote(keep, variant string) error {
-	if kn, vn := distinguishingNote(keep), distinguishingNote(variant); kn != vn {
+	if kn, vn := survivingNote(keep), survivingNote(variant); kn != vn {
 		return fmt.Errorf("%w: %q and %q carry different notes", ErrMergeNote, variant, keep)
 	}
 	return nil
