@@ -4,14 +4,14 @@ Living page: what this build is, what is switched on, and what is still open.
 For the dated snapshot it replaces, see [handoff-2026-10-18](handoff-2026-10-18.md) —
 that file is history and is deliberately not updated.
 
-Last updated: 2026-12-03, `v0.1.108` is the last deploy (see [worklog.md](worklog.md) for the per-change session log).
+Last updated: 2026-12-06, `v0.1.109` is the last deploy (see [worklog.md](worklog.md) for the per-change session log).
 
 ## Build
 
 | | |
 |---|---|
-| Latest release | `v0.1.108`, 2026-12-03 |
-| Release commit | `46120ff` |
+| Latest release | `v0.1.109`, 2026-12-06 |
+| Release commit | `1572533` |
 | Every release | tagged and published; `gh release list` is the authoritative list |
 | Schema | `goose_db_version` reads `64`; migrations are append-only |
 | How to check | `docker compose exec -T cortexiq /cortexiq version` — the image has no shell and `cortexiq` is not on `PATH`, so the absolute path matters |
@@ -881,3 +881,4 @@ What is left:
 - 2026-12-03: `v0.1.107` (aa57503) uitgerold: een leidende punt hoort bij de naam. `NormalizeEntity` bewaart een punt aan het begin wanneer er een letter of cijfer volgt (`.env`, `.gitignore`, ook als de naam als `` `.env` `` binnenkomt) en blijft een punt aan het eind als leesteken behandelen. Daarmee schrijft de relatiekant dezelfde naam als de feitenkant; de Clean-up deed dat sinds 0.1.106 al. Geen migratie of nieuwe omgevingsvariabele; bestaande, al gestripte namen worden niet herschreven (`canonicalize relationships` past de regel toe op de huidige data). Back-up `backups/cortexiq-20261203T051334Z.dump` (geverifieerd). Productie draait 0.1.107, checkout `aa57503`, `/cortexiq version` geeft v0.1.107, `/healthz` 200, 0 errors/panics in de eerste 300 logregels.
 - 2026-12-03: eenmalige datareparatie na v0.1.107: de relatie-entiteiten `gitignore` (16), `env` (15), `gitconfig` (1) en `env.example` (3) zijn naar hun gepunte spelling gezet (`.gitignore`, `.env`, `.gitconfig`, `.env.example`) op zowel `from_entity` als `to_entity`. Aanleiding: `NormalizeEntity` stripte tot v0.1.107 een leidende punt, waardoor de relatiekant een andere naam kreeg dan de feitenkant. Eerst als transactie met ROLLBACK gecontroleerd op zelfloops en nieuwe duplicaten (geen), daarna gecommit; nacontrole geeft 0 kale namen. Geen codewijziging of release; terugdraaien kan met `backups/cortexiq-20261203T051334Z.dump`.
 - 2026-12-03: `v0.1.108` (46120ff) uitgerold: de achtergrond-sweep leest nu alle duplicaatgroepen in plaats van de honderd die het scherm toont (`buildDuplicates` ongecapt, `entitySpellings` uit `Cleanup` gelicht), en logt per groep welke spellingen hij vouwde (`Cleanup sweep: folded "Hermes", "HERMES" into "hermes" (3 facts, 2 relations)`) plus elke weigering met reden. Geen migratie of nieuwe omgevingsvariabele. Back-up `backups/cortexiq-20261203T053309Z.dump` (geverifieerd). Productie draait 0.1.108, checkout `46120ff`, `/cortexiq version` geeft v0.1.108, `/healthz` 200, 0 errors/panics in de eerste 300 logregels. Op de productiedata 43 groepen, waarvan nog 1 die de sweep vouwt.
+- 2026-12-06: `v0.1.109` (1572533) uitgerold: een note die *welke* instance bedoeld is (`Varnish (white-vision.nl server)`) is nu deel van de identiteit in het duplicaat-rapport. `buildDuplicates` splitst zo'n groep als een pad (kale spellingen onderling, elke genoemde set apart) in plaats van de kale namen en één note als vraag op één hoop te gooien; `MergeEntities` weigert elke merge die zo'n note zou wissen (`ErrMergeNote`, 400 op de API), dus ook de Bulk-knop en een handmatige call kunnen de verduidelijking niet meer weghalen. Een note die *waar* iets gelezen is (bron, pad, lijst) valt nog steeds met de kale naam samen en blijft een `qualifier`-vraag. Geen migratie of nieuwe omgevingsvariabele. Back-up `backups/cortexiq-20261206T023145Z.dump` (geverifieerd). Productie draait 0.1.109, checkout `1572533`, `/cortexiq version` geeft v0.1.109, `/healthz` 200, UI `/ui/` 200, 0 errors/panics in de eerste 3 minuten logs. Op de productiedata 36 duplicaatgroepen (10 case, 26 qualifier): `varnish`/`Varnish` vormen één case-groep (keep `varnish`, 12 relaties) en `Varnish (white-vision.nl server)` staat er los van; `varnish cache (white-vision.nl)` blijft een qualifier-vraag, omdat een los domein volgens `noteIsSource` als bron leest.
