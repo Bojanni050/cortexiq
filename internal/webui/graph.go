@@ -141,6 +141,31 @@ func (h *Handler) mergeEntities(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, rep)
 }
 
+// renameEntity changes one entity name everywhere it is used, for the Clean-up tab and
+// the entity rail. POST /api/v1/entities/rename?namespaces=... with
+// {"from": "...", "to": "...", "dry_run": true|false}. A dry run reports what would
+// change and changes nothing.
+func (h *Handler) renameEntity(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+		return
+	}
+	var body struct {
+		From   string `json:"from"`
+		To     string `json:"to"`
+		DryRun bool   `json:"dry_run"`
+	}
+	if err := readBody(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	rep, err := h.Brain.RenameEntity(r.Context(), namespacesParam(r), body.From, body.To, body.DryRun)
+	if !hdl(w, err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, rep)
+}
+
 // cleanup reports where the memory is untidy, for the Clean-up tab. Read only.
 // Query: namespaces, min_confidence (relations below it are weak, default 0.8),
 // limit (rows per list).

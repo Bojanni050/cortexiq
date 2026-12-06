@@ -107,6 +107,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	api.HandleFunc("/api/v1/cleanup", h.cleanup)
 	api.HandleFunc("/api/v1/relationships/", h.relationshipItem)
 	api.HandleFunc("/api/v1/entities/merge", h.mergeEntities)
+	api.HandleFunc("/api/v1/entities/rename", h.renameEntity)
 	api.HandleFunc("/api/v1/entities/context", h.entityContext)
 	api.HandleFunc("/api/v1/stats", h.stats)
 	api.HandleFunc("/api/v1/settings/schedule", h.schedule)
@@ -232,6 +233,7 @@ func errStatus(err error) int {
 		errors.Is(err, brain.ErrSupersedesNeedsKey),
 		errors.Is(err, brain.ErrMergeInvalid),
 		errors.Is(err, brain.ErrMergeNote),
+		errors.Is(err, brain.ErrRenameInvalid),
 		errors.Is(err, brain.ErrEntityNameRequired):
 		return http.StatusBadRequest
 	case errors.Is(err, brain.ErrResolutionRequired):
@@ -242,6 +244,7 @@ func errStatus(err error) int {
 		errors.Is(err, brain.ErrExternalKeyExists):
 		return http.StatusConflict
 	case errors.Is(err, brain.ErrExternalKeyNotFound),
+		errors.Is(err, brain.ErrEntityNotFound),
 		errors.Is(err, brain.ErrRelationshipNotFound):
 		return http.StatusNotFound
 	case errors.Is(err, llmreg.ErrProviderNotFound):

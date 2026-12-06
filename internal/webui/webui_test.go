@@ -183,6 +183,26 @@ func TestMergeEntitiesRejectsBadRequests(t *testing.T) {
 	}
 }
 
+// A rename rewrites every fact and relation that carries the name, so it gets the
+// same gate as a merge.
+func TestRenameEntityRejectsBadRequests(t *testing.T) {
+	mux := http.NewServeMux()
+	(&Handler{}).Register(mux)
+
+	for _, m := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(m, "/api/v1/entities/rename", nil))
+		if rec.Code != http.StatusMethodNotAllowed {
+			t.Errorf("%s /entities/rename = %d, want 405", m, rec.Code)
+		}
+	}
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/entities/rename", strings.NewReader("not json")))
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("bad body = %d, want 400", rec.Code)
+	}
+}
+
 func TestEntityContextRejectsBadRequests(t *testing.T) {
 	mux := http.NewServeMux()
 	(&Handler{}).Register(mux)

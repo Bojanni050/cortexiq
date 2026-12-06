@@ -61,7 +61,6 @@ func (b *Brain) MergeEntities(ctx context.Context, namespaceSlugs []string, keep
 	if keep == "" || utf8.RuneCountInString(keep) > maxEntityNameLen {
 		return nil, ErrMergeInvalid
 	}
-	keepKey := strings.ToLower(keep)
 	seen := map[string]bool{}
 	var keys, names []string
 	for _, v := range variants {
@@ -100,55 +99,11 @@ func (b *Brain) MergeEntities(ctx context.Context, namespaceSlugs []string, keep
 
 	rep := &MergeReport{Keep: keep, Variants: names, DryRun: dryRun}
 
-	tag, err := tx.Exec(ctx,
-		`UPDATE facts SET entity = $3
-		  WHERE namespace_id = ANY($1) AND deleted_at IS NULL AND entity IS NOT NULL
-		    AND lower(btrim(entity)) = ANY($2) AND entity <> $3`, nsIDs, keys, keep)
+	rw, err := rewriteEntitySpellings(ctx, tx, nsIDs, keep, keys)
 	if err != nil {
-		return nil, fmt.Errorf("merge fact entities: %w", err)
+		return nil, fmt.Errorf("merge entities: %w", err)
 	}
-	rep.Facts = int(tag.RowsAffected())
-
-	for _, column := range []string{"from_entity", "to_entity"} {
-		tag, err := tx.Exec(ctx,
-			`UPDATE relationships SET `+column+` = $3
-			  WHERE namespace_id = ANY($1) AND deleted_at IS NULL
-			    AND lower(btrim(`+column+`)) = ANY($2) AND `+column+` <> $3`, nsIDs, keys, keep)
-		if err != nil {
-			return nil, fmt.Errorf("merge relation entities: %w", err)
-		}
-		rep.Relations += int(tag.RowsAffected())
-	}
-
-	// A relation between two spellings of one thing is now a relation from the
-	// thing to itself, which says nothing.
-	tag, err = tx.Exec(ctx,
-		`UPDATE relationships SET deleted_at = now()
-		  WHERE namespace_id = ANY($1) AND deleted_at IS NULL
-		    AND lower(btrim(from_entity)) = $2 AND lower(btrim(to_entity)) = $2`, nsIDs, keepKey)
-	if err != nil {
-		return nil, fmt.Errorf("merge self loops: %w", err)
-	}
-	rep.SelfLoops = int(tag.RowsAffected())
-
-	// Only rows that touch the kept entity can have become duplicates, so the
-	// rest of the graph is not looked at.
-	tag, err = tx.Exec(ctx,
-		`WITH ranked AS (
-		   SELECT id, row_number() OVER (
-		     PARTITION BY namespace_id, lower(btrim(from_entity)), lower(btrim(to_entity)),
-		                  COALESCE(canonical_type, lower(btrim(relation_type)))
-		     ORDER BY confidence DESC, id) AS rn
-		   FROM relationships
-		   WHERE namespace_id = ANY($1) AND deleted_at IS NULL
-		     AND (lower(btrim(from_entity)) = $2 OR lower(btrim(to_entity)) = $2)
-		 )
-		 UPDATE relationships r SET deleted_at = now()
-		 FROM ranked WHERE r.id = ranked.id AND ranked.rn > 1`, nsIDs, keepKey)
-	if err != nil {
-		return nil, fmt.Errorf("merge duplicate relations: %w", err)
-	}
-	rep.Duplicates = int(tag.RowsAffected())
+	rep.Facts, rep.Relations, rep.Duplicates, rep.SelfLoops = rw.Facts, rw.Relations, rw.Duplicates, rw.SelfLoops
 
 	if dryRun {
 		return rep, nil

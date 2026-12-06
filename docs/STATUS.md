@@ -138,6 +138,18 @@ it landed:
   which carry `keep`. The write path keeps its own rule (`noteIsSource` still drops a
   domain or a path from the name it writes), so new facts land on the bare name while
   the old addressed spelling keeps its own; the clean-up never welds them.
+- **An entity can be renamed, and the merge rules do the work** — there was no way
+  to change a name in the app, so a spelling the write side would never produce
+  (`Varnish (white-vision.nl server)` for a machine that is just `varnish`) stayed
+  until someone reached for the database. `Brain.RenameEntity`
+  (`internal/brain/entity_rename.go`) rewrites `facts.entity` and both ends of every
+  relation in one transaction, then applies the same clean-up a merge does — duplicate
+  relations collapse, self-pointing ones disappear — through the SQL both now share
+  (`rewriteEntitySpellings` in `entity_rewrite.go`). It stores the form
+  `NormalizeEntity` writes, because a name the write side would rewrite splits again on
+  the next fact, and the dry run reports both what was typed and what will be stored.
+  `POST /api/v1/entities/rename`, and a `Rename…` button in the entity rail, which
+  shows the counts and the stored form before anything changes.
 - **And the sweep takes it without anyone pressing** — `Brain.SweepCleanup`
   (`internal/brain/cleanup_sweep.go`) walks the same duplicate groups and merges the
   decidable ones through `MergeEntities`, one group per transaction, so the rules for

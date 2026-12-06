@@ -3561,9 +3561,15 @@ async function cleanupBulk() {
 
 // cleanupInspect fills the context column with what the memory holds under one
 // spelling, so it can be checked before a merge or a removal.
-async function cleanupInspect(i) {
+function cleanupInspect(i) {
   const name = cleanupState.names[i];
   if (name == null) return;
+  return ctxEntity(name);
+}
+
+// ctxEntity is the rail for one entity spelling: what facts and relations carry it,
+// and the one place a name can be changed by hand.
+async function ctxEntity(name) {
   ctx.kind = 'entity';
   ctx.id = 0;
   revealCtx();
@@ -3581,6 +3587,7 @@ async function cleanupInspect(i) {
       return r.fact_id ? `<button class="ctx-fact" onclick="pickFact(${r.fact_id}, null)">${body}</button>` : `<div class="ctx-fact">${body}</div>`;
     };
     ctxShow(
+      `<div class="ctx-tools"><button class="ctx-rename" data-name="${esc(name)}" onclick="ctxRename(this.dataset.name)" title="Give this entity a new name everywhere it is used">Rename…</button></div>` +
       ctxSection('Facts', d.facts.map(factMini).join('') || none('No fact has this spelling in its entity field.'), count(d.facts.length, d.facts_total)) +
       ctxSection('Relations', d.relations.map(relRow).join('') || none('No relation has this spelling on either end.'), count(d.relations.length, d.relations_total)) +
       ctxSection('Source episodes', d.episodes.map(episodeMini).join('') || none('No episode is recorded behind these facts.'), count(d.episodes.length, d.episodes_total)),
@@ -3588,6 +3595,45 @@ async function cleanupInspect(i) {
   } catch (e) {
     if (req === ctx.req) ctxShow(`<div class="ctx-note err">${esc(e.message)}</div>`);
   }
+}
+
+// ctxRename changes one entity name by hand: the clean-up only folds spellings that are
+// already the same thing, and a note never folds at all, so a name that says the right
+// thing in a clumsy way has no other way out. The dry run is what the confirmation
+// counts, and the server stores the form the write side uses — the dialog says so when
+// that differs from what was typed.
+async function ctxRename(name) {
+  if (!name) return;
+  const typed = await uiPrompt({
+    title: 'Rename entity',
+    message: `Every fact and relation that carries "${name}" gets the new name.`,
+    label: 'New name',
+    defaultValue: name,
+    required: true,
+    confirmLabel: 'Rename',
+  });
+  if (typed == null) return;
+  const to = typed.trim();
+  if (!to || to === name) return;
+  const call = dry => api('/entities/rename' + nsQS(''), { method: 'POST', body: JSON.stringify({ from: name, to, dry_run: dry }) });
+  let plan;
+  try { plan = await call(true); } catch (e) { toast(e.message, true); return; }
+  const lines = [
+    `${plan.facts} fact${plan.facts === 1 ? '' : 's'} and ${plan.relations} relation end${plan.relations === 1 ? '' : 's'} change.`,
+  ];
+  if (plan.duplicates || plan.self_loops) lines.push(`${plan.duplicates} duplicate and ${plan.self_loops} self-pointing relation${plan.duplicates + plan.self_loops === 1 ? '' : 's'} are removed.`);
+  if (plan.to !== plan.requested) lines.push('', `Stored as "${plan.to}": that is the form every new fact is written in.`);
+  lines.push('', 'Fact texts stay as they are. This cannot be undone from here.');
+  const ok = await uiConfirm({
+    title: `Rename "${name}" to "${plan.to}"?`,
+    details: lines.join('\n'),
+    confirmLabel: 'Rename',
+  });
+  if (!ok) return;
+  try { await call(false); } catch (e) { toast(e.message, true); return; }
+  toast(`Renamed to "${plan.to}"`);
+  if (state.tab === 'cleanup') await loadCleanup();
+  await ctxEntity(plan.to);
 }
 
 async function cleanupDismiss(id) {
