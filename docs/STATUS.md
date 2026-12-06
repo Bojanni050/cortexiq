@@ -117,9 +117,11 @@ it landed:
   `DuplicateGroup.Keep`), the row renders one "Normalise to …" button instead of a
   Keep per variant, and Bulk in a capitals-only view merges straight to that form.
   A group whose only difference is a leading "the" got its own kind (`article`) and
-  the same treatment, because dropping the article loses nothing; a trailing
-  `(note)` stays `qualifier`, where `Foundation` and `Foundation (Gaia)` may be two
-  things. Punctuation still asks.
+  the same treatment, because dropping the article loses nothing. A note that says
+  *which* instance is meant (`Varnish (white-vision.nl server)`, `Hermes (PC)`) is part
+  of the identity: it never joins the bare spelling in a group, and `MergeEntities`
+  refuses to fold across it. A note that only says *where* the name was read (a source,
+  a path, a list) still asks (`qualifier`), because folding it drops that text.
 - **And the sweep takes it without anyone pressing** — `Brain.SweepCleanup`
   (`internal/brain/cleanup_sweep.go`) walks the same duplicate groups and merges the
   decidable ones through `MergeEntities`, one group per transaction, so the rules for

@@ -1,5 +1,13 @@
 # Worklog
 
+## 2026-12-06 — Een note die een instance noemt is geen duplicaat
+- **Aanleiding**: het Clean-up-scherm zette `varnish`, `Varnish` en `Varnish (white-vision.nl server)` in één "Check first"-groep met een Keep per spelling. Bo: er kunnen meerdere instances van Varnish bestaan, dus de tekst tussen haakjes is een verduidelijking die moet blijven. Eén Keep-klik op de kale spelling zou die tekst uit elk feit en elke relatie wissen — precies dezelfde fout als de `(PC)`/`(VPS)`-groep uit v0.1.104, maar dan met één note naast de kale naam.
+- **`buildDuplicates`** ([cleanup.go](../internal/brain/cleanup.go)): de uitzondering "precies één note gaat met de kale naam mee als vraag" is weg. Elke note-bucket vouwt nu alleen nog met zichzelf: de kale spellingen onderling, en elke genoemde set apart. Een note die *waar* iets gelezen is (bron, pad, lijst) bereikt die splitsing niet, want `distinguishingNote` laat hem weg — die valt dus nog steeds met de kale naam samen en blijft een `qualifier`-vraag.
+- **`MergeEntities`** ([entity_merge.go](../internal/brain/entity_merge.go)): nieuwe fout `ErrMergeNote` plus `mergeCrossNote`. Een merge die een spelling met een onderscheidende note naar een andere note (of naar geen note) zou vouwen wordt geweigerd, ook via de API. Zo kan geen enkele klik of curl de verduidelijking wissen; een bron-/padnote mag nog wel weg, want die zegt niets over welk ding bedoeld is. `ErrMergeNote` mapt in [webui.go](../internal/webui/webui.go) op 400.
+- **UI** ([app.js](../internal/webui/static/app.js)): uitleg en `CLEANUP_KINDS.qualifier` beschrijven nu het onderscheid: een note die een instance noemt houdt de spellingen apart, een note die een bron/pad/lijst noemt blijft een keuze. De bevestiging bij een qualifier-groep zegt wat er wegvalt.
+- **Verificatie**: `gofmt -l` schoon, `node --check` op `app.js`, `go build ./...` en `go test ./...` groen. Nieuwe test `TestMergeCrossNoteKeepsTheInstanceApart` (weigert kaal↔note en PC↔VPS, staat bron-/padnoten toe); `TestBuildCleanupNotesThatNameTwoThingsAreNotAGroup` legt vast dat `Varnish`/`varnish` één case-groep vormen en de genoteerde spelling erbuiten blijft; `TestBuildCleanupKeepOnlyForDecidableGroups` gebruikt nu een bronnote in plaats van `Foundation (Gaia)`. `TestErrStatus` dekt de 400.
+- **Niet gedaan**: geen release of deploy; versie en prod zijn ongemoeid.
+
 ## 2026-12-03 — Monolithische bestanden opgesplitst
 - **Web UI (`internal/webui`)**:
   - [internal/webui/static/index.html](../internal/webui/static/index.html) teruggebracht van 5.200 naar 82 regels door CSS ([app.css](../internal/webui/static/app.css)) en JS ([app.js](../internal/webui/static/app.js)) uit te lichten en via `embed.FS` te serveren (`/ui/app.css`, `/ui/app.js`).

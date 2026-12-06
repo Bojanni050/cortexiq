@@ -290,6 +290,8 @@ func TestErrStatus(t *testing.T) {
 		{brain.ErrExternalKeyNotFound, http.StatusNotFound},
 		{brain.ErrInvalidExternalKey, http.StatusBadRequest},
 		{brain.ErrSupersedesNeedsKey, http.StatusBadRequest},
+		{brain.ErrMergeInvalid, http.StatusBadRequest},
+		{brain.ErrMergeNote, http.StatusBadRequest},
 		{brain.ErrReadOnly, http.StatusForbidden},
 		{errors.New("connection refused"), http.StatusInternalServerError},
 	}

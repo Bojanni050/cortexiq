@@ -55,8 +55,9 @@ const (
 	// "aside element". Dropping the article loses nothing, and the system writes the
 	// name without it, so such a group is decidable like DupCase.
 	DupArticle = "article"
-	// DupQualifier: one carries a "(note)". Often the same thing, not always:
-	// "Foundation" and "Foundation (Gaia)" may be two things.
+	// DupQualifier: the spellings differ in a "(note)" that says where the name was
+	// read — a source, a path or a list ("GTM trigger 65 (White Vision, GTM-WS8ZDBH)").
+	// A note that says which thing is meant never forms a group at all.
 	DupQualifier = "qualifier"
 )
 
@@ -73,9 +74,9 @@ type DuplicateGroup struct {
 	Variants []EntityVariant `json:"variants"`
 	// Keep is the spelling the group should be merged into when that needs no
 	// judgement: the form NormalizeEntity writes, which every new fact and
-	// relation will carry. It is set for DupCase and DupArticle only. A group that
-	// carries a "(note)" can hold two different things, so there the choice stays
-	// with the reader and Keep is empty.
+	// relation will carry. It is set for DupCase and DupArticle only. A group
+	// that carries a "(note)" folds a note away, so there the choice stays with
+	// the reader and Keep is empty.
 	Keep      string `json:"keep,omitempty"`
 	Facts     int    `json:"facts"`
 	Relations int    `json:"relations"`
@@ -297,27 +298,16 @@ func buildDuplicates(factCounts, relCounts map[string]int) []DuplicateGroup {
 	}
 
 	for _, byNote := range groups {
-		var sets [][]string
-		bare := byNote[""]
-		var noted [][]string
-		for note, names := range byNote {
-			if note != "" {
-				noted = append(noted, names)
-			}
-		}
-		switch len(noted) {
-		case 0:
-			sets = [][]string{bare}
-		case 1:
-			// One note next to the bare name stays a question: "Foundation" and
-			// "Foundation (Gaia)" may be one thing.
-			both := append(append([]string{}, bare...), noted[0]...)
-			sets = [][]string{both}
-		default:
-			// Two different notes mean the bare name is ambiguous, and merging any of
-			// these would erase what the note says. The bare spellings still fold with
-			// each other; the noted ones only with the same note.
-			sets = append(noted, bare)
+		// A note says which thing is meant: "Varnish (white-vision.nl server)" is
+		// that server, not every Varnish on the machine. So it splits the group the
+		// way a path does — the bare spellings fold among themselves and each noted
+		// set folds only among itself. Joining a note to the bare name would offer a
+		// merge that erases the clarification, and spelling cannot tell two
+		// instances apart. A note that says where the name was read (a source, a
+		// path, a list) never reaches here: distinguishingNote leaves it out.
+		sets := make([][]string, 0, len(byNote))
+		for _, names := range byNote {
+			sets = append(sets, names)
 		}
 		for _, names := range sets {
 			if len(names) < 2 {
@@ -446,10 +436,11 @@ func groupKey(s string) string {
 }
 
 // duplicateKind says how far apart the spellings of a group are. A differing note
-// outranks an article: "(Gaia)" may name a second thing, while a "the" in front is
-// only the same name with a word on it. Two spellings that carry the same note are as
-// decidable as two that carry none — "Hermes (Strato-VPS)" and its lower-case twin are
-// one name written two ways.
+// outranks an article: a group only holds one note, so a difference here means the
+// notes say where the name was read and the fold drops one of them. A "the" in front
+// is only the same name with a word on it. Two spellings that carry the same note are
+// as decidable as two that carry none — "Hermes (Strato-VPS)" and its lower-case twin
+// are one name written two ways.
 func duplicateKind(names []string) string {
 	notes := map[string]bool{}
 	article := false
@@ -493,10 +484,10 @@ func stripNote(k string) string {
 }
 
 // distinguishingNote is the note in a name when it says which thing is meant — or ""
-// when it does not. One note next to the bare name stays a question ("Foundation" and
-// "Foundation (Gaia)"), but "(pc)" and "(vps)" are two machines, while a source, a
-// path or a list of examples says where the name came from and nothing about which
-// thing it is.
+// when it does not. "(pc)" and "(vps)" are two machines and "(white-vision.nl server)"
+// is one instance, while a source, a path or a list of examples says where the name
+// came from and nothing about which thing it is. A distinguishing note is part of the
+// identity in the duplicate report: it never folds into the bare name.
 func distinguishingNote(name string) string {
 	note, ok := noteOf(entityKey(name))
 	if !ok || noteIsSource(note) {

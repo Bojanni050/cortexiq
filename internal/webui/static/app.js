@@ -3374,12 +3374,13 @@ window.addEventListener('resize', () => {
    Nothing here changes data until a button is pressed. Merging asks a person
    wherever the spellings could name two things; a group that differs only in
    capitals, or by a leading "the", carries the answer itself, because the system
-   writes exactly one form of such a name. */
+   writes exactly one form of such a name. A note that says which instance is meant
+   is never on the table: those spellings stay apart until a person edits them. */
 const cleanupState = { kind: '', minConf: 0.8, data: null, shown: 25, names: [], bulkQualifier: false, bulking: false };
 const CLEANUP_KINDS = {
   case: ['Capitals', 'c', 'Only capitals differ, so there is nothing to decide: the group merges into the spelling the system writes itself.'],
   article: ['Article', 'a', 'One spelling has a leading "the". The system writes names without it, so when that is the only difference the group settles itself.'],
-  qualifier: ['Check first', 'q', 'One spelling has a "(note)". Often the same, not always: Foundation and Foundation (Gaia) may be two things.'],
+  qualifier: ['Check first', 'q', 'The spellings carry a note like a source, a path or a list ("GTM trigger 65 (White Vision, GTM-WS8ZDBH)"). Folding drops that text, so decide whether it matters.'],
 };
 
 async function renderCleanup() {
@@ -3417,7 +3418,7 @@ async function cleanupMergeJob(job, extra) {
     `${plan.facts} fact${plan.facts === 1 ? '' : 's'} and ${plan.relations} relation end${plan.relations === 1 ? '' : 's'} change.`,
   ];
   if (plan.duplicates || plan.self_loops) lines.push(`${plan.duplicates} duplicate and ${plan.self_loops} self-pointing relation${plan.duplicates + plan.self_loops === 1 ? '' : 's'} are removed.`);
-  if (g.kind === 'qualifier') lines.push('', 'These spellings differ by a note or a leading "the": make sure they are the same thing.');
+  if (g.kind === 'qualifier') lines.push('', 'These spellings differ in the note at the end, so folding one into the other drops that text.');
   if (extra) lines.push('', extra);
   lines.push('', 'Fact texts stay as they are. This cannot be undone from here.');
   const ok = await uiConfirm({
@@ -3617,7 +3618,7 @@ function drawCleanup() {
     `<td class="muted">${u.spellings.length > 1 ? u.spellings.map(esc).join(', ') : ''}</td></tr>`);
 
   body.innerHTML = `
-    <p class="cl-note">Nothing changes until you press Remove on a weak relation, which takes that one relation out of the graph and leaves the fact behind it alone. Groups that differ only in capitals, or only by a leading "the", need no choice: the system folds them together on its own every few hours, and the button here does it now. Where a "(note)" is in the way, the choice stays yours. A separator is never treated as a duplicate: "Google Ads" the product and "google-ads" the package are two names, as are "negative prompt" and "negative_prompt". Spelling cannot find real aliases, such as a person named in full in one place and by first name in another, so those still need your eye.</p>
+    <p class="cl-note">Nothing changes until you press Remove on a weak relation, which takes that one relation out of the graph and leaves the fact behind it alone. Groups that differ only in capitals, or only by a leading "the", need no choice: the system folds them together on its own every few hours, and the button here does it now. A note that says which instance is meant — "Varnish (white-vision.nl server)" — is part of the name, so those spellings stay apart; only a note that says where a name was read (a source, a path, a list) is offered as a choice. A separator is never treated as a duplicate: "Google Ads" the product and "google-ads" the package are two names, as are "negative prompt" and "negative_prompt". Spelling cannot find real aliases, such as a person named in full in one place and by first name in another, so those still need your eye.</p>
     <div class="cl-grid">
       ${tile('Spelled several ways', d.duplicate_total, 'groups of entity names that look like one')}
       ${tile('Entities without relations', d.island_total, `of ${t.fact_entities} entities that facts mention`)}

@@ -231,6 +231,7 @@ func errStatus(err error) int {
 		errors.Is(err, brain.ErrInvalidExternalKey),
 		errors.Is(err, brain.ErrSupersedesNeedsKey),
 		errors.Is(err, brain.ErrMergeInvalid),
+		errors.Is(err, brain.ErrMergeNote),
 		errors.Is(err, brain.ErrEntityNameRequired):
 		return http.StatusBadRequest
 	case errors.Is(err, brain.ErrResolutionRequired):

@@ -12,7 +12,23 @@ import (
 // to fold into it.
 var ErrMergeInvalid = errors.New("brain: merge needs a spelling to keep and at least one other")
 
+// ErrMergeNote means a merge would fold a spelling that says which thing is meant
+// ("Varnish (white-vision.nl server)") into one that says nothing or says another
+// thing. The note is the only part of a name that tells two instances apart, so a
+// merge never drops or rewrites it.
+var ErrMergeNote = errors.New("brain: merge cannot change the note in a name")
+
 const maxEntityNameLen = 200
+
+// mergeCrossNote reports whether folding variant into keep would move it across the
+// note that says which instance is meant. A note that says where the name was read (a
+// source, a path, a list) is not such a note, so folding that one away stays allowed.
+func mergeCrossNote(keep, variant string) error {
+	if kn, vn := distinguishingNote(keep), distinguishingNote(variant); kn != vn {
+		return fmt.Errorf("%w: %q and %q carry different notes", ErrMergeNote, variant, keep)
+	}
+	return nil
+}
 
 // MergeReport says what a merge changed, or in a dry run what it would change.
 type MergeReport struct {
@@ -56,6 +72,12 @@ func (b *Brain) MergeEntities(ctx context.Context, namespaceSlugs []string, keep
 		k := strings.ToLower(v)
 		if seen[k] {
 			continue
+		}
+		// A note says which instance is meant, so a fold must not move a spelling
+		// across it: that would either erase the clarification or hand one
+		// instance's facts to another.
+		if err := mergeCrossNote(keep, v); err != nil {
+			return nil, err
 		}
 		seen[k] = true
 		keys = append(keys, k)

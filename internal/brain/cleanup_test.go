@@ -1,9 +1,39 @@
 package brain
 
 import (
+	"errors"
 	"strconv"
+	"strings"
 	"testing"
 )
+
+// A merge may fold spellings that say where a name was read, but never one that says
+// which instance is meant: that note is the only thing telling two Varnishes apart.
+func TestMergeCrossNoteKeepsTheInstanceApart(t *testing.T) {
+	refused := [][2]string{
+		{"Varnish", "Varnish (white-vision.nl server)"},
+		{"Varnish (white-vision.nl server)", "Varnish"},
+		{"Hermes (PC)", "Hermes (VPS)"},
+		{"Foundation", "Foundation (Gaia)"},
+	}
+	for _, pair := range refused {
+		err := mergeCrossNote(pair[0], pair[1])
+		if !errors.Is(err, ErrMergeNote) {
+			t.Errorf("mergeCrossNote(%q, %q) = %v, want ErrMergeNote", pair[0], pair[1], err)
+		}
+	}
+	allowed := [][2]string{
+		{"Varnish", "varnish"},
+		{"Varnish (white-vision.nl server)", "varnish (white-vision.nl server)"},
+		{"Hermes", "Hermes (hermes/desktop)"},
+		{"computeSafeWatermark", "computesafewatermark (gaia-api/src/kairos/worker.js)"},
+	}
+	for _, pair := range allowed {
+		if err := mergeCrossNote(pair[0], pair[1]); err != nil {
+			t.Errorf("mergeCrossNote(%q, %q) = %v, want nil", pair[0], pair[1], err)
+		}
+	}
+}
 
 func TestGroupKey(t *testing.T) {
 	same := [][]string{
@@ -85,14 +115,16 @@ func TestBuildCleanupDuplicatesCountAcrossFactsAndRelations(t *testing.T) {
 	}
 }
 
-// A group that differs by more than capitals or a leading "the" can hold two things,
-// so it must not carry a spelling to merge into: that choice stays with the reader.
+// A group that differs by more than capitals or a leading "the" drops text from a
+// name, so it must not carry a spelling to merge into: that choice stays with the
+// reader.
 func TestBuildCleanupKeepOnlyForDecidableGroups(t *testing.T) {
 	c := buildCleanup(
 		map[string]int{
 			"Monitor": 3, "monitor": 2,
 			"aside element": 4, "the aside element": 1,
-			"Foundation": 2, "Foundation (Gaia)": 1,
+			"computeSafeWatermark":                                 2,
+			"computeSafeWatermark (gaia-api/src/kairos/worker.js)": 1,
 		},
 		map[string]int{},
 		100)
@@ -108,7 +140,7 @@ func TestBuildCleanupKeepOnlyForDecidableGroups(t *testing.T) {
 		t.Errorf("article group should carry %q, got %q", "aside element", got)
 	}
 	if got := byKind[DupQualifier].Keep; got != "" {
-		t.Errorf("a group with a note must leave the choice open, got keep %q", got)
+		t.Errorf("a group that folds a note away must leave the choice open, got keep %q", got)
 	}
 }
 
@@ -145,21 +177,30 @@ func TestBuildCleanupNotesThatNameTwoThingsAreNotAGroup(t *testing.T) {
 		t.Fatalf("Gaia and PC are two things, so the bare name is ambiguous: %+v", c.Duplicates)
 	}
 
-	// One note next to the bare name stays a question for the reader.
+	// A note says which instance is meant, so it never joins the bare name: merging
+	// "Varnish (white-vision.nl server)" into "Varnish" would erase the clarification.
+	// The bare spellings still fold with each other, and the noted ones with the same
+	// note.
 	c = buildCleanup(
-		map[string]int{"Foundation": 2, "Foundation (Gaia)": 1},
-		map[string]int{},
+		map[string]int{"varnish": 0, "Varnish": 2, "Varnish (white-vision.nl server)": 1},
+		map[string]int{"varnish": 10, "Varnish": 2},
 		100)
-	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupQualifier || c.Duplicates[0].Keep != "" {
-		t.Fatalf("one note next to the bare name stays a question: %+v", c.Duplicates)
+	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupCase || len(c.Duplicates[0].Variants) != 2 {
+		t.Fatalf("the bare pair folds, the noted spelling stays out: %+v", c.Duplicates)
+	}
+	for _, v := range c.Duplicates[0].Variants {
+		if strings.Contains(v.Name, "(") {
+			t.Fatalf("a note that names an instance must not be in the group: %+v", c.Duplicates[0])
+		}
 	}
 
-	// The same note in another case is one note, not two.
+	// The same note in another case is one note, not two, so those spellings fold
+	// among themselves while the bare name stays apart.
 	c = buildCleanup(
 		map[string]int{"Foundation": 2, "Foundation (PC)": 1, "foundation (pc)": 1},
 		map[string]int{},
 		100)
-	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupQualifier {
+	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupCase || len(c.Duplicates[0].Variants) != 2 {
 		t.Fatalf("(PC) and (pc) are one note: %+v", c.Duplicates)
 	}
 }
