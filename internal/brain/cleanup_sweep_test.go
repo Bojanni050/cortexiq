@@ -34,13 +34,6 @@ func TestMergeTargets(t *testing.T) {
 			}},
 			want: []string{"  Monitor  ", "MONITOR"},
 		},
-		{
-			name: "a note keeps its choice",
-			g: DuplicateGroup{Kind: DupQualifier, Variants: []EntityVariant{
-				{Name: "Foundation"}, {Name: "Foundation (Gaia)"},
-			}},
-			want: nil,
-		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

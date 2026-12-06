@@ -52,11 +52,11 @@ type SweepRefusal struct {
 // returning to the same hundred groups while the rest waited behind them.
 //
 // It stays on the safe side of that decision in two ways. It only touches a group
-// whose Keep the server computed for it (canonicalSpelling), so a group that
-// differs in a separator or carries a "(note)" is never touched. And it merges one
+// whose Keep the server computed for it (canonicalSpelling). And it merges one
 // group at a time through MergeEntities, so the same transaction rules apply as
 // when a person presses the button: fact texts, embeddings and contradictions are
-// left alone.
+// left alone. The empty-Keep check stays as a guard: a group the report could not
+// decide is never folded, whatever a future kind decides.
 func (b *Brain) SweepCleanup(ctx context.Context, namespaceSlugs []string) (SweepReport, error) {
 	var rep SweepReport
 	nsIDs, err := b.resolveNamespaceIDs(ctx, namespaceSlugs)

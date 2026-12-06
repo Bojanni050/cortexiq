@@ -3437,13 +3437,13 @@ window.addEventListener('resize', () => {
    Nothing here changes data until a button is pressed. Merging asks a person
    wherever the spellings could name two things; a group that differs only in
    capitals, or by a leading "the", carries the answer itself, because the system
-   writes exactly one form of such a name. A note is never on the table: it names an
-   instance or an address, and those spellings stay apart until a person edits them. */
-const cleanupState = { kind: '', minConf: 0.8, data: null, shown: 25, names: [], bulkQualifier: false, bulking: false };
+   writes exactly one form of such a name. A note is never on the table: it is part
+   of the name — an instance, an address, a file, a list of examples — so those
+   spellings stay apart until a person edits them. */
+const cleanupState = { kind: '', minConf: 0.8, data: null, shown: 25, names: [], bulking: false };
 const CLEANUP_KINDS = {
   case: ['Capitals', 'c', 'Only capitals differ, so there is nothing to decide: the group merges into the spelling the system writes itself.'],
   article: ['Article', 'a', 'One spelling has a leading "the". The system writes names without it, so when that is the only difference the group settles itself.'],
-  qualifier: ['Check first', 'q', 'The spellings carry a list of examples ("GTM trigger 65 (White Vision, GTM-WS8KZDBH)"). Folding drops that list, so decide whether it matters.'],
 };
 
 async function renderCleanup() {
@@ -3458,15 +3458,11 @@ async function loadCleanup() {
 }
 
 // cleanupJob says what merging a group would do: which spelling stays and which
-// ones fold into it. A group that differs only in capitals or by a leading "the"
-// carries the answer from the server, because the system writes exactly one form of
-// such a name; there is nothing for a reader to weigh.
+// ones fold into it. The server carries the answer for every group — a group only
+// holds spellings the system writes one way — so there is nothing for a reader to
+// weigh.
 function cleanupJob(g) {
-  if (g.keep) {
-    return { g, keep: g.keep, others: g.variants.filter(v => v.name.trim() !== g.keep).map(v => v.name) };
-  }
-  const best = cleanupPickKeep(g);
-  return { g, keep: best.name, others: g.variants.filter(v => v !== best).map(v => v.name) };
+  return { g, keep: g.keep, others: g.variants.filter(v => v.name.trim() !== g.keep).map(v => v.name) };
 }
 
 // cleanupMergeJob merges one job. It asks the server for a dry run first, so the
@@ -3481,7 +3477,6 @@ async function cleanupMergeJob(job, extra) {
     `${plan.facts} fact${plan.facts === 1 ? '' : 's'} and ${plan.relations} relation end${plan.relations === 1 ? '' : 's'} change.`,
   ];
   if (plan.duplicates || plan.self_loops) lines.push(`${plan.duplicates} duplicate and ${plan.self_loops} self-pointing relation${plan.duplicates + plan.self_loops === 1 ? '' : 's'} are removed.`);
-  if (g.kind === 'qualifier') lines.push('', 'These spellings differ in the list of examples at the end, so folding one into the other drops that text.');
   if (extra) lines.push('', extra);
   lines.push('', 'Fact texts stay as they are. This cannot be undone from here.');
   const ok = await uiConfirm({
@@ -3495,16 +3490,8 @@ async function cleanupMergeJob(job, extra) {
   await loadCleanup();
 }
 
-// cleanupMerge makes the other spellings of a group read as the one whose Keep
-// button was pressed.
-function cleanupMerge(gi, vi) {
-  const g = cleanupState.data && cleanupState.data.duplicates[gi];
-  if (!g || !g.variants[vi]) return undefined;
-  return cleanupMergeJob({ g, keep: g.variants[vi].name, others: g.variants.filter((_, i) => i !== vi).map(v => v.name) });
-}
-
-// cleanupNormalise merges a decidable group — capitals, or a leading "the" — into the
-// form the system writes, in one press. The group already carries the answer.
+// cleanupNormalise merges a group into the form the system writes, in one press.
+// The group already carries the answer.
 function cleanupNormalise(gi) {
   const g = cleanupState.data && cleanupState.data.duplicates[gi];
   if (!g || !g.keep) return undefined;
@@ -3515,25 +3502,15 @@ function cleanupNormalise(gi) {
 }
 
 // cleanupBulkGroups is the set a Bulk merge acts on: every loaded group in the
-// current view. The "Check first" groups (a note or a leading "the") are left out
-// of the unfiltered view unless ticked, because those may be two different things.
+// current view. Every group carries its answer, so nothing is left out.
 function cleanupBulkGroups() {
   const d = cleanupState.data;
   if (!d) return [];
-  return d.duplicates.filter(g => cleanupState.kind
-    ? g.kind === cleanupState.kind
-    : (cleanupState.bulkQualifier || g.kind !== 'qualifier'));
+  return d.duplicates.filter(g => !cleanupState.kind || g.kind === cleanupState.kind);
 }
 
-// cleanupPickKeep is the Bulk rule: keep the spelling that carries the most facts,
-// then the most relations, then the first listed.
-function cleanupPickKeep(g) {
-  return g.variants.reduce((best, v) =>
-    (v.facts > best.facts || (v.facts === best.facts && v.relations > best.relations)) ? v : best, g.variants[0]);
-}
-
-// cleanupBulk merges every group in the view into its most used spelling. Each
-// group is dry-run first and the totals go into ONE confirmation, so nothing
+// cleanupBulk merges every group in the view into the spelling the system writes.
+// Each group is dry-run first and the totals go into ONE confirmation, so nothing
 // changes before the person has seen how much will.
 async function cleanupBulk() {
   if (cleanupState.bulking) return;
@@ -3559,10 +3536,9 @@ async function cleanupBulk() {
       `${sum.facts} fact${sum.facts === 1 ? '' : 's'} and ${sum.relations} relation end${sum.relations === 1 ? '' : 's'} change.`,
     ];
     if (sum.duplicates || sum.self_loops) lines.push(`${sum.duplicates} duplicate and ${sum.self_loops} self-pointing relation${sum.duplicates + sum.self_loops === 1 ? '' : 's'} are removed.`);
-    if (jobs.some(j => j.g.kind === 'qualifier')) lines.push('', 'This includes "Check first" groups: make sure those spellings are the same thing.');
     lines.push('', 'Fact texts stay as they are. This cannot be undone from here.');
     const ok = await uiConfirm({
-      title: `Merge ${jobs.length} group${jobs.length === 1 ? '' : 's'}${jobs.every(j => j.g.keep) ? ' into canonical spelling' : ' into most used spelling'}?`,
+      title: `Merge ${jobs.length} group${jobs.length === 1 ? '' : 's'} into the spelling the system writes?`,
       details: lines.join('\n'),
       confirmLabel: `Merge ${jobs.length} group${jobs.length === 1 ? '' : 's'}`,
     });
@@ -3649,28 +3625,21 @@ function drawCleanup() {
   cleanupState.names = [];
   const nameBtn = n => `<button class="cl-name" title="Show the facts, relations and episodes behind this spelling" onclick="cleanupInspect(${cleanupState.names.push(n) - 1})">${esc(n)}</button>`;
   const tile = (k, v, s) => `<div class="cl-tile"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
-  const kindCount = { case: 0, article: 0, qualifier: 0 };
-  d.duplicates.forEach(g => { kindCount[g.kind]++; });
+  const kindCount = { case: 0, article: 0 };
+  d.duplicates.forEach(g => { kindCount[g.kind] = (kindCount[g.kind] || 0) + 1; });
   const groups = d.duplicates.filter(g => !cleanupState.kind || g.kind === cleanupState.kind);
   const shown = groups.slice(0, cleanupState.shown);
   const of = (n, total) => n < total ? `showing ${n} of ${total}` : `${total}`;
-  const bulkGroups = cleanupBulkGroups();
-  const bulkN = bulkGroups.length;
-  // A view of only decidable groups needs no weighing: each one carries its answer.
-  const bulkAllCase = bulkN > 0 && bulkGroups.every(g => g.keep);
+  const bulkN = cleanupBulkGroups().length;
 
   const chips =[['', 'All', d.duplicates.length], ...Object.keys(CLEANUP_KINDS).map(k => [k, CLEANUP_KINDS[k][0], kindCount[k]])]
     .map(([k, label, n]) => `<button class="chip${cleanupState.kind === k ? ' on' : ''}" onclick="cleanupSet('kind','${k}')">${esc(label)} <span class="muted">${n}</span></button>`).join('');
   const dupHtml = shown.map(g => {
     const [label, cls, why] = CLEANUP_KINDS[g.kind];
     const gi = d.duplicates.indexOf(g);
-    const keepBtn = vi => `<button class="cl-keep" title="Make every other spelling in this group read as this one" onclick="cleanupMerge(${gi},${vi})">Keep</button>`;
-    const fix = g.keep
-      ? `<button class="cl-keep cl-fix" title="Merge every spelling above into this one; nothing to decide" onclick="cleanupNormalise(${gi})">Normalise to "${esc(g.keep)}"</button>`
-      : '';
+    const fix = `<button class="cl-keep cl-fix" title="Merge every spelling above into this one; nothing to decide" onclick="cleanupNormalise(${gi})">Normalise to "${esc(g.keep)}"</button>`;
     return `<div class="cl-group"><span class="cl-kind ${cls}" title="${esc(why)}">${esc(label)}</span>` +
-      g.variants.map((v, vi) => `<span class="cl-v">${nameBtn(v.name)}<small>${v.facts} fact${v.facts === 1 ? '' : 's'} · ${v.relations} rel.</small>` +
-        (g.keep ? '' : keepBtn(vi)) + '</span>').join('') + fix + '</div>';
+      g.variants.map(v => `<span class="cl-v">${nameBtn(v.name)}<small>${v.facts} fact${v.facts === 1 ? '' : 's'} · ${v.relations} rel.</small></span>`).join('') + fix + '</div>';
   }).join('') || '<div class="none">Nothing in this group</div>';
 
   const islandRows = d.islands.map(i => `<tr><td>${nameBtn(i.entity)}</td><td class="num">${i.facts}</td></tr>`);
@@ -3681,7 +3650,7 @@ function drawCleanup() {
     `<td class="muted">${u.spellings.length > 1 ? u.spellings.map(esc).join(', ') : ''}</td></tr>`);
 
   body.innerHTML = `
-    <p class="cl-note">Nothing changes until you press Remove on a weak relation, which takes that one relation out of the graph and leaves the fact behind it alone. Groups that differ only in capitals, or only by a leading "the", need no choice: the system folds them together on its own every few hours, and the button here does it now. A note that names an instance — "Varnish (white-vision.nl server)" — or an address — "Varnish cache (white-vision.nl)", "integration tests (external_test.go)" — is part of the name, so those spellings stay apart and are never folded; only a list of examples is offered as a choice. A separator is never treated as a duplicate: "Google Ads" the product and "google-ads" the package are two names, as are "negative prompt" and "negative_prompt". Spelling cannot find real aliases, such as a person named in full in one place and by first name in another, so those still need your eye.</p>
+    <p class="cl-note">Nothing changes until you press Normalise on a group, which merges its spellings into the form the system writes; you see the total and confirm once. A group only appears when its spellings differ in capitals or by a leading "the" — the two differences the write side settles anyway — so there is nothing here to weigh, and the background sweep does the same every few hours. A note in brackets is part of the name: "Varnish (white-vision.nl server)", "Varnish cache (white-vision.nl)", "integration tests (external_test.go)" and "GTM trigger 65 (White Vision, GTM-WS8KZDBH)" each name their own thing, so those spellings are never grouped and are never folded; merging across a note is refused by the server. A separator is never treated as a duplicate either: "Google Ads" the product and "google-ads" the package are two names, as are "negative prompt" and "negative_prompt". Spelling cannot find real aliases, such as a person named in full in one place and by first name in another, so those still need your eye.</p>
     <div class="cl-grid">
       ${tile('Spelled several ways', d.duplicate_total, 'groups of entity names that look like one')}
       ${tile('Entities without relations', d.island_total, `of ${t.fact_entities} entities that facts mention`)}
@@ -3691,8 +3660,7 @@ function drawCleanup() {
 
     <div class="card"><h3>Entities spelled several ways <span class="muted">${cleanupState.kind ? `${groups.length} of the ${d.duplicates.length} most used` : `showing ${d.duplicates.length} of ${d.duplicate_total}`}</span></h3>
       <div class="card-body"><div class="cl-chips">${chips}</div>
-      <div class="toolbar filters"><button class="btn" id="cl-bulk"${cleanupState.bulking || !bulkN ? ' disabled' : ''} title="${bulkAllCase ? 'Merge every group here into the spelling the system writes itself. You see the total and confirm once.' : 'Merge every group in this view into the spelling with the most facts. You see the total and confirm once.'}" onclick="cleanupBulk()">${cleanupState.bulking ? 'Merging…' : `${bulkAllCase ? 'Bulk: normalise' : 'Bulk: keep most used'} (${bulkN})`}</button>
-        ${cleanupState.kind ? '' : `<label><input type="checkbox"${cleanupState.bulkQualifier ? ' checked' : ''} onchange="cleanupSet('bulkQualifier',this.checked)"> include "Check first"</label>`}</div>
+      <div class="toolbar filters"><button class="btn" id="cl-bulk"${cleanupState.bulking || !bulkN ? ' disabled' : ''} title="Merge every group here into the spelling the system writes itself. You see the total and confirm once." onclick="cleanupBulk()">${cleanupState.bulking ? 'Merging…' : `Bulk: normalise (${bulkN})`}</button></div>
       ${dupHtml}
       ${groups.length > shown.length ? `<button class="btn" onclick="cleanupState.shown+=25;drawCleanup()">Show ${Math.min(25, groups.length - shown.length)} more</button>` : ''}</div></div>
 

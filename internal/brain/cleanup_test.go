@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// A merge may fold spellings that say where a name was read, but never one that says
-// which instance is meant: that note is the only thing telling two Varnishes apart.
+// A merge never folds a spelling across the note in a name: the note is the only
+// thing telling two things apart, so it must survive the fold.
 func TestMergeCrossNoteKeepsTheInstanceApart(t *testing.T) {
 	refused := [][2]string{
 		{"Varnish", "Varnish (white-vision.nl server)"},
@@ -20,6 +20,7 @@ func TestMergeCrossNoteKeepsTheInstanceApart(t *testing.T) {
 		{"Foundation", "Foundation (Gaia)"},
 		{"computeSafeWatermark", "computeSafeWatermark (gaia-api/src/kairos/worker.js)"},
 		{"integration tests", "integration tests (external_test.go)"},
+		{"computeSafeWatermark", "computesafewatermark (vectorize, gaia)"},
 	}
 	for _, pair := range refused {
 		err := mergeCrossNote(pair[0], pair[1])
@@ -30,7 +31,8 @@ func TestMergeCrossNoteKeepsTheInstanceApart(t *testing.T) {
 	allowed := [][2]string{
 		{"Varnish", "varnish"},
 		{"Varnish (white-vision.nl server)", "varnish (white-vision.nl server)"},
-		{"computeSafeWatermark", "computesafewatermark (vectorize, gaia)"},
+		{"Hermes (PC)", "hermes (pc)"},
+		{"computeSafeWatermark (vectorize, gaia)", "computesafewatermark (vectorize, gaia)"},
 	}
 	for _, pair := range allowed {
 		if err := mergeCrossNote(pair[0], pair[1]); err != nil {
@@ -84,12 +86,11 @@ func TestDuplicateKind(t *testing.T) {
 		want  string
 	}{
 		{[]string{"CortexIQ", "cortexiq", "cortexIQ"}, DupCase},
-		{[]string{"Foundation", "Foundation (Gaia)"}, DupQualifier},
 		{[]string{"Hermes agent", "The Hermes agent"}, DupArticle},
-		// A note anywhere in the group makes it the less safe kind, even when a
-		// leading "the" is the only other difference.
-		{[]string{"Hermes agent", "hermes-agent", "Hermes agent (hermes/desktop)"}, DupQualifier},
-		{[]string{"Foundation", "The Foundation", "Foundation (Gaia)"}, DupQualifier},
+		// Two spellings of one noted name differ in capitals only: the note is the
+		// same, so the group is as decidable as a bare one.
+		{[]string{"Hermes (Strato-VPS)", "hermes (strato-vps)", "hermes (Strato-VPS)"}, DupCase},
+		{[]string{"the aside element", "aside element"}, DupArticle},
 	}
 	for _, tt := range tests {
 		if got := duplicateKind(tt.names); got != tt.want {
@@ -119,16 +120,15 @@ func TestBuildCleanupDuplicatesCountAcrossFactsAndRelations(t *testing.T) {
 	}
 }
 
-// A group that differs by more than capitals or a leading "the" drops text from a
-// name, so it must not carry a spelling to merge into: that choice stays with the
-// reader.
-func TestBuildCleanupKeepOnlyForDecidableGroups(t *testing.T) {
-	// The only note this tab still asks about is a list of examples, so the fixture
-	// stays a list: an address there would not form a group at all.
+// A note is part of the identity, so a group never holds two spellings that disagree
+// in it — which leaves only capitals and a leading "the", both of which the write side
+// normalises anyway. Every group therefore carries a spelling to merge into.
+func TestBuildCleanupEveryGroupCarriesItsKeep(t *testing.T) {
 	c := buildCleanup(
 		map[string]int{
 			"Monitor": 3, "monitor": 2,
 			"aside element": 4, "the aside element": 1,
+			// A note in any form keeps the spellings apart: this pair is not a group.
 			"computeSafeWatermark":                   2,
 			"computeSafeWatermark (vectorize, gaia)": 1,
 		},
@@ -138,6 +138,9 @@ func TestBuildCleanupKeepOnlyForDecidableGroups(t *testing.T) {
 	byKind := map[string]DuplicateGroup{}
 	for _, g := range c.Duplicates {
 		byKind[g.Kind] = g
+		if g.Keep == "" {
+			t.Errorf("every group is decidable now, got %+v", g)
+		}
 	}
 	if got := byKind[DupCase].Keep; got != "monitor" {
 		t.Errorf("case group should carry %q, got %q", "monitor", got)
@@ -145,11 +148,8 @@ func TestBuildCleanupKeepOnlyForDecidableGroups(t *testing.T) {
 	if got := byKind[DupArticle].Keep; got != "aside element" {
 		t.Errorf("article group should carry %q, got %q", "aside element", got)
 	}
-	if byKind[DupQualifier].Kind != DupQualifier {
-		t.Fatalf("the example list should still be a question: %+v", c.Duplicates)
-	}
-	if got := byKind[DupQualifier].Keep; got != "" {
-		t.Errorf("a group that folds an example list away must leave the choice open, got keep %q", got)
+	if c.DuplicateTotal != 2 {
+		t.Fatalf("a note keeps its spelling out of the bare name's group: %+v", c.Duplicates)
 	}
 }
 
@@ -236,8 +236,8 @@ func TestBuildCleanupNotesFoldAmongThemselves(t *testing.T) {
 		}
 	}
 
-	// A note that lists examples says nothing about which thing is meant, so it does
-	// not split the name: these two are one entity to weigh.
+	// A list of examples is still a note: it is text in the name, and folding it
+	// away drops what the reader wrote. So these two stay apart as well.
 	c = buildCleanup(
 		map[string]int{
 			"GTM trigger 65 (White Vision, GTM-WS8KZDBH)":     2,
@@ -245,12 +245,11 @@ func TestBuildCleanupNotesFoldAmongThemselves(t *testing.T) {
 		},
 		map[string]int{},
 		100)
-	if c.DuplicateTotal != 1 || c.Duplicates[0].Kind != DupQualifier {
-		t.Fatalf("a list of examples is not a distinguishing note: %+v", c.Duplicates)
+	if c.DuplicateTotal != 0 {
+		t.Fatalf("two different notes are two names: %+v", c.Duplicates)
 	}
 
-	// An address anywhere in the note makes it a source or a machine, not an
-	// example list, so nothing is folded across it.
+	// An address anywhere in the note is no different.
 	c = buildCleanup(
 		map[string]int{
 			"GTM trigger 65 (White Vision, GTM-WS8KZDBH)":                      2,

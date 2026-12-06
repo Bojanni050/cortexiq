@@ -46,7 +46,8 @@ type CleanupOptions struct {
 	Limit int
 }
 
-// Kinds of duplicate group, from the safest merge to the least safe one.
+// Kinds of duplicate group. Both are decidable: the spellings differ only in
+// something the write side normalises anyway, so folding loses nothing.
 const (
 	// DupCase: the spellings differ only in capitals. The graph already folds these
 	// into one entity, but facts and relations still carry every spelling.
@@ -55,10 +56,6 @@ const (
 	// "aside element". Dropping the article loses nothing, and the system writes the
 	// name without it, so such a group is decidable like DupCase.
 	DupArticle = "article"
-	// DupQualifier: the spellings differ in a "(note)" that is a list of examples
-	// ("GTM trigger 65 (White Vision, GTM-WS8KZDBH)"). Folding drops that text. A
-	// note that names an instance or an address never forms a group at all.
-	DupQualifier = "qualifier"
 )
 
 // EntityVariant is one spelling of an entity and how often it is used.
@@ -74,9 +71,7 @@ type DuplicateGroup struct {
 	Variants []EntityVariant `json:"variants"`
 	// Keep is the spelling the group should be merged into when that needs no
 	// judgement: the form NormalizeEntity writes, which every new fact and
-	// relation will carry. It is set for DupCase and DupArticle only. A group that
-	// holds a list of examples can still hide two things, so there the choice stays
-	// with the reader and Keep is empty.
+	// relation will carry. Every group is decidable, so Keep is always set.
 	Keep      string `json:"keep,omitempty"`
 	Facts     int    `json:"facts"`
 	Relations int    `json:"relations"`
@@ -287,7 +282,7 @@ func buildDuplicates(factCounts, relCounts map[string]int) []DuplicateGroup {
 		if isPathLike(n) {
 			continue
 		}
-		k, note := groupKey(n), survivingNote(n)
+		k, note := groupKey(n), nameNote(n)
 		if k == "" {
 			continue
 		}
@@ -298,15 +293,13 @@ func buildDuplicates(factCounts, relCounts map[string]int) []DuplicateGroup {
 	}
 
 	for _, byNote := range groups {
-		// A note says which thing is meant: "Varnish (white-vision.nl server)" is
-		// that server, not every Varnish on the machine. So it splits the group the
-		// way a path does — the bare spellings fold among themselves and each noted
-		// set folds only among itself. Joining a note to the bare name would offer a
-		// merge that erases the clarification, and spelling cannot tell two instances
-		// apart. An address in a note ("(white-vision.nl)", "(src/kairos/worker.js)")
-		// is no different: the text tells the reader which machine or which file, so
-		// survivingNote keeps it out of the fold too. Only a list of examples shares
-		// the bucket with the bare name and stays a question.
+		// A note is part of the name: "Varnish (white-vision.nl server)" is that server,
+		// "host (WordPress site)" is that host, and "worker (gaia-api/src/...)" is that
+		// file. Spelling cannot tell two of those apart, and a fold over one erases the
+		// only text that does — so the note splits the group the way a path does: the
+		// bare spellings fold among themselves and each noted set folds only among
+		// itself. Nothing here is weighed and nothing is asked: a pair of spellings that
+		// says two different things is not a pair.
 		sets := make([][]string, 0, len(byNote))
 		for _, names := range byNote {
 			sets = append(sets, names)
@@ -315,13 +308,10 @@ func buildDuplicates(factCounts, relCounts map[string]int) []DuplicateGroup {
 			if len(names) < 2 {
 				continue
 			}
-			g := DuplicateGroup{Kind: duplicateKind(names)}
-			if g.Kind == DupCase || g.Kind == DupArticle {
-				// Nothing to weigh: capitals and a leading "the" are the same name under
-				// the rule the system writes names with, so the merge target follows from
-				// the group. A note stays a question, because it can name a second thing.
-				g.Keep = canonicalSpelling(names)
-			}
+			// Nothing to weigh: capitals and a leading "the" are the same name under the
+			// rule the system writes names with, so the merge target follows from the
+			// group.
+			g := DuplicateGroup{Kind: duplicateKind(names), Keep: canonicalSpelling(names)}
 			for _, n := range names {
 				s := all[n]
 				g.Variants = append(g.Variants, EntityVariant{Name: n, Facts: s.facts, Relations: s.rels})
@@ -437,34 +427,21 @@ func groupKey(s string) string {
 	return stripQualifier(entityKey(s))
 }
 
-// duplicateKind says how far apart the spellings of a group are. A differing note
-// outranks an article: two names in one group only differ in their note when that note
-// is a list of examples, and folding one drops the list. A "the" in front is only the
-// same name with a word on it. Two spellings that carry the same note are as decidable
-// as two that carry none — "Hermes (Strato-VPS)" and its lower-case twin are one name
-// written two ways.
+// duplicateKind says how far apart the spellings of a group are. Two spellings in one
+// group carry the same note, so the only differences left are a leading "the" and
+// capitals: a "the" in front is the same name with a word on it, and two spellings
+// that differ in capitals are one name written two ways.
 func duplicateKind(names []string) string {
-	notes := map[string]bool{}
 	article := false
 	for _, n := range names {
-		k := entityKey(n)
-		note := ""
-		if got, ok := noteOf(k); ok {
-			note = got
-		}
-		notes[note] = true
-		if stripArticle(k) != k {
+		if k := entityKey(n); stripArticle(k) != k {
 			article = true
 		}
 	}
-	switch {
-	case len(notes) > 1:
-		return DupQualifier
-	case article:
+	if article {
 		return DupArticle
-	default:
-		return DupCase
 	}
+	return DupCase
 }
 
 // stripQualifier drops a trailing "(note)" and a leading "the " from a folded name.
@@ -485,27 +462,16 @@ func stripNote(k string) string {
 	return k
 }
 
-// survivingNote is the note in a name that a merge must not drop — or "" when the note
-// is only a list of examples. Anything else in brackets is either which thing is meant
-// ("Hermes (PC)") or an address ("Varnish (white-vision.nl)",
-// "worker (gaia-api/src/kairos/worker.js)"). Both are part of the identity here: the
-// text is what tells two rows apart, or what the reader needs to find the thing again,
-// and a fold that erases it cannot be taken back. So an addressed or describing note
-// never joins the bare spelling, and only a list of examples still asks.
-func survivingNote(name string) string {
-	note, ok := noteOf(entityKey(name))
-	if !ok || noteIsExampleList(note) {
-		return ""
-	}
+// nameNote is the note in a name — always, because a note is part of the identity.
+// Anything in brackets is either which thing is meant ("Hermes (PC)",
+// "Varnish (white-vision.nl)") or where it was read
+// ("worker (gaia-api/src/kairos/worker.js)"), and the text is what tells two rows
+// apart. A fold that erases it cannot be taken back, so two spellings fold only when
+// they carry the same note, and a fold across notes is refused. It is read from the
+// folded spelling, so "(PC)" and "(pc)" are the same note.
+func nameNote(name string) string {
+	note, _ := noteOf(entityKey(name))
 	return note
-}
-
-// noteIsExampleList reports whether a note is a list of examples and nothing else:
-// "slash-commands (mn-ask, mn-search, mn-stats)". The comma is what makes it a list; an
-// address anywhere in it ("(White Vision, white-vision.nl, GTM-WS8KZDBH v33)") makes it
-// a source or a machine instead, and that text is not ours to drop.
-func noteIsExampleList(note string) bool {
-	return strings.Contains(note, ",") && !strings.ContainsAny(note, `./\`)
 }
 
 // noteOf returns the text of a trailing "(note)". It is read from the folded spelling
