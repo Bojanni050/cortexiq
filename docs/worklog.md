@@ -189,3 +189,11 @@
 - Release op `6d5a646` na groene CI: sessie teruglezen in het dashboard en `consolidation.enabled` per namespace. Geen migratie of configuratiewijziging.
 - Uitgerold met `cortexiq-deploy 0.1.115` (back-up `cortexiq-20261207T200344Z.dump` geverifieerd). `/healthz` en `/ui/` 200, 0 fouten in de logs, `?ref=` geeft op productie een sessie oudste eerst terug.
 - `/archief` heeft nu alleen `consolidation.enabled: false` (geërfd door de onderliggende namespaces); de omweg met `remember.min_episode_length: 20000` is verwijderd.
+
+## 2026-12-07 — Rustig herontwerp van het dashboard ("sterrenatlas")
+- Aanleiding: het dashboard was saai en niet uitnodigend (alles even zwaar, te veel menu, zielloos).
+- Navigatie: vijf gebieden (Memory, Ask, Map, Review, System), de pagina's van een gebied als tabs onder de titel. Alle functies blijven.
+- Stijl: nachtblauw met goudaccent en een lichte variant; facts en episodes als leeslijst (stipgrootte = zekerheid); een geopend geheugen dimt de rest en toont de bronnen aan een lijn. Recall- en Reflect-resultaten staan in dezelfde lijst en zijn klikbaar.
+- Bestaande fout gerepareerd: Reflect brak met `rows.join is not a function` zodra er bronnen of hypotheses waren.
+- `DESIGN.md` en `.impeccable/design.json` vervangen; de oude contrastgebreken zijn weg (berekend op de tokens, laagste paar 4,6 : 1).
+- Getest: `go test ./internal/webui/` groen; in de browser tegen een nep-API met verzonnen data (donker, licht, 375 en 1440 px). Niet tegen echte data en niet met een toegankelijkheidstool bekeken. Nog niet uitgerold.

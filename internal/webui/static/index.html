@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CortexIQ Dashboard</title>
 <link rel="icon" type="image/png" href="/ui/brand/mark-96.png">
-<meta name="theme-color" content="#080c0b" id="meta-theme">
+<meta name="theme-color" content="#101a33" id="meta-theme">
 <script>
 try { const t = localStorage.getItem('cq.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 try { if (localStorage.getItem('cq.ctx') === 'closed') document.documentElement.classList.add('ctx-collapsed'); } catch (e) {}
@@ -17,12 +17,13 @@ try { if (localStorage.getItem('cq.ctx') === 'closed') document.documentElement.
   <aside class="rail">
     <div class="brand">
       <div class="brand-mark-wrap"><img class="mark" src="/ui/brand/mark-96.png" alt="" width="32" height="32"></div>
-      <div><b>CortexIQ</b><small>AI Memory System</small></div>
+      <div><b>CortexIQ</b></div>
     </div>
+    <nav id="nav" aria-label="Areas"></nav>
     <div class="rail-tools">
       <button type="button" class="cmd-trigger" onclick="cmdkOpen()" title="Quick jump to any tab or action (Ctrl+K / Cmd+K)">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <span>Quick jump…</span>
+        <span>Jump to…</span>
         <kbd id="cmdk-kbd">Ctrl K</kbd>
       </button>
       <div class="ns-picker">
@@ -33,7 +34,6 @@ try { if (localStorage.getItem('cq.ctx') === 'closed') document.documentElement.
         </div>
       </div>
     </div>
-    <nav id="nav" aria-label="Browse"></nav>
     <div class="rail-foot">
       <button class="theme-pill" id="theme-toggle" onclick="toggleTheme()" title="Switch between light and dark" aria-label="Switch theme"></button>
       <span class="rail-kbd"><kbd>/</kbd> filter</span>
@@ -42,21 +42,16 @@ try { if (localStorage.getItem('cq.ctx') === 'closed') document.documentElement.
   <div class="page">
     <header class="topbar">
       <div class="topbar-title-block">
-        <div class="crumbs" id="crumbs">Memory</div>
         <h1 id="page-title">Overview</h1>
         <p id="page-sub"></p>
       </div>
       <div class="topbar-actions">
-        <button class="icon-btn" onclick="cmdkOpen()" title="Quick jump (Ctrl+K / Cmd+K)" aria-label="Quick jump">
-          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-          <span>Jump</span>
-          <kbd class="cmdk-kbd-hint">Ctrl K</kbd>
-        </button>
         <button class="icon-btn" id="ctx-toggle" onclick="toggleCtx()" aria-label="Hide context" aria-pressed="true" title="Show or hide the context column">
           <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>
           <span>Hide context</span>
         </button>
       </div>
+      <nav class="subnav" id="subnav" aria-label="Pages in this area"></nav>
     </header>
     <div id="loading"></div>
     <main><div id="content"></div></main>
@@ -66,7 +61,7 @@ try { if (localStorage.getItem('cq.ctx') === 'closed') document.documentElement.
       aria-label="Resize the context column" aria-valuemin="320" tabindex="0"
       title="Drag to resize the context column (double-click to reset)"></div>
     <div class="ctx-head">
-      <div><div class="label" style="padding:0">Context</div><h2 id="ctx-title">Nothing selected</h2></div>
+      <h2 id="ctx-title">Nothing selected</h2>
       <button class="icon-btn" onclick="hideCtx()" aria-label="Hide context column">×</button>
     </div>
     <div class="ctx-body" id="ctx-body"></div>

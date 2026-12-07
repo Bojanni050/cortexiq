@@ -56,38 +56,52 @@ const tabs = [
   ['metrics', 'Metrics', 'Runtime, consolidation and LLM usage metrics'],
   ['stats', 'Stats', 'What the memory store holds: totals, size and date range'],
 ];
-// The list is long enough that one flat column reads as a wall. Grouping by the
-// question a reader has ("what is stored", "what does it believe", "is it
-// healthy") keeps every tab reachable without a second click.
+// Five areas in the rail, named after what the reader came to do; the pages of
+// the open area sit under the title. Twenty-five names in one column read as a
+// wall, so only one area's pages are on screen at a time.
 const NAV_GROUPS = [
-  ['Memory', ['overview', 'episodes', 'facts', 'recall', 'reflect']],
-  ['Knowledge', ['graph', 'timeline', 'cleanup', 'mental', 'goals', 'goallog', 'hypotheses', 'hypolog', 'contradictions', 'failures', 'patterns', 'links']],
-  ['System', ['status', 'namespaces', 'runs', 'jobs', 'lifecycle', 'settings', 'metrics', 'stats']],
+  ['Memory', 'facts', ['overview', 'facts', 'episodes']],
+  ['Ask', 'recall', ['recall', 'reflect']],
+  ['Map', 'graph', ['graph', 'timeline']],
+  ['Review', 'contradictions', ['contradictions', 'cleanup', 'hypotheses', 'goals', 'failures', 'patterns', 'links', 'mental', 'hypolog', 'goallog', 'lifecycle']],
+  ['System', 'status', ['status', 'settings', 'namespaces', 'runs', 'jobs', 'metrics', 'stats']],
 ];
-const nav = document.getElementById('nav');
-NAV_GROUPS.forEach(([group, ids]) => {
-  const wrap = document.createElement('div');
-  wrap.className = 'navgroup';
-  wrap.innerHTML = `<div class="label">${group}</div>`;
-  ids.forEach(id => {
-    const t = tabs.find(x => x[0] === id);
-    if (!t) return;
-    const b = document.createElement('button');
-    b.dataset.tab = id;
-    b.title = t[1] + ' - ' + t[2];
-    b.innerHTML = svg(id) + `<span>${t[1]}</span>`;
-    b.onclick = () => {
-      state.tab = id;
-      if (location.hash.slice(1) !== id) location.hash = id;
-      refresh();
-    };
-    wrap.appendChild(b);
-  });
-  nav.appendChild(wrap);
-});
 function tabGroup(id) {
-  const g = NAV_GROUPS.find(x => x[1].includes(id));
+  const g = NAV_GROUPS.find(x => x[2].includes(id));
   return g ? g[0] : 'Memory';
+}
+// Coming back to an area lands on the page you left there.
+const areaTab = {};
+const nav = document.getElementById('nav');
+NAV_GROUPS.forEach(([group, icon, ids]) => {
+  const b = document.createElement('button');
+  b.dataset.area = group;
+  b.title = group;
+  b.innerHTML = svg(icon) + `<span>${group}</span>`;
+  b.onclick = () => goTab(areaTab[group] || ids[0]);
+  nav.appendChild(b);
+});
+function paintNav() {
+  const group = tabGroup(state.tab);
+  areaTab[group] = state.tab;
+  nav.querySelectorAll('button').forEach(b => {
+    const on = b.dataset.area === group;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+  });
+  const sub = document.getElementById('subnav');
+  if (sub.dataset.area !== group) {
+    sub.dataset.area = group;
+    sub.innerHTML = NAV_GROUPS.find(x => x[0] === group)[2].map(id => {
+      const t = tabs.find(x => x[0] === id);
+      return `<button data-tab="${id}" onclick="goTab('${id}')">${t[1]}</button>`;
+    }).join('');
+  }
+  sub.querySelectorAll('button').forEach(b => {
+    const on = b.dataset.tab === state.tab;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
 }
 
 function toast(msg, err) {
@@ -562,7 +576,7 @@ function applyTheme(t) {
   const b = document.getElementById('theme-toggle');
   if (b) b.innerHTML = (t === 'light' ? ICON_MOON : ICON_SUN) + `<span class="theme-name">${t === 'light' ? 'Light' : 'Dark'}</span>`;
   const meta = document.getElementById('meta-theme');
-  if (meta) meta.setAttribute('content', t === 'light' ? '#f4f6f1' : '#080c0b');
+  if (meta) meta.setAttribute('content', t === 'light' ? '#f5f7fc' : '#101a33');
   if (state.tab === 'graph' && state.cy) renderGraph();
 }
 function toggleTheme() {
@@ -620,16 +634,11 @@ function ctxShow(html, title) {
   head.style.animation = '';
 }
 function ctxIdle() {
-  const t = tabs.find(x => x[0] === state.tab) || tabs[0];
   const tip = CTX_TIPS[state.tab] || ['Nothing selected', 'Pick a row to see its details here.'];
   ctx.kind = '';
   ctx.id = 0;
   ctxTitle(tip[0]);
-  document.getElementById('ctx-body').innerHTML = `<div class="ctx-empty">
-    <div class="glyph">${svg(state.tab)}</div>
-    <div><b>${esc(t[1])}</b>${esc(tip[1])}</div>
-    <div class="ctx-hint"><div class="mono" style="margin-bottom:6px">${esc(state.ns || '/')}</div>${esc(t[2])}</div>
-  </div>`;
+  document.getElementById('ctx-body').innerHTML = `<div class="ctx-empty">${esc(tip[1])}</div>`;
 }
 const CTX_KEY = 'cq.ctx';
 function ctxWide() { return window.matchMedia('(min-width: 1361px)').matches; }
@@ -809,6 +818,15 @@ function pctCompact(v) {
   return `<span class="conf"><i><b style="width:${n * 100}%"></b></i><span>${(n * 100).toFixed(0)}%</span></span>`;
 }
 
+// The gutter dot of a memory: sized by confidence for a fact, an open ring for a
+// raw episode. The number is written out too, so the size is never the only cue.
+function magnitude(f) {
+  const n = Math.max(0, Math.min(1, Number(f.confidence) || 0));
+  const gone = f.valid_until && new Date(f.valid_until) < Date.now();
+  return `<i class="mag${gone ? ' gone' : ''}" style="--m:${Math.round(5 + n * 9)}px" aria-hidden="true"></i>`;
+}
+function sourceLine(items) { return `<div class="srcline">${items}</div>`; }
+
 function factMini(f) {
   const triple = (f.entity || f.property || f.value)
     ? `<div class="muted" style="font-size:12.5px;margin-top:5px">${esc(f.entity || '')} · ${esc(f.property || '')} → ${esc(f.value || '')}</div>` : '';
@@ -863,11 +881,11 @@ function renderEpisodeCtx(d) {
         <dt>Stored</dt><dd>${ts(e.created_at)}</dd>
       </dl>
       ${(e.external_refs || []).some(r => r.startsWith('session:'))
-        ? `<div class="actions"><button onclick="sessionDialog(${e.id})">Read whole session</button></div>` : ''}
+        ? `<div class="ctx-actions"><button class="btn" onclick="sessionDialog(${e.id})">Read whole session</button></div>` : ''}
     </div>
     <div class="ctx-section">
       <div class="ctx-section-head"><h3>Facts from this episode</h3><span class="count">${facts.length}</span></div>
-      ${facts.map(factMini).join('')}${backlog}
+      ${facts.length ? sourceLine(facts.map(factMini).join('')) : ''}${backlog}
     </div>`);
 }
 
@@ -928,11 +946,15 @@ function renderFactCtx(f, episodes) {
     ? `<div class="ctx-tags">${f.tags.map(t => `<span class="badge">${esc(t)}</span>`).join('')}</div>`
     : '<span class="muted">-</span>';
   const sources = episodes.length
-    ? episodes.map(episodeMini).join('')
+    ? sourceLine(episodes.map(episodeMini).join(''))
     : `<div class="ctx-note">No source episodes recorded. The fact survived a purge or was merged without keeping its provenance.</div>`;
   ctxShow(`
     <div class="ctx-section">
       <div class="ctx-quote lead">${esc(f.content)}</div>
+    </div>
+    <div class="ctx-section">
+      <div class="ctx-section-head"><h3>Source episodes</h3><span class="count">${episodes.length}</span></div>
+      ${sources}
     </div>
     <div class="ctx-section">
       <div class="ctx-section-head"><h3>Metadata</h3><span class="count">#${f.id}</span></div>
@@ -944,16 +966,12 @@ function renderFactCtx(f, episodes) {
         ${triple}
         <dt>Created</dt><dd>${ts(f.created_at)}</dd>
       </dl>
-    </div>
-    <div class="ctx-section">
-      <div class="ctx-section-head"><h3>Source episodes</h3><span class="count">${episodes.length}</span></div>
-      ${sources}
     </div>`);
 }
 
-function stat(key, tone, num, lbl, tab) {
-  const click = tab ? ` onclick="goTab('${tab}')" title="Open ${esc(lbl)}"` : '';
-  return `<div class="stat${tab ? ' clickable' : ''}" style="--tone:${tone}"${click}><div class="ico">${svg(key)}</div><div class="num">${num}</div><div class="lbl">${lbl}</div></div>`;
+function stat(num, lbl, tab) {
+  const inner = `<div class="num">${num}</div><div class="lbl">${lbl}</div>`;
+  return tab ? `<button class="stat clickable" onclick="goTab('${tab}')" title="Open ${esc(lbl)}">${inner}</button>` : `<div class="stat">${inner}</div>`;
 }
 function goTab(id) {
   state.tab = id;
@@ -983,51 +1001,27 @@ async function renderOverview() {
   const backlogLine = `Last consolidation <b>${ago(backlog.last_run)}</b> · ` + (pending
     ? `<b>${pending}</b> episode${pending === 1 ? '' : 's'} waiting for extraction`
     : 'all episodes consolidated');
-  const shortcut = (id, title, sub) => `<button class="ov-shortcut" onclick="goTab('${id}')">
-    <span class="s-ico">${svg(id)}</span>
-    <span><b>${title}</b><span>${sub}</span></span>
-  </button>`;
   document.getElementById('content').innerHTML = `
     <div class="ov-pulse">
-      <div class="ov-pulse-left">
-        <span class="pulse-dot${pending ? ' busy' : ''}"></span>
-        <span>${backlogLine}</span>
-      </div>
-      <div class="ov-pulse-links">
-        <button class="ov-chip-link" onclick="goTab('runs')">View runs</button>
-        <button class="ov-chip-link" onclick="goTab('reflect')">Ask Reflect</button>
-        <button class="ov-chip-link" onclick="goTab('graph')">Knowledge Graph</button>
-      </div>
+      <span class="pulse-dot${pending ? ' busy' : ''}"></span>
+      <span>${backlogLine}</span>
+      <button class="ctx-link" onclick="goTab('runs')">View runs</button>
     </div>
     <div class="stats">
-      ${stat('episodes', 'var(--blue)', num(episodes), 'Episodes', 'episodes')}
-      ${stat('facts', 'var(--accent)', num(facts), 'Facts', 'facts')}
-      ${stat('goals', 'var(--green)', num(activeGoals), 'Active goals', 'goals')}
-      ${stat('mental', 'var(--accent-2)', num(mental), 'Mental models', 'mental')}
-      ${stat('hypotheses', 'var(--yellow)', num(hypo), 'Pending hypotheses', 'hypotheses')}
-      ${stat('contradictions', 'var(--accent-2)', num(cons), 'Unresolved contradictions', 'contradictions')}
-      ${stat('failures', 'var(--red)', num(fails), 'Failures', 'failures')}
+      ${stat(num(facts), 'Facts', 'facts')}
+      ${stat(num(episodes), 'Episodes', 'episodes')}
+      ${stat(num(cons), 'Unresolved contradictions', 'contradictions')}
+      ${stat(num(hypo), 'Pending hypotheses', 'hypotheses')}
+      ${stat(num(activeGoals), 'Active goals', 'goals')}
+      ${stat(num(mental), 'Mental models', 'mental')}
+      ${stat(num(fails), 'Failures', 'failures')}
     </div>
-    <div class="ov-grid">
-      <div class="card">
-        <div class="card-head">
-          <h3>Recent facts</h3>
-          <button class="ctx-link" onclick="goTab('facts')">View all →</button>
-        </div>
-        ${table(['Content', 'Confidence', 'Created'],
-          recent.items.slice(0, 10).map(f => `<tr class="rowlink" onclick="pickFact(${f.id}, this)"><td class="wrap">${esc(f.content)}</td><td>${pct(f.confidence)}</td><td class="muted">${ts(f.created_at)}</td></tr>`))}
+    <div class="card reading">
+      <div class="card-head">
+        <h3>Recent facts</h3>
+        <button class="ctx-link" onclick="goTab('facts')">View all</button>
       </div>
-      <div class="card">
-        <div class="card-head"><h3>Explore &amp; Maintain</h3><span class="mono">${esc(state.ns || '/')}</span></div>
-        <div class="ov-shortcuts">
-          ${shortcut('recall', 'Recall', 'Hybrid search with ranking trace')}
-          ${shortcut('reflect', 'Reflect', 'Synthesize grounded answers')}
-          ${shortcut('graph', 'Knowledge Graph', 'Inspect entities & relations')}
-          ${shortcut('timeline', 'Timeline', 'Compare beliefs across dates')}
-          ${shortcut('cleanup', 'Clean-up', 'Merge duplicate entity names')}
-          ${shortcut('settings', 'Settings', 'Schedule, models & providers')}
-        </div>
-      </div>
+      ${table(['Fact'], recent.items.slice(0, 10).map(f => `<tr class="rowlink" onclick="pickFact(${f.id}, this)"><td class="wrap">${factLine(f, `<span>${ts(f.created_at)}</span>`)}</td></tr>`))}
     </div>`;
 }
 
@@ -1049,11 +1043,24 @@ async function renderRecall() {
     '</div><div id="recall-out"></div>';
   document.getElementById('q').addEventListener('keydown', e => { if (e.key === 'Enter') doRecall(); });
 }
-// armCell shows where one search arm placed a result: its rank and raw score, or
-// a dash when the arm did not return it.
-function armCell(rank, score, digits) {
-  if (!rank) return '<span class="muted">-</span>';
-  return `#${rank} <span class="muted">${Number(score).toFixed(digits)}</span>`;
+// armNote says where one search arm placed a result: its rank and raw score, or
+// nothing when the arm did not return it.
+function armNote(name, rank, score, digits) {
+  return rank ? `<span>${name} #${rank} (${Number(score).toFixed(digits)})</span>` : '';
+}
+// recallLine is one result in the same reading style as the fact and episode
+// lists; how it was ranked rides underneath instead of in columns of its own.
+function recallLine(r) {
+  const t = r.trace || {};
+  const boost = (t.recency_factor != null && (t.recency_factor !== 1 || t.importance_factor !== 1))
+    ? `<span>recency ×${t.recency_factor.toFixed(2)}, importance ×${t.importance_factor.toFixed(2)}</span>` : '';
+  const dot = r.type === 'fact' ? magnitude(r) : '<i class="mag raw" aria-hidden="true"></i>';
+  return `<div class="mem">${dot}<div><div class="mem-text">${esc(r.content)}</div><div class="mem-meta"><span>${esc(r.type)}</span>${state.ns === '/' ? `<span>${esc(nsSlug(r.namespace_id))}</span>` : ''}<span>${ts(r.occurred_at || r.created_at)}</span>${armNote('vector', t.vector_rank, t.vector_similarity, 3)}${armNote('keyword', t.keyword_rank, t.keyword_score, 3)}${armNote('graph', t.graph_rank, t.graph_score, 2)}${t.fused_score != null ? `<span>fused ${t.fused_score.toFixed(3)}</span>` : ''}${boost}<span class="mono">#${r.id}</span>${tagChips(r.tags, false)}</div></div></div>`;
+}
+// Only facts and episodes have a context column to open.
+function resultRow(r, cells) {
+  const open = { fact: 'pickFact', episode: 'pickEpisode' }[r.type];
+  return `<tr${open ? ` class="rowlink" onclick="${open}(${Number(r.id)}, this)"` : ''}>${cells}</tr>`;
 }
 async function doRecall() {
   const q = document.getElementById('q').value.trim();
@@ -1069,19 +1076,9 @@ async function doRecall() {
   try {
     const res = await api('/recall', { method: 'POST', body: JSON.stringify(body) });
     const results = (res && res.results) || [];
-    const graph = !!(res && res.trace && res.trace.graph);
     document.getElementById('recall-out').innerHTML = recallTraceCard(res && res.trace) + table(
-      ['#', 'Type', 'Tags', 'Content', 'Score', 'Vector (cosine)', 'Keyword (ts_rank)'].concat(graph ? ['Graph'] : [], ['Fused', 'Boost', 'When']),
-      results.map((r, i) => {
-        const t = r.trace || {};
-        const boost = (t.recency_factor != null && (t.recency_factor !== 1 || t.importance_factor !== 1))
-          ? `recency ×${t.recency_factor.toFixed(2)}<br>importance ×${t.importance_factor.toFixed(2)}` : '<span class="muted">-</span>';
-        return `<tr><td class="muted">${i + 1}</td>
-          <td><span class="badge pending">${esc(r.type)}</span></td><td class="tagcell">${tagChips(r.tags, false)}</td><td class="wrap" style="min-width:280px">${esc(r.content)}</td>
-          <td>${pct(r.score)}</td><td>${armCell(t.vector_rank, t.vector_similarity, 3)}</td>
-          <td>${armCell(t.keyword_rank, t.keyword_score, 3)}</td>${graph ? `<td>${armCell(t.graph_rank, t.graph_score, 2)}</td>` : ''}<td class="mono">${(t.fused_score || 0).toFixed(3)}</td>
-          <td class="muted">${boost}</td><td class="muted">${ts(r.occurred_at || r.created_at)}</td></tr>`;
-      }));
+      ['Result', 'Score'],
+      results.map(r => resultRow(r, `<td class="wrap">${recallLine(r)}</td><td>${pct(r.score)}</td>`)), 'reading');
   } catch (e) { toast(e.message, true); }
 }
 
@@ -1129,13 +1126,7 @@ async function doReflect() {
     const sources = res.sources || [];
     const mmCount = res.mental_model_count || 0;
     const hyps = res.hypotheses || [];
-    const srcRows = sources.map((s, i) => `<tr>
-      <td class="muted">${i + 1}</td>
-      <td>${sourceTypeBadge(s.type)}</td>
-      <td class="mono">#${s.id}</td>
-      <td class="wrap" style="min-width:280px">${esc(s.content)}</td>
-      <td>${pct(s.score)}</td>
-    </tr>`).join('');
+    const srcRows = sources.map(s => resultRow(s, `<td class="wrap"><div class="mem"><i class="mag${s.type === 'fact' ? '' : ' raw'}" aria-hidden="true"></i><div><div class="mem-text">${esc(s.content)}</div><div class="mem-meta"><span>${esc(s.type)}</span><span class="mono">#${s.id}</span></div></div></div></td><td>${pct(s.score)}</td>`));
     // The answer may rest on a belief the system has not verified. Showing it
     // here, with how thin the evidence is, is the difference between an answer
     // and a guess dressed the same way.
@@ -1145,10 +1136,10 @@ async function doReflect() {
       <td class="wrap" style="min-width:280px">${esc(h.content)}</td>
       <td>${pct(h.confidence)}</td>
       <td class="muted">${h.support_facts} fact${h.support_facts === 1 ? '' : 's'}${h.support_episodes <= 1 ? ' · <b>single source</b>' : ' · ' + h.support_episodes + ' conversations'}</td>
-    </tr>`).join('');
+    </tr>`);
     out.innerHTML = `<div class="card"><h3>Answer</h3>
-      <div class="card-body md" style="border-left:3px solid var(--accent)">${md(res.answer)}</div>
-      <div class="muted" style="padding:12px 18px 14px;border-top:1px solid var(--border);background:var(--panel-2)">
+      <div class="card-body md answer">${md(res.answer)}</div>
+      <div class="muted answer-meta">
         ${res.recall_count} memories recalled · ${mmCount} mental model${mmCount === 1 ? '' : 's'} used · ${res.duration_ms} ms
       </div>
     </div>` +
@@ -1156,7 +1147,7 @@ async function doReflect() {
       <p class="muted">These are open hypotheses, not facts. If the answer leans on one, it says so.</p>
       ${table(['#', 'Status', 'Belief', 'Confidence', 'Evidence'], hypRows)}</div>` : '') +
     (sources.length ? `<div class="card"><h3>Sources (${sources.length})</h3>${table(
-      ['#', 'Type', 'ID', 'Content', 'Score'], srcRows
+      ['Source', 'Score'], srcRows, 'reading'
     )}</div>` : '');
     if (hyps.length) toast(`${hyps.length} unverified belief${hyps.length === 1 ? '' : 's'} weighed in the answer`);
   } catch (e) {
@@ -1198,10 +1189,15 @@ async function renderEpisodes() {
     headers: ['Episode', ''],
     fields: ['id', 'content', 'tags'],
     row: e => `<tr class="rowlink" onclick="pickEpisode(${e.id}, this)">
-      <td class="wrap"><span class="mono">#${e.id}</span> ${esc(e.content)}</td>
+      <td class="wrap"><div class="mem"><i class="mag raw" aria-hidden="true"></i><div><div class="mem-text">${esc(e.content)}</div><div class="mem-meta"><span>${ts(e.occurred_at)}</span>${state.ns === '/' ? `<span>${esc(nsSlug(e.namespace_id))}</span>` : ''}<span class="mono">#${e.id}</span></div></div></div></td>
       <td class="row-actions"><button onclick="event.stopPropagation();retractDialog('episodes', ${e.id})">retract</button><button class="danger" onclick="event.stopPropagation();purge('episodes', ${e.id})">purge</button></td>
     </tr>`,
   });
+}
+
+function factLine(f, extra) {
+  const n = Math.round(Math.max(0, Math.min(1, Number(f.confidence) || 0)) * 100);
+  return `<div class="mem">${magnitude(f)}<div><div class="mem-text">${esc(f.content)}</div><div class="mem-meta"><span>${n}% confidence</span>${state.ns === '/' ? `<span>${esc(nsSlug(f.namespace_id))}</span>` : ''}${extra || ''}<span class="mono">#${f.id}</span></div></div></div>`;
 }
 
 async function renderFacts() {
@@ -1209,15 +1205,14 @@ async function renderFacts() {
   // beside the sentence: the sidebar shows it too, but reading a list without
   // it in the middle column made the number look arbitrary.
   const structured = f => f.entity || f.property || f.value
-    ? `<div class="muted" style="margin-top:4px">${esc(f.entity || '')} · ${esc(f.property || '')} → ${esc(f.value || '')}</div>` : '';
-  const confidence = f => `<span class="muted" style="margin-left:6px">${pct(f.confidence)}</span>`;
+    ? `<span>${esc(f.entity || '')} · ${esc(f.property || '')} → ${esc(f.value || '')}</span>` : '';
   await listTab('facts', {
     above: await tagBar(),
     path: o => '/facts' + qs(o, tagQS()),
     headers: ['Fact', ''],
     fields: ['id', 'content', 'entity', 'property', 'value', 'tags'],
     row: f => `<tr class="rowlink" onclick="pickFact(${f.id}, this)">
-      <td class="wrap"><span class="mono">#${f.id}</span> ${esc(f.content)}${confidence(f)}${structured(f)}</td>
+      <td class="wrap">${factLine(f, structured(f))}</td>
       <td class="row-actions"><button onclick="event.stopPropagation();retractDialog('facts', ${f.id})">retract</button><button class="danger" onclick="event.stopPropagation();purge('facts', ${f.id})">purge</button></td>
     </tr>`,
   });
@@ -1742,7 +1737,7 @@ async function renderContradictions() {
     rail: c => `
       <div class="ctx-section">
         <div class="ctx-section-head"><h3>${esc(c.entity)}</h3><span class="count">#${c.id}</span></div>
-        <div class="ctx-quote lead"><div class="muted" style="font-size:12.5px;margin-bottom:6px">${esc(c.property)}</div>
+        <div><div class="muted" style="font-size:12.5px;margin-bottom:6px">${esc(c.property)}</div>
           <div class="ctx-fact"><div class="meta" style="margin:0 0 6px"><span class="mono">old</span></div>${side(c.old_value, c.old_fact_id, c.old_fact_content)}</div>
           <div class="ctx-fact" style="margin-top:8px"><div class="meta" style="margin:0 0 6px"><span class="mono">new</span></div>${side(c.new_value, c.new_fact_id, c.new_fact_content)}</div>
         </div>
@@ -1965,12 +1960,12 @@ async function renderMetrics() {
   const source = body && body.source === 'mcp' ? 'consolidation process' : 'dashboard process';
   document.getElementById('content').innerHTML =
     `<div class="stats">
-      ${stat('metrics', 'var(--green)', money(cost), 'Estimated reasoner cost')}
-      ${stat('metrics', 'var(--red)', unpriced.toLocaleString(), 'Unpriced reasoner calls')}
-      ${stat('metrics', 'var(--accent)', items.length, 'Metric samples')}
-      ${stat('metrics', 'var(--blue)', byName.size, 'Metric families')}
-      ${stat('metrics', 'var(--yellow)', prompt.toLocaleString(), 'Reasoner prompt tokens')}
-      ${stat('metrics', 'var(--red)', completion.toLocaleString(), 'Reasoner completion tokens')}
+      ${stat(money(cost), 'Estimated reasoner cost')}
+      ${stat(unpriced.toLocaleString(), 'Unpriced reasoner calls')}
+      ${stat(items.length, 'Metric samples')}
+      ${stat(byName.size, 'Metric families')}
+      ${stat(prompt.toLocaleString(), 'Reasoner prompt tokens')}
+      ${stat(completion.toLocaleString(), 'Reasoner completion tokens')}
     </div>` +
     (costRows.length ? `<div class="card"><h3>Estimated cost by stage</h3><div class="tablewrap"><table><thead><tr><th>Stage</th><th>Cost (configured unit)</th></tr></thead><tbody>${costRows.join('')}</tbody></table></div></div>` : '') +
     hint +
@@ -1988,10 +1983,10 @@ async function renderStats() {
   const when = v => v ? ts(v) : '<span class="muted">N/A</span>';
   document.getElementById('content').innerHTML =
     `<div class="stats">
-      ${stat('stats', 'var(--accent)', Number(s.entry_count || 0).toLocaleString(), 'Total entries')}
-      ${stat('stats', 'var(--blue)', bytes(s.database_bytes), 'Database size')}
-      ${stat('stats', 'var(--green)', when(s.oldest), 'Oldest memory')}
-      ${stat('stats', 'var(--yellow)', when(s.newest), 'Newest memory')}
+      ${stat(Number(s.entry_count || 0).toLocaleString(), 'Total entries')}
+      ${stat(bytes(s.database_bytes), 'Database size')}
+      ${stat(when(s.oldest), 'Oldest memory')}
+      ${stat(when(s.newest), 'Newest memory')}
     </div>
     <div class="card"><h3>Tables by size</h3>` +
     table(['Table', 'Rows', 'Size'], rows.slice()
@@ -2030,10 +2025,10 @@ async function renderStatus() {
   const kv = (k, v) => `<tr><td class="muted">${k}</td><td>${v}</td></tr>`;
   document.getElementById('content').innerHTML = `
     <div class="stats">
-      ${stat('status', 'var(--accent)', 'Online', 'Server')}
-      ${stat('stats', db.ok ? 'var(--green)' : 'var(--red)', db.ok ? 'Healthy' : 'Unhealthy', 'Database')}
-      ${stat('runs', 'var(--yellow)', pending, pending === 1 ? 'Episode waiting' : 'Episodes waiting')}
-      ${stat('episodes', 'var(--blue)', uptime, 'Uptime')}
+      ${stat('Online', 'Server')}
+      ${stat(db.ok ? 'Healthy' : '<span class="err">Unhealthy</span>', 'Database')}
+      ${stat(pending, pending === 1 ? 'Episode waiting' : 'Episodes waiting')}
+      ${stat(uptime, 'Uptime')}
     </div>` +
     `<div class="card"><h3>Build</h3>` + table(['', ''], [
       kv('Version', esc(s.version || 'unknown')),
@@ -2313,7 +2308,7 @@ function cmdkBuildItems() {
       section: 'Actions',
       icon: 'settings',
       title: `Switch to ${isLight ? 'Dark' : 'Light'} theme`,
-      sub: 'Toggle between Botanical Dark and Mineral Light',
+      sub: 'Toggle between dark and light',
       tag: 'Action',
       keywords: 'theme dark light appearance toggle mode',
       run: () => toggleTheme(),
@@ -2815,9 +2810,8 @@ function loadGraphLibs() {
 }
 
 const graphState = { q: '', canonical: '', limit: 150, minConf: 0, data: null };
-const NS_COLORS = ['#3fa287', '#7fa04a', '#c9a86a', '#4f8f9e', '#9a8fb5', '#6aa17a', '#b07a5a', '#5b7f8f', '#a8b06a', '#8a7f6a'];
-const REL_COLORS = ['#3fa287', '#7fa04a', '#c9a86a', '#4f8f9e', '#9a8fb5', '#6aa17a', '#b07a5a', '#5b7f8f', '#a8b06a', '#8a7f6a',
-  '#e879f9', '#22d3ee', '#facc15', '#4ade80', '#c084fc', '#fda4af'];
+const NS_COLORS = ['#c9973a', '#3f9c98', '#5b86c9', '#8c76c4', '#4ea67a', '#c4794a', '#b9605a', '#6f7fa8', '#9a8f4e', '#4d8fae'];
+const REL_COLORS = NS_COLORS.concat(['#a86fb0', '#3d8f6a', '#b58a2e', '#5f9bbf', '#9d6c86', '#7d9150']);
 const UNMAPPED_COLOR = '#5d677c';
 let relColor = () => UNMAPPED_COLOR;
 
@@ -2920,10 +2914,10 @@ function graphElements(data) {
 
 function graphStyle() {
   const light = document.documentElement.dataset.theme === 'light';
-  const ink = light ? '#121c17' : '#eef4f0';
-  const halo = light ? '#fafbf8' : '#080c0b';
-  const borderCol = light ? 'rgba(18,28,23,.22)' : 'rgba(238,244,240,.28)';
-  const selCol = light ? '#147a63' : '#ffffff';
+  const ink = light ? '#131b33' : '#e8ecf6';
+  const halo = light ? '#e9edf7' : '#0c1429';
+  const borderCol = light ? 'rgba(19,27,51,.22)' : 'rgba(232,236,246,.28)';
+  const selCol = light ? '#7d5200' : '#f0c46c';
   return [
   { selector: 'node', style: {
     'label': 'data(label)', 'background-color': 'data(color)', 'width': 'data(size)', 'height': 'data(size)',
@@ -4265,9 +4259,8 @@ const renderers = { overview: renderOverview, graph: renderGraph, timeline: rend
 
 async function refresh(opts) {
   const quiet = !!(opts && opts.quiet);
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+  paintNav();
   const t = tabs.find(x => x[0] === state.tab);
-  document.getElementById('crumbs').textContent = tabGroup(state.tab);
   document.getElementById('page-title').textContent = t[1];
   document.getElementById('page-sub').textContent = t[2];
   // Only a tab change resets the rail: a quiet refresh must not close the
