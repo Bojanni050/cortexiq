@@ -65,11 +65,23 @@ func (b *Brain) ConsolidationStatus(ctx context.Context, namespaceSlugs []string
 				newest = *lastRun
 			}
 		}
-		out.PendingEpisodes += p.PendingEpisodes
 		out.Namespaces = append(out.Namespaces, p)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	// Episodes in a namespace with consolidation off are not waiting for anything.
+	for i := range out.Namespaces {
+		p := &out.Namespaces[i]
+		if p.PendingEpisodes == 0 {
+			continue
+		}
+		if _, enabled, err := b.consolidationEnabled(ctx, p.NamespaceID); err != nil {
+			return nil, err
+		} else if !enabled {
+			p.PendingEpisodes = 0
+		}
+		out.PendingEpisodes += p.PendingEpisodes
 	}
 	if !newest.IsZero() {
 		out.LastRun = newest.UTC().Format(time.RFC3339)

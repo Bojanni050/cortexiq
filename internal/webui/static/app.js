@@ -2068,6 +2068,7 @@ async function nsCreate() {
 // display order. The effective value comes from the API; the own-override
 // column is what this namespace sets itself (ancestors may add more).
 const NS_CONFIG_KEYS = [
+  ['consolidation.enabled', 'boolean', 'Consolidation (extract facts)'],
   ['consolidation.similarity_threshold', 'number', 'Consolidation similarity threshold'],
   ['consolidation.dedup_threshold', 'number', 'Consolidation dedup threshold'],
   ['consolidation.batch_size', 'integer', 'Consolidation batch size'],
@@ -2110,7 +2111,10 @@ async function nsConfigDialog(encSlug) {
     return `<tr>
       <td>${name}</td>
       <td class="mono">${esc(eff)}</td>
-      <td><input class="cfg-input" data-key="${esc(key)}" data-type="${type}" value="${value}" placeholder="${own ? '' : 'inherit'}"></td>
+      <td>${type === 'boolean'
+        ? `<select class="cfg-input" data-key="${esc(key)}" data-type="${type}">${[['', 'inherit'], ['true', 'on'], ['false', 'off']]
+            .map(([v, text]) => `<option value="${v}"${v === value ? ' selected' : ''}>${text}</option>`).join('')}</select>`
+        : `<input class="cfg-input" data-key="${esc(key)}" data-type="${type}" value="${value}" placeholder="${own ? '' : 'inherit'}">`}</td>
       <td class="row-actions">${reset}</td>
     </tr>`;
   };

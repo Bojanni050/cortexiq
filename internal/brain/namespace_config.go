@@ -17,6 +17,7 @@ import (
 // override inherits the global default from the process Config. Keys are
 // validated on write so a typo cannot silently do nothing.
 const (
+	KeyConsolidationEnabled             = "consolidation.enabled"
 	KeyConsolidationSimilarityThreshold = "consolidation.similarity_threshold"
 	KeyConsolidationDedupThreshold      = "consolidation.dedup_threshold"
 	KeyConsolidationBatchSize           = "consolidation.batch_size"
@@ -42,6 +43,7 @@ const maxNamespaceConfigTextLength = 4000
 // Used by validateNamespaceConfigOverrides to reject unknown keys and wrong
 // types before they reach the database.
 var namespaceConfigKeyTypes = map[string]string{
+	KeyConsolidationEnabled:             "boolean",
 	KeyConsolidationSimilarityThreshold: "number",
 	KeyConsolidationDedupThreshold:      "number",
 	KeyConsolidationBatchSize:           "integer",
@@ -143,6 +145,8 @@ func (e *EffectiveNamespaceConfig) get(key string) any {
 		return v
 	}
 	switch key {
+	case KeyConsolidationEnabled:
+		return true
 	case KeyConsolidationSimilarityThreshold:
 		return e.defaults.SimilarityThreshold
 	case KeyConsolidationDedupThreshold:
@@ -172,6 +176,13 @@ func (e *EffectiveNamespaceConfig) get(key string) any {
 func (e *EffectiveNamespaceConfig) text(key string) string {
 	s, _ := e.overrides[key].(string)
 	return strings.TrimSpace(s)
+}
+
+// ConsolidationEnabled reports whether consolidation runs for this namespace at
+// all. On by default; there is no process-wide setting for it.
+func (e *EffectiveNamespaceConfig) ConsolidationEnabled() bool {
+	v, ok := e.overrides[KeyConsolidationEnabled].(bool)
+	return !ok || v
 }
 
 // SimilarityThreshold is the consolidation clustering threshold for this namespace.
@@ -244,6 +255,21 @@ func (e *EffectiveNamespaceConfig) MinEpisodeLength() int {
 		return int(v)
 	}
 	return e.defaults.MinEpisodeLength
+}
+
+// consolidationEnabled is ConsolidationEnabled by namespace ID. A lookup
+// failure is an error, not "on": extracting facts from a namespace that was
+// switched off cannot be undone by the next run, waiting a run can.
+func (b *Brain) consolidationEnabled(ctx context.Context, nsID int64) (string, bool, error) {
+	var slug string
+	if err := b.pool.QueryRow(ctx, "SELECT slug FROM namespaces WHERE id = $1", nsID).Scan(&slug); err != nil {
+		return "", false, fmt.Errorf("consolidation switch: namespace %d: %w", nsID, err)
+	}
+	eff, err := b.EffectiveNamespaceConfig(ctx, slug)
+	if err != nil {
+		return slug, false, err
+	}
+	return slug, eff.ConsolidationEnabled(), nil
 }
 
 // namespaceRunConfig resolves the effective configuration for the namespace

@@ -51,6 +51,9 @@ type ConsolidationResult struct {
 	// namespace. Such a run only does the episode-to-fact stage and leaves the
 	// namespace-wide stages (relationships, patterns, mental models) untouched.
 	TagFilter []string `json:"tag_filter,omitempty"`
+	// Disabled is set when consolidation.enabled is off here: nothing ran, and
+	// the episodes stay unread until it is switched on again.
+	Disabled bool `json:"disabled,omitempty"`
 }
 
 // Consolidate runs the full 8-stage consolidation pipeline for a namespace.
@@ -108,6 +111,13 @@ func (b *Brain) consolidateByIDWithTags(ctx context.Context, nsID int64, tags []
 	tagFilter, err := NormalizeTags(tags)
 	if err != nil {
 		return ConsolidationResult{}, err
+	}
+	slug, enabled, err := b.consolidationEnabled(ctx, nsID)
+	if err != nil {
+		return ConsolidationResult{}, err
+	}
+	if !enabled {
+		return ConsolidationResult{Namespace: slug, Disabled: true}, nil
 	}
 	if len(tagFilter) > 0 {
 		return b.consolidateTagScoped(ctx, nsID, tagFilter)

@@ -171,3 +171,9 @@
 - `GET /api/v1/episodes?ref=<external_ref>` geeft de levende episodes met die verwijzing, oudste eerst (`brain.ListEpisodesByRef`); tags gelden daarbij niet. `GET /api/v1/episodes/{id}` bevat nu `external_refs`.
 - Dashboard: bij een episode met een `session:`-verwijzing staat in het zijpaneel **Read whole session**. De tekst wordt bewust als platte tekst getoond, zodat niets dat op een HTML-tag lijkt uit een letterlijk verslag verdwijnt.
 - Getest: `go test` voor `brain` en `webui` groen; knop en venster in de browser tegen een nep-API met verzonnen data. De databasetest `TestIntegrationListEpisodesByRef` is lokaal niet gedraaid (geen pgvector) en loopt pas in CI. Geen MCP-tool toegevoegd, geen index op `external_refs`.
+
+## 2026-12-07 — Consolidatie per namespace aan/uit
+- Nieuwe namespace-instelling `consolidation.enabled` (standaard aan, geërfd door onderliggende namespaces). Uit: geen enkele consolidatiestap draait, ook niet handmatig of op tag (`disabled: true` in het resultaat), en de episodes tellen niet als achterstand. Het checkpoint schuift niet op: weer aan betekent dat alles alsnog wordt verwerkt.
+- Dashboard: de boolean-instellingen in de config-dialoog zijn nu een keuze inherit/on/off.
+- Getest: `go test` voor `brain` en `webui` met een tijdelijke Postgres-container, inclusief `TestIntegrationConsolidationSwitch`. De dialoog is niet in de browser bekeken.
+- Na uitrol: op productie `consolidation.enabled` uit zetten voor `/archief`, daarna de `remember.min_episode_length`-omweg daar weghalen.
