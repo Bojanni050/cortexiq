@@ -139,3 +139,4 @@
 - `sync_turn` (`integrations/hermes/src/cortexiq_hermes/__init__.py`) slaat turns over die beginnen met `[IMPORTANT: Background process` of `[IMPORTANT: N background processes`. Aanleiding: die meldingen kwamen als `user:`-episodes in `/hermes` terecht en gingen de consolidatie in. Het antwoord op zo'n melding valt dus ook weg.
 - Gecontroleerd met een los script met gestubde Hermes-imports (3 overgeslagen, 3 bewaard). Niet in een draaiende Hermes geprobeerd.
 - Let op: de geïnstalleerde plugin in `%LOCALAPPDATA%\hermes\plugins\cortexiq` loopt voor op de repo (wijzigingen van 2026-11-20) en heeft dit filter nog niet.
+- Later op 2026-12-07: hetzelfde filter ook in de lokaal geïnstalleerde plugin gezet (backup `__init__.py.bak-20261207`), zelfde script geslaagd. De Hermes op de Strato-server, waar de gesignaleerde meldingen vandaan komen (paden onder `/home/hermes`), heeft het nog niet.
