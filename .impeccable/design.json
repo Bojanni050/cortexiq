@@ -1,0 +1,679 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T19:56:32.035Z",
+  "title": "Design System: CortexIQ",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Bg",
+        "canonical": "oklch(14.9% 0.007 179)",
+        "tonalRamp": [
+          "oklch(17.0% 0.003 179)",
+          "oklch(28.0% 0.007 179)",
+          "oklch(39.0% 0.007 179)",
+          "oklch(50.0% 0.007 179)",
+          "oklch(61.0% 0.007 179)",
+          "oklch(72.0% 0.007 179)",
+          "oklch(84.0% 0.007 179)",
+          "oklch(95.0% 0.003 179)"
+        ]
+      },
+      "bg-soft": {
+        "role": "neutral",
+        "displayName": "Bg Soft",
+        "canonical": "oklch(17.5% 0.010 173)",
+        "tonalRamp": [
+          "oklch(17.0% 0.005 173)",
+          "oklch(28.0% 0.010 173)",
+          "oklch(39.0% 0.010 173)",
+          "oklch(50.0% 0.010 173)",
+          "oklch(61.0% 0.010 173)",
+          "oklch(72.0% 0.010 173)",
+          "oklch(84.0% 0.010 173)",
+          "oklch(95.0% 0.005 173)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "oklch(20.4% 0.013 170)",
+        "tonalRamp": [
+          "oklch(17.0% 0.006 170)",
+          "oklch(28.0% 0.013 170)",
+          "oklch(39.0% 0.013 170)",
+          "oklch(50.0% 0.013 170)",
+          "oklch(61.0% 0.013 170)",
+          "oklch(72.0% 0.013 170)",
+          "oklch(84.0% 0.013 170)",
+          "oklch(95.0% 0.006 170)"
+        ]
+      },
+      "panel-2": {
+        "role": "neutral",
+        "displayName": "Panel 2",
+        "canonical": "oklch(23.2% 0.016 168)",
+        "tonalRamp": [
+          "oklch(17.0% 0.007 168)",
+          "oklch(28.0% 0.016 168)",
+          "oklch(39.0% 0.016 168)",
+          "oklch(50.0% 0.016 168)",
+          "oklch(61.0% 0.016 168)",
+          "oklch(72.0% 0.016 168)",
+          "oklch(84.0% 0.016 168)",
+          "oklch(95.0% 0.007 168)"
+        ]
+      },
+      "panel-3": {
+        "role": "neutral",
+        "displayName": "Panel 3",
+        "canonical": "oklch(27.1% 0.020 169)",
+        "tonalRamp": [
+          "oklch(17.0% 0.009 169)",
+          "oklch(28.0% 0.020 169)",
+          "oklch(39.0% 0.020 169)",
+          "oklch(50.0% 0.020 169)",
+          "oklch(61.0% 0.020 169)",
+          "oklch(72.0% 0.020 169)",
+          "oklch(84.0% 0.020 169)",
+          "oklch(95.0% 0.009 169)"
+        ]
+      },
+      "fg": {
+        "role": "neutral",
+        "displayName": "Fg",
+        "canonical": "oklch(96.2% 0.008 157)",
+        "tonalRamp": [
+          "oklch(17.0% 0.004 157)",
+          "oklch(28.0% 0.008 157)",
+          "oklch(39.0% 0.008 157)",
+          "oklch(50.0% 0.008 157)",
+          "oklch(61.0% 0.008 157)",
+          "oklch(72.0% 0.008 157)",
+          "oklch(84.0% 0.008 157)",
+          "oklch(95.0% 0.004 157)"
+        ]
+      },
+      "fg-2": {
+        "role": "neutral",
+        "displayName": "Fg 2",
+        "canonical": "oklch(85.8% 0.018 159)",
+        "tonalRamp": [
+          "oklch(17.0% 0.008 159)",
+          "oklch(28.0% 0.018 159)",
+          "oklch(39.0% 0.018 159)",
+          "oklch(50.0% 0.018 159)",
+          "oklch(61.0% 0.018 159)",
+          "oklch(72.0% 0.018 159)",
+          "oklch(84.0% 0.018 159)",
+          "oklch(95.0% 0.008 159)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "oklch(69.7% 0.028 162)",
+        "tonalRamp": [
+          "oklch(17.0% 0.012 162)",
+          "oklch(28.0% 0.028 162)",
+          "oklch(39.0% 0.028 162)",
+          "oklch(50.0% 0.028 162)",
+          "oklch(61.0% 0.028 162)",
+          "oklch(72.0% 0.028 162)",
+          "oklch(84.0% 0.028 162)",
+          "oklch(95.0% 0.012 162)"
+        ]
+      },
+      "dim": {
+        "role": "neutral",
+        "displayName": "Dim",
+        "canonical": "oklch(53.7% 0.027 162)",
+        "tonalRamp": [
+          "oklch(17.0% 0.012 162)",
+          "oklch(28.0% 0.027 162)",
+          "oklch(39.0% 0.027 162)",
+          "oklch(50.0% 0.027 162)",
+          "oklch(61.0% 0.027 162)",
+          "oklch(72.0% 0.027 162)",
+          "oklch(84.0% 0.027 162)",
+          "oklch(95.0% 0.012 162)"
+        ]
+      },
+      "verified-teal": {
+        "role": "primary",
+        "displayName": "Verified Teal",
+        "canonical": "oklch(70.6% 0.119 171)",
+        "tonalRamp": [
+          "oklch(17.0% 0.054 171)",
+          "oklch(28.0% 0.119 171)",
+          "oklch(39.0% 0.119 171)",
+          "oklch(50.0% 0.119 171)",
+          "oklch(61.0% 0.119 171)",
+          "oklch(72.0% 0.119 171)",
+          "oklch(84.0% 0.119 171)",
+          "oklch(95.0% 0.054 171)"
+        ]
+      },
+      "olive": {
+        "role": "secondary",
+        "displayName": "Olive",
+        "canonical": "oklch(72.4% 0.120 118)",
+        "tonalRamp": [
+          "oklch(17.0% 0.054 118)",
+          "oklch(28.0% 0.120 118)",
+          "oklch(39.0% 0.120 118)",
+          "oklch(50.0% 0.120 118)",
+          "oklch(61.0% 0.120 118)",
+          "oklch(72.0% 0.120 118)",
+          "oklch(84.0% 0.120 118)",
+          "oklch(95.0% 0.054 118)"
+        ]
+      },
+      "green": {
+        "role": "tertiary",
+        "displayName": "Green",
+        "canonical": "oklch(75.5% 0.134 166)",
+        "tonalRamp": [
+          "oklch(17.0% 0.060 166)",
+          "oklch(28.0% 0.134 166)",
+          "oklch(39.0% 0.134 166)",
+          "oklch(50.0% 0.134 166)",
+          "oklch(61.0% 0.134 166)",
+          "oklch(72.0% 0.134 166)",
+          "oklch(84.0% 0.134 166)",
+          "oklch(95.0% 0.060 166)"
+        ]
+      },
+      "red": {
+        "role": "tertiary",
+        "displayName": "Red",
+        "canonical": "oklch(70.5% 0.135 26)",
+        "tonalRamp": [
+          "oklch(17.0% 0.061 26)",
+          "oklch(28.0% 0.135 26)",
+          "oklch(39.0% 0.135 26)",
+          "oklch(50.0% 0.135 26)",
+          "oklch(61.0% 0.135 26)",
+          "oklch(72.0% 0.135 26)",
+          "oklch(84.0% 0.135 26)",
+          "oklch(95.0% 0.061 26)"
+        ]
+      },
+      "yellow": {
+        "role": "tertiary",
+        "displayName": "Yellow",
+        "canonical": "oklch(78.7% 0.118 84)",
+        "tonalRamp": [
+          "oklch(17.0% 0.053 84)",
+          "oklch(28.0% 0.118 84)",
+          "oklch(39.0% 0.118 84)",
+          "oklch(50.0% 0.118 84)",
+          "oklch(61.0% 0.118 84)",
+          "oklch(72.0% 0.118 84)",
+          "oklch(84.0% 0.118 84)",
+          "oklch(95.0% 0.053 84)"
+        ]
+      },
+      "blue": {
+        "role": "tertiary",
+        "displayName": "Blue",
+        "canonical": "oklch(72.0% 0.089 234)",
+        "tonalRamp": [
+          "oklch(17.0% 0.040 234)",
+          "oklch(28.0% 0.089 234)",
+          "oklch(39.0% 0.089 234)",
+          "oklch(50.0% 0.089 234)",
+          "oklch(61.0% 0.089 234)",
+          "oklch(72.0% 0.089 234)",
+          "oklch(84.0% 0.089 234)",
+          "oklch(95.0% 0.040 234)"
+        ]
+      },
+      "purple": {
+        "role": "tertiary",
+        "displayName": "Purple",
+        "canonical": "oklch(69.7% 0.107 297)",
+        "tonalRamp": [
+          "oklch(17.0% 0.048 297)",
+          "oklch(28.0% 0.107 297)",
+          "oklch(39.0% 0.107 297)",
+          "oklch(50.0% 0.107 297)",
+          "oklch(61.0% 0.107 297)",
+          "oklch(72.0% 0.107 297)",
+          "oklch(84.0% 0.107 297)",
+          "oklch(95.0% 0.048 297)"
+        ]
+      },
+      "light-bg": {
+        "role": "neutral",
+        "displayName": "Light Bg",
+        "canonical": "oklch(97.0% 0.007 124)",
+        "tonalRamp": [
+          "oklch(17.0% 0.003 124)",
+          "oklch(28.0% 0.007 124)",
+          "oklch(39.0% 0.007 124)",
+          "oklch(50.0% 0.007 124)",
+          "oklch(61.0% 0.007 124)",
+          "oklch(72.0% 0.007 124)",
+          "oklch(84.0% 0.007 124)",
+          "oklch(95.0% 0.003 124)"
+        ]
+      },
+      "light-bg-soft": {
+        "role": "neutral",
+        "displayName": "Light Bg Soft",
+        "canonical": "oklch(98.6% 0.004 122)",
+        "tonalRamp": [
+          "oklch(17.0% 0.002 122)",
+          "oklch(28.0% 0.004 122)",
+          "oklch(39.0% 0.004 122)",
+          "oklch(50.0% 0.004 122)",
+          "oklch(61.0% 0.004 122)",
+          "oklch(72.0% 0.004 122)",
+          "oklch(84.0% 0.004 122)",
+          "oklch(95.0% 0.002 122)"
+        ]
+      },
+      "light-panel": {
+        "role": "neutral",
+        "displayName": "Light Panel",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "oklch(17.0% 0.000 90)",
+          "oklch(28.0% 0.000 90)",
+          "oklch(39.0% 0.000 90)",
+          "oklch(50.0% 0.000 90)",
+          "oklch(61.0% 0.000 90)",
+          "oklch(72.0% 0.000 90)",
+          "oklch(84.0% 0.000 90)",
+          "oklch(95.0% 0.000 90)"
+        ]
+      },
+      "light-panel-2": {
+        "role": "neutral",
+        "displayName": "Light Panel 2",
+        "canonical": "oklch(95.9% 0.010 131)",
+        "tonalRamp": [
+          "oklch(17.0% 0.005 131)",
+          "oklch(28.0% 0.010 131)",
+          "oklch(39.0% 0.010 131)",
+          "oklch(50.0% 0.010 131)",
+          "oklch(61.0% 0.010 131)",
+          "oklch(72.0% 0.010 131)",
+          "oklch(84.0% 0.010 131)",
+          "oklch(95.0% 0.005 131)"
+        ]
+      },
+      "light-panel-3": {
+        "role": "neutral",
+        "displayName": "Light Panel 3",
+        "canonical": "oklch(93.4% 0.016 139)",
+        "tonalRamp": [
+          "oklch(17.0% 0.007 139)",
+          "oklch(28.0% 0.016 139)",
+          "oklch(39.0% 0.016 139)",
+          "oklch(50.0% 0.016 139)",
+          "oklch(61.0% 0.016 139)",
+          "oklch(72.0% 0.016 139)",
+          "oklch(84.0% 0.016 139)",
+          "oklch(95.0% 0.007 139)"
+        ]
+      },
+      "light-fg": {
+        "role": "neutral",
+        "displayName": "Light Fg",
+        "canonical": "oklch(21.5% 0.018 163)",
+        "tonalRamp": [
+          "oklch(17.0% 0.008 163)",
+          "oklch(28.0% 0.018 163)",
+          "oklch(39.0% 0.018 163)",
+          "oklch(50.0% 0.018 163)",
+          "oklch(61.0% 0.018 163)",
+          "oklch(72.0% 0.018 163)",
+          "oklch(84.0% 0.018 163)",
+          "oklch(95.0% 0.008 163)"
+        ]
+      },
+      "light-fg-2": {
+        "role": "neutral",
+        "displayName": "Light Fg 2",
+        "canonical": "oklch(36.2% 0.025 163)",
+        "tonalRamp": [
+          "oklch(17.0% 0.011 163)",
+          "oklch(28.0% 0.025 163)",
+          "oklch(39.0% 0.025 163)",
+          "oklch(50.0% 0.025 163)",
+          "oklch(61.0% 0.025 163)",
+          "oklch(72.0% 0.025 163)",
+          "oklch(84.0% 0.025 163)",
+          "oklch(95.0% 0.011 163)"
+        ]
+      },
+      "light-muted": {
+        "role": "neutral",
+        "displayName": "Light Muted",
+        "canonical": "oklch(50.4% 0.025 162)",
+        "tonalRamp": [
+          "oklch(17.0% 0.011 162)",
+          "oklch(28.0% 0.025 162)",
+          "oklch(39.0% 0.025 162)",
+          "oklch(50.0% 0.025 162)",
+          "oklch(61.0% 0.025 162)",
+          "oklch(72.0% 0.025 162)",
+          "oklch(84.0% 0.025 162)",
+          "oklch(95.0% 0.011 162)"
+        ]
+      },
+      "light-dim": {
+        "role": "neutral",
+        "displayName": "Light Dim",
+        "canonical": "oklch(63.7% 0.025 160)",
+        "tonalRamp": [
+          "oklch(17.0% 0.011 160)",
+          "oklch(28.0% 0.025 160)",
+          "oklch(39.0% 0.025 160)",
+          "oklch(50.0% 0.025 160)",
+          "oklch(61.0% 0.025 160)",
+          "oklch(72.0% 0.025 160)",
+          "oklch(84.0% 0.025 160)",
+          "oklch(95.0% 0.011 160)"
+        ]
+      },
+      "light-verified-teal": {
+        "role": "primary",
+        "displayName": "Light Verified Teal",
+        "canonical": "oklch(51.9% 0.095 173)",
+        "tonalRamp": [
+          "oklch(17.0% 0.043 173)",
+          "oklch(28.0% 0.095 173)",
+          "oklch(39.0% 0.095 173)",
+          "oklch(50.0% 0.095 173)",
+          "oklch(61.0% 0.095 173)",
+          "oklch(72.0% 0.095 173)",
+          "oklch(84.0% 0.095 173)",
+          "oklch(95.0% 0.043 173)"
+        ]
+      },
+      "light-olive": {
+        "role": "secondary",
+        "displayName": "Light Olive",
+        "canonical": "oklch(60.1% 0.109 118)",
+        "tonalRamp": [
+          "oklch(17.0% 0.049 118)",
+          "oklch(28.0% 0.109 118)",
+          "oklch(39.0% 0.109 118)",
+          "oklch(50.0% 0.109 118)",
+          "oklch(61.0% 0.109 118)",
+          "oklch(72.0% 0.109 118)",
+          "oklch(84.0% 0.109 118)",
+          "oklch(95.0% 0.049 118)"
+        ]
+      },
+      "light-green": {
+        "role": "tertiary",
+        "displayName": "Light Green",
+        "canonical": "oklch(56.2% 0.116 164)",
+        "tonalRamp": [
+          "oklch(17.0% 0.052 164)",
+          "oklch(28.0% 0.116 164)",
+          "oklch(39.0% 0.116 164)",
+          "oklch(50.0% 0.116 164)",
+          "oklch(61.0% 0.116 164)",
+          "oklch(72.0% 0.116 164)",
+          "oklch(84.0% 0.116 164)",
+          "oklch(95.0% 0.052 164)"
+        ]
+      },
+      "light-red": {
+        "role": "tertiary",
+        "displayName": "Light Red",
+        "canonical": "oklch(56.6% 0.156 28)",
+        "tonalRamp": [
+          "oklch(17.0% 0.070 28)",
+          "oklch(28.0% 0.156 28)",
+          "oklch(39.0% 0.156 28)",
+          "oklch(50.0% 0.156 28)",
+          "oklch(61.0% 0.156 28)",
+          "oklch(72.0% 0.156 28)",
+          "oklch(84.0% 0.156 28)",
+          "oklch(95.0% 0.070 28)"
+        ]
+      },
+      "light-yellow": {
+        "role": "tertiary",
+        "displayName": "Light Yellow",
+        "canonical": "oklch(58.6% 0.113 77)",
+        "tonalRamp": [
+          "oklch(17.0% 0.051 77)",
+          "oklch(28.0% 0.113 77)",
+          "oklch(39.0% 0.113 77)",
+          "oklch(50.0% 0.113 77)",
+          "oklch(61.0% 0.113 77)",
+          "oklch(72.0% 0.113 77)",
+          "oklch(84.0% 0.113 77)",
+          "oklch(95.0% 0.051 77)"
+        ]
+      },
+      "light-blue": {
+        "role": "tertiary",
+        "displayName": "Light Blue",
+        "canonical": "oklch(50.0% 0.087 234)",
+        "tonalRamp": [
+          "oklch(17.0% 0.039 234)",
+          "oklch(28.0% 0.087 234)",
+          "oklch(39.0% 0.087 234)",
+          "oklch(50.0% 0.087 234)",
+          "oklch(61.0% 0.087 234)",
+          "oklch(72.0% 0.087 234)",
+          "oklch(84.0% 0.087 234)",
+          "oklch(95.0% 0.039 234)"
+        ]
+      },
+      "light-purple": {
+        "role": "tertiary",
+        "displayName": "Light Purple",
+        "canonical": "oklch(52.0% 0.124 295)",
+        "tonalRamp": [
+          "oklch(17.0% 0.056 295)",
+          "oklch(28.0% 0.124 295)",
+          "oklch(39.0% 0.124 295)",
+          "oklch(50.0% 0.124 295)",
+          "oklch(61.0% 0.124 295)",
+          "oklch(72.0% 0.124 295)",
+          "oklch(84.0% 0.124 295)",
+          "oklch(95.0% 0.056 295)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page title in the top bar."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card and panel headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Remembered text and explanations."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Buttons and navigation."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table headers and context section heads."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Ids, namespaces, refs."
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating",
+        "value": "0 28px 84px rgba(0,0,0,0.65), 0 0 0 1px rgba(176,212,195,0.20)",
+        "purpose": "Dialogs, popovers, toast, slide-over."
+      },
+      {
+        "name": "resting",
+        "value": "0 12px 32px rgba(0,0,0,0.28)",
+        "purpose": "Incumbent on cards and tables."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state",
+        "value": "150ms ease",
+        "purpose": "Colour and border changes."
+      },
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(.22,.61,.36,1)",
+        "purpose": "Panels and dialogs, 200 to 360ms."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "860px"
+      },
+      {
+        "name": "rail",
+        "value": "1000px"
+      },
+      {
+        "name": "slide-over",
+        "value": "1360px"
+      },
+      {
+        "name": "wide",
+        "value": "1601px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Neutral action.",
+      "html": "<button class=\"ds-btn\">retract</button>",
+      "css": ".ds-btn { font: 550 13.5px var(--font); background: var(--panel-2); color: var(--fg); border: 1px solid var(--border-2); border-radius: 10px; padding: 8px 14px; cursor: pointer;  } .ds-btn:hover { background: var(--panel-3); } .ds-btn:active { transform: translateY(1px); } .ds-btn:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action of a view or dialog.",
+      "html": "<button class=\"ds-btn-primary\">Create</button>",
+      "css": ".ds-btn-primary { font: 550 13.5px var(--font); background: var(--panel-2); color: var(--fg); border: 1px solid var(--border-2); border-radius: 10px; padding: 8px 14px; cursor: pointer; background: var(--accent); border-color: transparent; color: #fff; } .ds-btn-primary:hover { filter: brightness(1.07); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Irreversible: purge, delete.",
+      "html": "<button class=\"ds-btn-danger\">purge</button>",
+      "css": ".ds-btn-danger { font: 550 13.5px var(--font); background: var(--panel-2); color: var(--fg); border: 1px solid var(--border-2); border-radius: 10px; padding: 8px 14px; cursor: pointer; color: var(--red); border-color: color-mix(in srgb, var(--red) 35%, var(--border)); } .ds-btn-danger:hover { background: color-mix(in srgb, var(--red) 12%, var(--panel-2)); } .ds-btn-danger:active { transform: translateY(1px); } .ds-btn-danger:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Text field with a teal focus ring.",
+      "html": "<input class=\"ds-input\" aria-label=\"Filter\" placeholder=\"Filter these rows\">",
+      "css": ".ds-input { font: 14px var(--font); background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; } .ds-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }"
+    },
+    {
+      "name": "Navigation Item",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "The active page in the navigation.",
+      "html": "<button class=\"ds-nav\" aria-current=\"page\">Episodes</button>",
+      "css": ".ds-nav { font: 600 13.5px var(--font); background: var(--accent-soft); color: var(--fg); border: 0; border-left: 3px solid var(--accent); border-radius: 10px; padding: 7.5px 10px; text-align: left; cursor: pointer; } .ds-nav:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "State as a word with a dot.",
+      "html": "<span class=\"ds-badge\">pending</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; gap: 6px; font: 550 12px var(--font); color: var(--yellow); background: color-mix(in srgb, var(--yellow) 13%, transparent); border: 1px solid color-mix(in srgb, var(--yellow) 28%, transparent); border-radius: 999px; padding: 2px 9px; } .ds-badge::before { content: \"\"; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Panel with a heading.",
+      "html": "<div class=\"ds-card\"><h3>Facts</h3><p>The queue is Redis.</p></div>",
+      "css": ".ds-card { background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; font: 14.5px/1.58 var(--font); } .ds-card h3 { margin: 0 0 6px; font-size: 14.5px; font-weight: 650; }"
+    },
+    {
+      "name": "Source Quote",
+      "kind": "custom",
+      "refersTo": "source-quote",
+      "description": "The selected memory, verbatim, with its id.",
+      "html": "<div class=\"ds-quote\">We switched the queue to Redis in March.</div>",
+      "css": ".ds-quote { background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 12px; padding: 14px 15px; white-space: pre-wrap; font: 14px/1.6 var(--font); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Audit Ledger",
+    "overview": "The dashboard is a ledger of what an agent believes. Every entry can be traced to where it came from, a correction stays visible as a correction, and nothing disappears quietly. The person reading it is checking, not admiring: the interface is calm and precise, carries long passages of text comfortably, and spends colour only where something is selected, active or at risk.\n\nThe incumbent form is a three-column workbench: navigation, the list, and a context column that shows the sources behind whatever is selected. It comes in a dark theme (a green-black) and a light theme (an off-white), with the same roles in both.",
+    "keyCharacteristics": [
+      "Sources sit beside the claim, in the context column.",
+      "Neutral at rest; teal marks selection, the one main action and links.",
+      "Depth comes from tonal steps and thin borders.",
+      "System fonts only, monospace for ids, namespaces and refs.",
+      "Reversible and irreversible actions never look alike."
+    ],
+    "rules": [
+      {
+        "name": "The Rare Teal Rule",
+        "body": "Teal means \"this is selected, active or the thing to do\". If it decorates, it is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dim Is Not Text Rule",
+        "body": "`dim` measures 3.0 to 3.9 : 1 and must not carry text in new work; use `muted` (5.2 : 1 or better in both themes). Existing table headers, section labels, metadata terms and hints still use it: a known defect.",
+        "section": "colors"
+      },
+      {
+        "name": "The Known Contrast Defects Rule",
+        "body": "Also below 4.5 : 1 today, and not to be copied: white on the primary button in the dark theme (about 2.5 : 1), and in the light theme `olive` (3.4 to 3.8), `yellow` (3.8 to 4.3), `green` (3.9 to 4.3) and `red` on `panel-2` (4.4) as small text.",
+        "section": "colors"
+      },
+      {
+        "name": "The Verbatim Rule",
+        "body": "A stored memory is shown as plain pre-wrapped text. Rendering it as markup can drop parts of the record. Markdown rendering is for generated text (reflect answers, mental models).",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Numbers Rule",
+        "body": "Counts, percentages and times that are compared use `font-variant-numeric: tabular-nums`.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tone Before Shadow Rule",
+        "body": "If a surface can be separated with the next tonal step and a border, it gets no shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do show where a claim came from next to the claim.",
+      "Do keep stored memories verbatim and in `fg` on a panel.",
+      "Do make forget and retract look different from purge, and ask for a reason where the API does.",
+      "Do say when something is pending, stale or unverified, in words.",
+      "Do check text contrast at 4.5 : 1 in both themes and keep everything reachable by keyboard."
+    ],
+    "donts": [
+      "Don't use `dim` for text, or colour as the only sign of a state.",
+      "Don't add gradients, glows, blur or hover lifts to new components.",
+      "Don't load anything from another server: no CDN, web font or tracker.",
+      "Don't spend teal on decoration."
+    ]
+  }
+}

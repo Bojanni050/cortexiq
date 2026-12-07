@@ -180,3 +180,7 @@
 
 ## 2026-12-07 — Productcontext vastgelegd in PRODUCT.md
 - `/impeccable init`: nieuw `PRODUCT.md` voor toekomstig ontwerpwerk. Doelgroep: ontwikkelaar met MCP-agents; kerntaak van het dashboard: geheugen controleren en corrigeren; vast: naam en beeldmerk, geen externe verzoeken, Engels, WCAG AA. Geen code gewijzigd.
+
+## 2026-12-07 — Ontwerpsysteem vastgelegd in DESIGN.md
+- `/impeccable document`: `DESIGN.md` en `.impeccable/design.json` beschrijven het huidige dashboard (leidbeeld "The Audit Ledger", rustig en precies; nieuw werk vooral met tonale lagen). Geen codewijziging.
+- Bekende gebreken tegen WCAG AA, gemeten op de tokens: `--dim` als tekstkleur 3,0–3,9 : 1; witte tekst op de hoofdknop in het donkere thema circa 2,5 : 1; in het lichte thema olijf, geel, groen en rood-op-panel-2 onder 4,5 : 1. Nog niet gerepareerd.
