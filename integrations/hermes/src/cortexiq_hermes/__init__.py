@@ -293,6 +293,14 @@ def _clip(text: str, cap: int) -> str:
     return out
 
 
+# Meldingen die Hermes zelf als user-bericht injecteert als een achtergrondproces
+# klaar is: "[IMPORTANT: Background process proc_x ..." of, gebundeld,
+# "[IMPORTANT: 2 background processes completed. ...". Alleen aan het begin van
+# het bericht, zodat een gebruiker die zo'n melding citeert wel wordt bewaard.
+_PROCESS_NOTICE = re.compile(
+    r"\s*\[IMPORTANT: (?:Background process |\d+ background processes )")
+
+
 def _token(home: str | Path | None = None) -> str:
     """CORTEXIQ_API_TOKEN: eerst de (profiel-scoped) omgeving, dan <home>/.env.
 
@@ -472,8 +480,13 @@ class CortexIQProvider(MemoryProvider):
         zonder antwoord, en kun je later wel terugvinden wat er gevraagd is maar
         niet wat er geconcludeerd is. Beide kanten krijgen een rol-label, zodat
         de extractor ze kan onderscheiden.
+
+        Meldingen over achtergrondprocessen zijn geen gebruikersberichten: de
+        hele turn wordt overgeslagen, ook het antwoord erop.
         """
         if self._agent_context != "primary" or not user_content or not self._ingest_ok:
+            return
+        if _PROCESS_NOTICE.match(user_content):
             return
 
         content = user_content

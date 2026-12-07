@@ -134,3 +134,8 @@
 
 ## 2026-12-02 — v0.1.102 uitgerold
 - Release op `f4dca94` na groene CI, uitgerold op productie met `cortexiq-deploy 0.1.102`; vorige versie 0.1.101.
+
+## 2026-12-07 — Hermes-plugin slaat procesmeldingen niet meer op
+- `sync_turn` (`integrations/hermes/src/cortexiq_hermes/__init__.py`) slaat turns over die beginnen met `[IMPORTANT: Background process` of `[IMPORTANT: N background processes`. Aanleiding: die meldingen kwamen als `user:`-episodes in `/hermes` terecht en gingen de consolidatie in. Het antwoord op zo'n melding valt dus ook weg.
+- Gecontroleerd met een los script met gestubde Hermes-imports (3 overgeslagen, 3 bewaard). Niet in een draaiende Hermes geprobeerd.
+- Let op: de geïnstalleerde plugin in `%LOCALAPPDATA%\hermes\plugins\cortexiq` loopt voor op de repo (wijzigingen van 2026-11-20) en heeft dit filter nog niet.

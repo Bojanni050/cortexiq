@@ -128,6 +128,10 @@ de extractor onafgesloten markdown te verwerken en kon daar een verminkte — of
 zelfs misleidende — fact uit halen. En een antwoord waarvan net het slot
 verdwijnt, levert een herinnering op die de verkeerde vraag beantwoordt.
 
+Meldingen over achtergrondprocessen (`[IMPORTANT: Background process …`) injecteert
+Hermes als user-bericht. Die turns worden niet opgeslagen, ook het antwoord erop
+niet.
+
 ## Twee dingen die je moet weten
 
 **Filter op `score`, nooit op `similarity`.** `score` is de RRF-rangfusie
