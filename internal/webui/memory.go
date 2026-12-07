@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Bojanni050/cortexiq/internal/brain"
+	"github.com/Bojanni050/cortexiq/internal/models"
 )
 
 // episodeDetail is one episode plus the facts it was consolidated into. The
@@ -23,11 +24,20 @@ func (h *Handler) episodes(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		return
 	}
-	items, err := h.Brain.ListEpisodes(r.Context(), namespacesParam(r), tagsParam(r), pagination(r))
-	if !hdl(w, err) {
-		return
+	var (
+		items []models.Episode
+		n     int
+		err   error
+	)
+	// ?ref= reads one conversation back: oldest first, tags do not apply.
+	if ref := r.URL.Query().Get("ref"); ref != "" {
+		items, n, err = h.Brain.ListEpisodesByRef(r.Context(), namespacesParam(r), ref, pagination(r))
+	} else {
+		items, err = h.Brain.ListEpisodes(r.Context(), namespacesParam(r), tagsParam(r), pagination(r))
+		if err == nil {
+			n, err = h.Brain.CountEpisodes(r.Context(), namespacesParam(r), tagsParam(r))
+		}
 	}
-	n, err := h.Brain.CountEpisodes(r.Context(), namespacesParam(r), tagsParam(r))
 	if !hdl(w, err) {
 		return
 	}

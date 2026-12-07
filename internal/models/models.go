@@ -52,6 +52,8 @@ type Episode struct {
 	CreatedAt      time.Time       `db:"created_at"`
 	DeletedAt      *time.Time      `db:"deleted_at"`
 	Tags           []string        `db:"tags"`
+	// ExternalRefs is only filled by GetEpisode and ListEpisodesByRef.
+	ExternalRefs []string `db:"external_refs"`
 }
 
 // Fact is a belief derived from episodes.

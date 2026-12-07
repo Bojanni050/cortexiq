@@ -862,11 +862,39 @@ function renderEpisodeCtx(d) {
         <dt>Happened</dt><dd>${ts(e.occurred_at)}</dd>
         <dt>Stored</dt><dd>${ts(e.created_at)}</dd>
       </dl>
+      ${(e.external_refs || []).some(r => r.startsWith('session:'))
+        ? `<div class="actions"><button onclick="sessionDialog(${e.id})">Read whole session</button></div>` : ''}
     </div>
     <div class="ctx-section">
       <div class="ctx-section-head"><h3>Facts from this episode</h3><span class="count">${facts.length}</span></div>
       ${facts.map(factMini).join('')}${backlog}
     </div>`);
+}
+
+// sessionDialog shows every episode sharing this one's session ref as one
+// conversation. The text stays plain on purpose: rendering it as markdown would
+// drop anything that looks like an HTML tag from a verbatim record. The id is
+// passed instead of the ref, so writer-chosen text never lands in an onclick.
+async function sessionDialog(id) {
+  try {
+    const one = await api('/episodes/' + id);
+    const ref = (one.episode.external_refs || []).find(r => r.startsWith('session:'));
+    const page = await apiPage('/episodes?namespaces=%2F&limit=1000&ref=' + encodeURIComponent(ref));
+    const turns = page.items.map(e => `<div class="ctx-note">${ts(e.occurred_at)} · <span class="mono">#${e.id}</span></div>
+      <div class="ctx-quote${e.id === id ? ' lead' : ''}">${esc(e.content)}</div>`).join('');
+    const count = page.total == null ? page.items.length : page.total;
+    const cut = count > page.items.length ? ` · showing the first ${page.items.length}` : '';
+    const d = document.getElementById('dlg');
+    d.innerHTML = `<h3>Session</h3>
+      <p class="muted" style="margin:0 0 12px"><span class="mono">${esc(ref)}</span> · ${count} episode${count === 1 ? '' : 's'}, oldest first${cut}</p>
+      <div style="max-height:65vh;overflow:auto">${turns}</div>
+      <div class="actions"><button onclick="dlgClose()">Close</button></div>`;
+    d.style.maxWidth = '';
+    d.classList.add('wide');
+    if (!d.open) d.showModal();
+  } catch (e) {
+    toast(e.message, true);
+  }
 }
 
 async function pickFact(id, tr) {

@@ -454,11 +454,14 @@ type episodeJSON struct {
 	OccurredAt  time.Time `json:"occurred_at"`
 	CreatedAt   time.Time `json:"created_at"`
 	Tags        []string  `json:"tags"`
+	// ExternalRefs is only present on a single episode and on a ?ref= list.
+	ExternalRefs []string `json:"external_refs,omitempty"`
 }
 
 func episodeToJSON(e models.Episode) episodeJSON {
 	return episodeJSON{
 		ID: e.ID, NamespaceID: e.NamespaceID, Content: e.Content,
 		OccurredAt: e.OccurredAt, CreatedAt: e.CreatedAt, Tags: nonNilStrings(e.Tags),
+		ExternalRefs: e.ExternalRefs,
 	}
 }

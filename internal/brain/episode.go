@@ -474,14 +474,49 @@ func (b *Brain) CountEpisodes(ctx context.Context, namespaceSlugs []string, tags
 func (b *Brain) GetEpisode(ctx context.Context, episodeID int64) (*models.Episode, error) {
 	var e models.Episode
 	err := b.pool.QueryRow(ctx,
-		`SELECT id, namespace_id, content, embedding, embedding_model, occurred_at, created_at, deleted_at, tags
+		`SELECT id, namespace_id, content, embedding, embedding_model, occurred_at, created_at, deleted_at, tags, external_refs
 		 FROM episodes WHERE id = $1`,
 		episodeID,
-	).Scan(&e.ID, &e.NamespaceID, &e.Content, &e.Embedding, &e.EmbeddingModel, &e.OccurredAt, &e.CreatedAt, &e.DeletedAt, &e.Tags)
+	).Scan(&e.ID, &e.NamespaceID, &e.Content, &e.Embedding, &e.EmbeddingModel, &e.OccurredAt, &e.CreatedAt, &e.DeletedAt, &e.Tags, &e.ExternalRefs)
 	if err != nil {
 		return nil, ErrEpisodeNotFound
 	}
 	return &e, nil
+}
+
+// ListEpisodesByRef returns the live episodes carrying one external ref, oldest
+// first, with the total ignoring paging. A writer that tags every turn of a
+// conversation with the same ref ("session:<id>") reads it back this way.
+// ponytail: no index on external_refs; add a GIN index if this gets slow.
+func (b *Brain) ListEpisodesByRef(ctx context.Context, namespaceSlugs []string, ref string, page Pagination) ([]models.Episode, int, error) {
+	nsIDs, err := b.resolveNamespaceIDs(ctx, namespaceSlugs)
+	if err != nil {
+		return nil, 0, err
+	}
+	page = page.Sanitize()
+	const where = "namespace_id = ANY($1) AND deleted_at IS NULL AND $2 = ANY(external_refs)"
+	n, err := b.countWhere(ctx, "episodes", where, nsIDs, ref)
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, err := b.pool.Query(ctx,
+		`SELECT id, namespace_id, content, occurred_at, created_at, tags, external_refs
+		 FROM episodes WHERE `+where+` ORDER BY occurred_at, id LIMIT $3 OFFSET $4`,
+		nsIDs, ref, page.Limit, page.Offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list episodes by ref: %w", err)
+	}
+	defer rows.Close()
+
+	var out []models.Episode
+	for rows.Next() {
+		var e models.Episode
+		if err := rows.Scan(&e.ID, &e.NamespaceID, &e.Content, &e.OccurredAt, &e.CreatedAt, &e.Tags, &e.ExternalRefs); err != nil {
+			return nil, 0, fmt.Errorf("scan episode: %w", err)
+		}
+		out = append(out, e)
+	}
+	return out, n, rows.Err()
 }
 
 // ListEpisodes returns the most recent episodes for the given namespaces, newest

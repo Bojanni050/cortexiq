@@ -165,3 +165,9 @@
 - Opzet: een lokale Claude Code Stop-hook (buiten deze repo) schrijft per beurt het bericht en het antwoord, zonder tooluitvoer, als episode onder `/archief/claude-code/<project>`, met `external_refs` `session:<id>` en patroonmatige afscherming van geheimen.
 - Instelling op de server: namespace `/archief` heeft `remember.min_episode_length` 20000, zodat consolidatie er geen facts uit haalt.
 - Meten rond 2026-12-28: de 30 vragen opnieuw (nulmeting episodes+facts 28/30 bij limit 5) en tellen hoe vaak een resultaat uit het archief nodig was.
+
+## 2026-12-07 — Een sessie als één gesprek teruglezen
+- Aanleiding: elke beurt in het sessie-archief is een losse episode, nieuwste eerst; een gesprek volgen kon niet.
+- `GET /api/v1/episodes?ref=<external_ref>` geeft de levende episodes met die verwijzing, oudste eerst (`brain.ListEpisodesByRef`); tags gelden daarbij niet. `GET /api/v1/episodes/{id}` bevat nu `external_refs`.
+- Dashboard: bij een episode met een `session:`-verwijzing staat in het zijpaneel **Read whole session**. De tekst wordt bewust als platte tekst getoond, zodat niets dat op een HTML-tag lijkt uit een letterlijk verslag verdwijnt.
+- Getest: `go test` voor `brain` en `webui` groen; knop en venster in de browser tegen een nep-API met verzonnen data. De databasetest `TestIntegrationListEpisodesByRef` is lokaal niet gedraaid (geen pgvector) en loopt pas in CI. Geen MCP-tool toegevoegd, geen index op `external_refs`.
