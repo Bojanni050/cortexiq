@@ -184,3 +184,8 @@
 ## 2026-12-07 — Ontwerpsysteem vastgelegd in DESIGN.md
 - `/impeccable document`: `DESIGN.md` en `.impeccable/design.json` beschrijven het huidige dashboard (leidbeeld "The Audit Ledger", rustig en precies; nieuw werk vooral met tonale lagen). Geen codewijziging.
 - Bekende gebreken tegen WCAG AA, gemeten op de tokens: `--dim` als tekstkleur 3,0–3,9 : 1; witte tekst op de hoofdknop in het donkere thema circa 2,5 : 1; in het lichte thema olijf, geel, groen en rood-op-panel-2 onder 4,5 : 1. Nog niet gerepareerd.
+
+## 2026-12-07 — v0.1.115 uitgerold
+- Release op `6d5a646` na groene CI: sessie teruglezen in het dashboard en `consolidation.enabled` per namespace. Geen migratie of configuratiewijziging.
+- Uitgerold met `cortexiq-deploy 0.1.115` (back-up `cortexiq-20261207T200344Z.dump` geverifieerd). `/healthz` en `/ui/` 200, 0 fouten in de logs, `?ref=` geeft op productie een sessie oudste eerst terug.
+- `/archief` heeft nu alleen `consolidation.enabled: false` (geërfd door de onderliggende namespaces); de omweg met `remember.min_episode_length: 20000` is verwijderd.
