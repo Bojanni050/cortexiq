@@ -140,3 +140,4 @@
 - Gecontroleerd met een los script met gestubde Hermes-imports (3 overgeslagen, 3 bewaard). Niet in een draaiende Hermes geprobeerd.
 - Let op: de geïnstalleerde plugin in `%LOCALAPPDATA%\hermes\plugins\cortexiq` loopt voor op de repo (wijzigingen van 2026-11-20) en heeft dit filter nog niet.
 - Later op 2026-12-07: hetzelfde filter ook in de lokaal geïnstalleerde plugin gezet (backup `__init__.py.bak-20261207`), zelfde script geslaagd. De Hermes op de Strato-server, waar de gesignaleerde meldingen vandaan komen (paden onder `/home/hermes`), heeft het nog niet.
+- Op 2026-12-07 ook op de Strato-server in de vier geïnstalleerde kopieën gezet (standaard en profielen designer, onderzoeker, programmer; backups `__init__.py.bak-20261207`), alle vier getest. Nog open: gateway en dashboard zijn niet herstart, en de bron `hermes-sync` (`plugins/cortexiq`) heeft het filter niet, dus `hermes profile update bo` kan het terugdraaien.
