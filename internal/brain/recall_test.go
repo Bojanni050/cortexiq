@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/Bojanni050/cortexiq/internal/reranker"
+	"sort"
 	"time"
 )
 
@@ -541,6 +542,26 @@ func TestRerankCandidatesCapLimitsTheScoredPool(t *testing.T) {
 	}
 	if len(got) != 3 {
 		t.Errorf("len = %d, want 3", len(got))
+	}
+}
+
+// Everything after rerank sorts on Score: applyBoosts, then the merge of facts
+// and episodes. An unjudged candidate keeping its fused score would climb back
+// above judged ones there, because a fused score is usually the higher number.
+func TestRerankUnjudgedStayBehindAfterSortingOnScore(t *testing.T) {
+	f := &fakeReranker{scores: map[int]float32{0: 0.30, 1: 0.12}}
+	b := &Brain{config: Config{Reranker: f, RerankCandidates: 2}}
+	rs := []RecallResult{{ID: 1, Score: 0.9}, {ID: 2, Score: 0.8}, {ID: 3, Score: 0.7}, {ID: 4, Score: 0.6}}
+	got := applyBoosts(b.rerank(context.Background(), "q", rs), 4, time.Now(), Config{})
+	sort.SliceStable(got, func(i, j int) bool { return got[i].Score > got[j].Score })
+	for i, want := range []int64{1, 2, 3, 4} {
+		if got[i].ID != want {
+			t.Fatalf("position %d = id %d (score %v), want %d", i, got[i].ID, got[i].Score, want)
+		}
+	}
+	if !(got[2].Score < got[1].Score && got[3].Score < got[2].Score) {
+		t.Errorf("unjudged scores = %v, %v, want strictly below %v and in fused order",
+			got[2].Score, got[3].Score, got[1].Score)
 	}
 }
 

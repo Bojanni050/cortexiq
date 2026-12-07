@@ -147,3 +147,8 @@
 - Gevonden in top 5 / binnen 6000 tekens: markdown+BM25 20/18, alleen episodes 25/22, episodes+facts (standaard) 23/23, alleen facts 19/18.
 - Conclusie: hybride recall wint van BM25 vooral op omschrijvende en anderstalige vragen; de geconsolideerde facts voegden in deze meting niets aantoonbaars toe aan de ruwe episodes. Klein (n=30), vragen geschreven door Claude op basis van de episodes, score is een patroonmatch.
 - Gezien: achterhaalde facts ("nog niet gepusht") komen naast de nieuwere episode terug, en de volgorde van de eerste vijf resultaten hangt af van de gevraagde `limit` (bij 20: 18/30 in plaats van 23/30). Niet uitgezocht.
+
+## 2026-12-07 — Onbeoordeelde kandidaten blijven nu achter na de reranker
+- Probleem: de top 5 hing af van `limit`. Kandidaten voorbij `CORTEXIQ_RERANK_CANDIDATES` (productie: 30) hielden hun RRF-score, die hoger ligt dan de scores van de reranker; `applyBoosts` en de eindsortering zetten ze daarom weer vooraan.
+- `internal/brain/recall.go`: `rerank` schaalt de scores van onbeoordeelde kandidaten tot net onder de laagste beoordeelde (`sinkBelow`), met behoud van volgorde. Test `TestRerankUnjudgedStayBehindAfterSortingOnScore` faalde eerst en slaagt nu; `go test ./...` groen.
+- Niet uitgerold, dus niet op productie nagemeten. Recency en importance kunnen een onbeoordeelde nog boven een laag beoordeelde tillen. Los hiervan: als de reranker voor facts of voor episodes uitvalt (429), mengen de twee schalen nog steeds.

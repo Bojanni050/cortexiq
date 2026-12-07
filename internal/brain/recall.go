@@ -568,8 +568,8 @@ func (b *Brain) rerank(ctx context.Context, query string, rs []RecallResult) []R
 	}
 	// The cross-encoder sees the query and the candidate together, which
 	// position-based fusion cannot; its verdict replaces the fused score.
-	// Candidates it did not judge keep their fused score and land behind the
-	// re-scored ones, in their original relative order.
+	// Candidates it did not judge land behind the re-scored ones, in their
+	// original relative order.
 	byIndex := make(map[int]float32, len(scored))
 	for _, s := range scored {
 		byIndex[s.Index] = s.Score
@@ -584,7 +584,32 @@ func (b *Brain) rerank(ctx context.Context, query string, rs []RecallResult) []R
 		}
 	}
 	sort.SliceStable(rescored, func(i, j int) bool { return rescored[i].Score > rescored[j].Score })
-	return append(rescored, append(rest, rs[cap:]...)...)
+	tail := append(rest, rs[cap:]...)
+	if len(rescored) > 0 {
+		sinkBelow(tail, rescored[len(rescored)-1].Score)
+	}
+	return append(rescored, tail...)
+}
+
+// sinkBelow scales the scores of rs, best first, to just under floor. Position in
+// the slice is not enough: everything after rerank sorts on Score again, and a
+// fused score is on another scale that is usually higher than a cross-encoder's.
+// Scaling keeps the order and relative spacing of the unjudged candidates.
+func sinkBelow(rs []RecallResult, floor float32) {
+	if len(rs) == 0 || rs[0].Score < floor {
+		return
+	}
+	var factor float32
+	if floor > 0 {
+		factor = floor / rs[0].Score * 0.999
+	}
+	for i := range rs {
+		if factor > 0 {
+			rs[i].Score *= factor
+		} else {
+			rs[i].Score = floor
+		}
+	}
 }
 
 // rerankLogEvery is the shortest time between two logged rerank failures. A dead
