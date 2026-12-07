@@ -177,3 +177,6 @@
 - Dashboard: de boolean-instellingen in de config-dialoog zijn nu een keuze inherit/on/off.
 - Getest: `go test` voor `brain` en `webui` met een tijdelijke Postgres-container, inclusief `TestIntegrationConsolidationSwitch`. De dialoog is niet in de browser bekeken.
 - Na uitrol: op productie `consolidation.enabled` uit zetten voor `/archief`, daarna de `remember.min_episode_length`-omweg daar weghalen.
+
+## 2026-12-07 — Productcontext vastgelegd in PRODUCT.md
+- `/impeccable init`: nieuw `PRODUCT.md` voor toekomstig ontwerpwerk. Doelgroep: ontwikkelaar met MCP-agents; kerntaak van het dashboard: geheugen controleren en corrigeren; vast: naam en beeldmerk, geen externe verzoeken, Engels, WCAG AA. Geen code gewijzigd.
