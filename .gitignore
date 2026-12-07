@@ -39,3 +39,6 @@ nul
 opencode.jsonc
 opencode.jsonc.openchamber.backup
 .openchamber/
+
+# Local recall test on private memory data; never commit
+/eval/local/

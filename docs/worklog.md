@@ -141,3 +141,9 @@
 - Let op: de geïnstalleerde plugin in `%LOCALAPPDATA%\hermes\plugins\cortexiq` loopt voor op de repo (wijzigingen van 2026-11-20) en heeft dit filter nog niet.
 - Later op 2026-12-07: hetzelfde filter ook in de lokaal geïnstalleerde plugin gezet (backup `__init__.py.bak-20261207`), zelfde script geslaagd. De Hermes op de Strato-server, waar de gesignaleerde meldingen vandaan komen (paden onder `/home/hermes`), heeft het nog niet.
 - Op 2026-12-07 ook op de Strato-server in de vier geïnstalleerde kopieën gezet (standaard en profielen designer, onderzoeker, programmer; backups `__init__.py.bak-20261207`), alle vier getest. Nog open: gateway en dashboard zijn niet herstart, en de bron `hermes-sync` (`plugins/cortexiq`) heeft het filter niet, dus `hermes profile update bo` kan het terugdraaien.
+
+## 2026-12-07 — Proefmeting: markdown-zoeken tegen CortexIQ-recall
+- Opzet: 30 vragen op eigen productiedata (1477 episodes), alleen lezen (recall met `trace`). Scripts en data staan in `eval/local/`, bewust in `.gitignore` omdat het persoonlijke inhoud is.
+- Gevonden in top 5 / binnen 6000 tekens: markdown+BM25 20/18, alleen episodes 25/22, episodes+facts (standaard) 23/23, alleen facts 19/18.
+- Conclusie: hybride recall wint van BM25 vooral op omschrijvende en anderstalige vragen; de geconsolideerde facts voegden in deze meting niets aantoonbaars toe aan de ruwe episodes. Klein (n=30), vragen geschreven door Claude op basis van de episodes, score is een patroonmatch.
+- Gezien: achterhaalde facts ("nog niet gepusht") komen naast de nieuwere episode terug, en de volgorde van de eerste vijf resultaten hangt af van de gevraagde `limit` (bij 20: 18/30 in plaats van 23/30). Niet uitgezocht.
