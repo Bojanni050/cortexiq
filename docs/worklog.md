@@ -159,3 +159,9 @@
 - Reparatie: `namespacePath` haalt de slug uit het ge-escapete pad achter `/api/v1/namespaces/`. Meerdere segmenten werken, percent-encoded (dashboard) of los; een encoded slug die op `config` eindigt blijft een slug.
 - Tests in `webui_test.go`: routertest zonder database (faalde eerst met 405), tabeltest voor het pad en `TestNamespaceRoutesWithDatabase` (alleen met `CORTEXIQ_TEST_DSN`). `go test ./...` groen. De databasetest is lokaal gedraaid op een tijdelijke PostgreSQL 19 met alleen de twee namespace-migraties (geen pgvector, directe pool in plaats van `db.Open`); in de vastgelegde vorm draait hij pas in CI.
 - **Uitgerold als v0.1.114**: commit `b2d5851`, CI groen inclusief de databasetest, Release-run 47885215311, `cortexiq-deploy 0.1.114` op `strato-vps`. Back-up `/opt/cortexiq/backups/cortexiq-20261207T180253Z.dump` (geverifieerd). Prod: versie v0.1.114/b2d5851, `/healthz` en `/ui/` 200, 0 errors/panics in de eerste minuten; de namespace- en config-route antwoorden live, ook met `%2F` via het Tailscale-adres. De config-dialog in het dashboard is niet met de hand doorgeklikt.
+
+## 2026-12-07 — Proef: sessies letterlijk bewaren naast facts
+- Vraag: loont het om gesprekken verbatim te bewaren als CortexIQ-functie? Eerst zelf gebruiken, dan pas bouwen. Geen codewijziging.
+- Opzet: een lokale Claude Code Stop-hook (buiten deze repo) schrijft per beurt het bericht en het antwoord, zonder tooluitvoer, als episode onder `/archief/claude-code/<project>`, met `external_refs` `session:<id>` en patroonmatige afscherming van geheimen.
+- Instelling op de server: namespace `/archief` heeft `remember.min_episode_length` 20000, zodat consolidatie er geen facts uit haalt.
+- Meten rond 2026-12-28: de 30 vragen opnieuw (nulmeting episodes+facts 28/30 bij limit 5) en tellen hoe vaak een resultaat uit het archief nodig was.
