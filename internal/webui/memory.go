@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/Bojanni050/cortexiq/internal/brain"
@@ -422,16 +423,31 @@ func (h *Handler) namespaces(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// namespacePath reads /api/v1/namespaces/{slug}[/config]. A slug starts with
+// "/" and may have several segments; it arrives percent-encoded (the dashboard)
+// or as plain path segments. The escaped path is split, so an encoded slug that
+// ends in "config" stays a slug. An empty slug means there is none.
+func namespacePath(r *http.Request) (slug string, config bool) {
+	rest := strings.TrimPrefix(r.URL.EscapedPath(), "/api/v1/namespaces/")
+	rest, config = strings.CutSuffix(strings.TrimSuffix(rest, "/"), "/config")
+	slug, err := url.PathUnescape(rest)
+	if err != nil || slug == "" {
+		return "", false
+	}
+	if !strings.HasPrefix(slug, "/") {
+		slug = "/" + slug
+	}
+	return slug, config
+}
+
 func (h *Handler) namespaceItem(w http.ResponseWriter, r *http.Request) {
-	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	if len(parts) < 3 {
+	slug, config := namespacePath(r)
+	if slug == "" {
 		writeErr(w, http.StatusNotFound, errors.New("not found"))
 		return
 	}
-	slug := parts[2]
-	// /api/v1/namespaces/{slug}/config is the namespace's configuration.
-	if len(parts) >= 4 && parts[3] == "config" {
-		h.namespaceConfig(w, r)
+	if config {
+		h.namespaceConfig(w, r, slug)
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -449,9 +465,7 @@ func (h *Handler) namespaceItem(w http.ResponseWriter, r *http.Request) {
 // effective configuration (defaults merged with ancestor and own overrides) and
 // the namespace's own overrides; PUT replaces the own overrides; DELETE removes
 // them so the namespace inherits again. DELETE with ?key= removes one key.
-func (h *Handler) namespaceConfig(w http.ResponseWriter, r *http.Request) {
-	slug := strings.TrimPrefix(r.URL.Path, "/api/v1/namespaces/")
-	slug = strings.TrimSuffix(strings.TrimSuffix(slug, "/config"), "/")
+func (h *Handler) namespaceConfig(w http.ResponseWriter, r *http.Request, slug string) {
 	switch r.Method {
 	case http.MethodGet:
 		cfg, err := h.Brain.GetNamespaceConfig(r.Context(), slug)

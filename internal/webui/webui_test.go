@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,6 +16,10 @@ import (
 
 	"github.com/Bojanni050/cortexiq/internal/auth"
 	"github.com/Bojanni050/cortexiq/internal/brain"
+	"github.com/Bojanni050/cortexiq/internal/db"
+	"github.com/Bojanni050/cortexiq/internal/embedder"
+	"github.com/Bojanni050/cortexiq/internal/queries"
+	"github.com/Bojanni050/cortexiq/internal/reasoner"
 	"github.com/Bojanni050/cortexiq/internal/scope"
 )
 
@@ -537,5 +543,126 @@ func TestSecurityHeaders(t *testing.T) {
 	mux.ServeHTTP(jsRec, httptest.NewRequest(http.MethodGet, "/ui/app.js", nil))
 	if jsRec.Code != http.StatusOK || !strings.Contains(jsRec.Header().Get("Content-Type"), "text/javascript") {
 		t.Errorf("GET /ui/app.js = %d (%q)", jsRec.Code, jsRec.Header().Get("Content-Type"))
+	}
+}
+
+// The config routes must be reached for slugs with one or more segments, both
+// percent-encoded (as the dashboard sends them) and as plain path segments. An
+// unknown key is refused before any query, so no database is needed to see that
+// the request arrived.
+func TestNamespaceConfigRouteReachesConfigHandler(t *testing.T) {
+	mux := http.NewServeMux()
+	(&Handler{Brain: &brain.Brain{}}).Register(mux)
+
+	for _, slug := range []string{"projects", "%2Fprojects", "%2Fprojects%2Fcortexiq", "projects/cortexiq", "%2F"} {
+		url := "/api/v1/namespaces/" + slug + "/config"
+		for _, req := range []*http.Request{
+			httptest.NewRequest(http.MethodPut, url, strings.NewReader(`{"overrides":{"nope":1}}`)),
+			httptest.NewRequest(http.MethodDelete, url+"?key=nope", nil),
+		} {
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "unknown namespace config key") {
+				t.Errorf("%s %s = %d %s, want 400 unknown namespace config key", req.Method, req.URL, rec.Code, strings.TrimSpace(rec.Body.String()))
+			}
+		}
+	}
+}
+
+func TestNamespacePath(t *testing.T) {
+	for _, tc := range []struct {
+		path, slug string
+		config     bool
+	}{
+		{"%2Fprojects", "/projects", false},
+		{"%2Fprojects%2Fcortexiq", "/projects/cortexiq", false},
+		{"%2Fprojects%2Fcortexiq/config", "/projects/cortexiq", true},
+		{"projects/cortexiq", "/projects/cortexiq", false},
+		{"projects/cortexiq/config/", "/projects/cortexiq", true},
+		{"%2Fprojects%2Fconfig", "/projects/config", false},
+		{"%2Fprojects%2Fconfig/config", "/projects/config", true},
+		{"config", "/config", false},
+		{"%2F", "/", false},
+		{"", "", false},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/namespaces/"+tc.path, nil)
+		if slug, config := namespacePath(r); slug != tc.slug || config != tc.config {
+			t.Errorf("%q = %q, %v; want %q, %v", tc.path, slug, config, tc.slug, tc.config)
+		}
+	}
+}
+
+// Reading a namespace and writing its config through the router, against a real
+// database. Skipped unless CORTEXIQ_TEST_DSN is set. The embedder and reasoner
+// are never called here; model name and dimension match the brain suite, which
+// shares the database.
+func TestNamespaceRoutesWithDatabase(t *testing.T) {
+	dsn := os.Getenv("CORTEXIQ_TEST_DSN")
+	if dsn == "" {
+		t.Skip("CORTEXIQ_TEST_DSN not set; skipping integration test")
+	}
+	ctx := context.Background()
+	pool, err := db.Open(ctx, dsn, "fake", 32)
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	q, err := queries.New()
+	if err != nil {
+		t.Fatalf("queries.New: %v", err)
+	}
+	b, err := brain.New(pool, struct{ embedder.Embedder }{}, struct{ reasoner.Reasoner }{}, q, brain.DefaultConfig())
+	if err != nil {
+		t.Fatalf("brain.New: %v", err)
+	}
+
+	// A last segment named "config" must not be mistaken for the config route.
+	parent := fmt.Sprintf("/it-webui-%d", time.Now().UnixNano())
+	slug := parent + "/config"
+	if _, err := b.CreateNamespace(ctx, slug, slug, ""); err != nil {
+		t.Fatalf("CreateNamespace: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = b.DeleteNamespace(ctx, slug)
+		_ = b.DeleteNamespace(ctx, parent)
+	})
+
+	mux := http.NewServeMux()
+	(&Handler{Brain: b}).Register(mux)
+	call := func(method, path, body string, want int) string {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(method, "/api/v1/namespaces/"+url.PathEscape(slug)+path, strings.NewReader(body)))
+		if rec.Code != want {
+			t.Fatalf("%s %s%s = %d %s, want %d", method, slug, path, rec.Code, rec.Body.String(), want)
+		}
+		return rec.Body.String()
+	}
+	overrides := func() map[string]any {
+		t.Helper()
+		var cfg struct {
+			Slug      string         `json:"slug"`
+			Overrides map[string]any `json:"overrides"`
+		}
+		if err := json.Unmarshal([]byte(call(http.MethodGet, "/config", "", http.StatusOK)), &cfg); err != nil || cfg.Slug != slug {
+			t.Fatalf("config of %q: slug %q, err %v", slug, cfg.Slug, err)
+		}
+		return cfg.Overrides
+	}
+
+	if got := call(http.MethodGet, "", "", http.StatusOK); !strings.Contains(got, slug) {
+		t.Fatalf("GET namespace = %s, want slug %s", got, slug)
+	}
+	call(http.MethodPut, "/config", `{"overrides":{"remember.min_episode_length":42,"recall.hybrid":false}}`, http.StatusOK)
+	if got := overrides(); got["remember.min_episode_length"] != float64(42) || got["recall.hybrid"] != false {
+		t.Fatalf("overrides after PUT = %v", got)
+	}
+	call(http.MethodDelete, "/config?key=recall.hybrid", "", http.StatusNoContent)
+	if got := overrides(); len(got) != 1 {
+		t.Fatalf("overrides after DELETE key = %v", got)
+	}
+	call(http.MethodDelete, "/config", "", http.StatusNoContent)
+	if got := overrides(); len(got) != 0 {
+		t.Fatalf("overrides after DELETE = %v", got)
 	}
 }
