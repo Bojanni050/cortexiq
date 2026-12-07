@@ -197,3 +197,7 @@
 - Bestaande fout gerepareerd: Reflect brak met `rows.join is not a function` zodra er bronnen of hypotheses waren.
 - `DESIGN.md` en `.impeccable/design.json` vervangen; de oude contrastgebreken zijn weg (berekend op de tokens, laagste paar 4,6 : 1).
 - Getest: `go test ./internal/webui/` groen; in de browser tegen een nep-API met verzonnen data (donker, licht, 375 en 1440 px). Niet tegen echte data en niet met een toegankelijkheidstool bekeken. Nog niet uitgerold.
+
+## 2026-12-07 — v0.1.116 uitgerold
+- Release op `3fca01b`: het nieuwe dashboardontwerp en de Reflect-reparatie. Geen migratie of configuratiewijziging.
+- Uitgerold met `cortexiq-deploy 0.1.116` (back-up `cortexiq-20261207T203312Z.dump` geverifieerd). `/healthz` en `/ui/` 200, 0 fouten in de logs; Facts met bronnen en Reflect in de browser tegen echte data gecontroleerd.
