@@ -108,6 +108,10 @@ func runSchedule(ctx context.Context, bc *bootstrap.Context, interval time.Durat
 		log.Printf("Clean-up sweep: off; the dashboard merges only when asked")
 	}
 
+	if bc.Config.HypothesisLapseDays > 0 {
+		go sweepLapse(ctx, bc, namespaces)
+	}
+
 	sched := &schedule.Scheduler{
 		Initial: cfg,
 		Consolidate: func(ctx context.Context, nsID int64) error {
@@ -144,6 +148,31 @@ func runSchedule(ctx context.Context, bc *bootstrap.Context, interval time.Durat
 		Logf:       log.Printf,
 	}
 	return sched.Run(ctx)
+}
+
+// sweepLapse sets aside hypotheses nothing has been heard about. It has its own
+// clock because a namespace without new episodes is never consolidated, and
+// those are exactly the ones that go silent.
+func sweepLapse(ctx context.Context, bc *bootstrap.Context, namespaces []string) {
+	t := time.NewTimer(5 * time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		n, err := bc.Brain.LapseHypotheses(ctx, namespaces)
+		switch {
+		case ctx.Err() != nil:
+			return
+		case err != nil:
+			log.Printf("Hypothesis lapse: stopped after %d: %v", n, err)
+		default:
+			log.Printf("Hypothesis lapse: %d set aside", n)
+		}
+		t.Reset(6 * time.Hour)
+	}
 }
 
 // sweepCleanup folds the duplicate spellings that need no judgement, on its own

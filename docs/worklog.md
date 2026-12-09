@@ -241,3 +241,18 @@
 
 ## 2026-12-09 — Voorstel voor een vervaldatum op hypothesen
 - Nieuw `docs/design-lapse.md`: `proposed` en `testing` krijgen na 30 dagen zonder bewijs de status `lapsed`, nieuw bewijs haalt ze terug. Nog geen besluit, geen code gewijzigd.
+
+## 2026-12-09 — Vervaldatum voor hypothesen gebouwd (nog niet gecommit)
+- Volgens `docs/design-lapse.md`: status `lapsed` (migratie `00066`), eigen ronde elke zes uur, terughalen bij nieuw bewijs of met `revive` in het dashboard. Instelling `CORTEXIQ_HYPOTHESIS_LAPSE_DAYS`, standaard uit.
+- Getest: `go vet` en `go test ./...` lokaal; dashboard in de browser met testdata. De integratietests draaien alleen in CI en zijn nog niet gedraaid.
+- Bij uitrol: `CORTEXIQ_HYPOTHESIS_LAPSE_DAYS` toevoegen aan `docker-compose.prod.yml` op de server en op `30` zetten.
+
+## 2026-12-09 — Aanvullingen op de vervaldatum (nog niet gecommit)
+- Dezelfde hypothese komt hooguit twee keer automatisch terug; daarna alleen met `revive`. Geteld uit het logboek, geen extra kolom.
+- Het event `revived` legt de aanleidende feiten vast (`detail.trigger_fact_ids`).
+- Overzicht: kaart "Waiting for you" telt de `corroborated` hypothesen. Gekozen boven een tweede klok van 90 dagen, omdat die een oordeel weggooit.
+
+## 2026-12-09 — "Alleen nog handmatig" zichtbaar, acceptatietest voor de teller (nog niet gecommit)
+- Een vervallen hypothese die twee keer automatisch is teruggekomen, heet in het dashboard `lapsed, manual only` (`manual_revival_only` in de API, geteld uit het logboek).
+- Acceptatietest in `docs/design-lapse.md`: op 2027-02-09 minder dan 10 `corroborated`, anders alsnog een tweede klok.
+- Lokale tests slagen; label in de browser bekeken met testdata. Integratietests nog niet in CI gedraaid.

@@ -250,6 +250,12 @@ func (h *Handler) hypothesisItem(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, hp)
+	case "revive":
+		hp, err := h.Brain.ReviveHypothesis(r.Context(), id, body.Reason)
+		if !hdl(w, err) {
+			return
+		}
+		writeJSON(w, http.StatusOK, hp)
 	case "refine":
 		hp, err := h.Brain.RefineHypothesis(r.Context(), id, body.Content, body.VerificationPlan, body.Confidence)
 		if !hdl(w, err) {

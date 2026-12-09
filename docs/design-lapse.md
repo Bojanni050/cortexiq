@@ -1,6 +1,6 @@
 # Voorstel: vervaldatum voor hypothesen (`lapsed`)
 
-Status: voorstel, 2026-12-09. Nog niets gebouwd.
+Status: gebouwd op 2026-12-09, volgens de adviezen onderaan.
 
 ## Probleem
 
@@ -65,6 +65,19 @@ opgeruimd. In plaats daarvan:
   dan gaat ze terug naar `proposed`, met event `revived`, en wordt het oordeel
   toegepast.
 - **Handmatig:** een knop `revive` in het dashboard.
+
+Dezelfde hypothese komt hooguit twee keer automatisch terug, daarna alleen nog
+handmatig. Zo ontstaat er geen lus van vervallen en herleven. Het event
+`revived` legt in `detail.trigger_fact_ids` vast welke feiten de aanleiding
+waren. Het aantal wordt uit het logboek geteld, niet in een kolom bijgehouden.
+Een vervallen hypothese die op is, heet in het dashboard `lapsed, manual only`.
+
+Omdat `corroborated` niet vervalt, telt het overzicht in het dashboard ze apart
+("Waiting for you"), zodat die rij niet ongemerkt groeit.
+
+**Acceptatietest:** op 2027-02-09 staat die teller onder de tien. Zo niet, dan
+wordt hij genegeerd en is alsnog een tweede, langere klok nodig (bijvoorbeeld
+90 dagen, daarna terug naar `proposed`).
 
 De woordvergelijking is grof: ze mist bewijs dat andere woorden gebruikt. Dat is
 de prijs voor geen extra kosten.

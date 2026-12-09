@@ -122,6 +122,9 @@ type Config struct {
 	// spends a reasoner call plus a critic call per proposal, and a deployment
 	// that wants memory to have opinions should say so.
 	HypothesisAutoPropose bool
+	// HypothesisLapseDays sets aside open hypotheses that have had no evidence
+	// for this many days. Zero switches it off.
+	HypothesisLapseDays int
 	// factMission and patternMission are per namespace only, so they have no
 	// process-wide setting; namespaceRunConfig fills them.
 	factMission    string

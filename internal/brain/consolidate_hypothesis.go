@@ -34,7 +34,28 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 		return
 	}
 
-	if len(hypotheses) == 0 {
+	lapsedRows, err := b.pool.Query(ctx,
+		`SELECT id, namespace_id, content, confidence, status, verification_plan, method,
+		 confirmed_fact_id, rejection_reason, source_fact_ids, tested_at, confirmed_at, rejected_at,
+			 created_at, updated_at, deleted_at, counter_of, supported_by
+		 FROM hypotheses h WHERE namespace_id = $1 AND status = 'lapsed' AND deleted_at IS NULL
+		   AND (SELECT count(*) FROM hypothesis_events e
+		         WHERE e.hypothesis_id = h.id AND e.event = $3 AND e.actor = $4) < $5
+		 ORDER BY updated_at DESC LIMIT $2`,
+		nsID, revivalScan, HypothesisEventRevived, ActorConsolidator, maxAutoRevivals,
+	)
+	if err != nil {
+		errs = append(errs, fmt.Sprintf("fetch lapsed hypotheses: %v", err))
+		return
+	}
+	lapsed, err := scanHypothesisRows(lapsedRows)
+	lapsedRows.Close()
+	if err != nil {
+		errs = append(errs, fmt.Sprintf("scan lapsed hypotheses: %v", err))
+		return
+	}
+
+	if len(hypotheses) == 0 && len(lapsed) == 0 {
 		return
 	}
 
@@ -69,17 +90,40 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 		return
 	}
 
-	llmCalls++
-	results, err := b.reasoner.ReasonHypothesisEvidence(ctx, hypotheses, facts)
-	if err != nil {
-		errs = append(errs, fmt.Sprintf("reason hypothesis evidence: %v", err))
-		return
+	candidates, triggers := revivalCandidates(lapsed, facts)
+	hypotheses = append(hypotheses, candidates...)
+
+	// With only lapsed beliefs and none of them matching there is nothing to
+	// ask, but the cursor still moves so the next run looks at newer facts.
+	var results []*reasoner.HypothesisEvidenceResult
+	if len(hypotheses) > 0 {
+		llmCalls++
+		results, err = b.reasoner.ReasonHypothesisEvidence(ctx, hypotheses, facts)
+		if err != nil {
+			errs = append(errs, fmt.Sprintf("reason hypothesis evidence: %v", err))
+			return
+		}
 	}
 
 	for _, r := range results {
 		hyp, getErr := b.GetHypothesis(ctx, r.HypothesisID)
 		if getErr != nil {
 			continue
+		}
+
+		// A lapsed belief comes back only when the facts actually say something
+		// about it; then the verdict applies to it like to any proposed one.
+		if hyp.Status == "lapsed" {
+			if r.Verdict != "supports" && r.Verdict != "weakens" && r.Verdict != "contradicts" {
+				continue
+			}
+			revived, reviveErr := b.revive(ctx, r.HypothesisID, "new evidence: "+r.Reasoning,
+				map[string]any{"verdict": r.Verdict, "trigger_fact_ids": triggers[r.HypothesisID]})
+			if reviveErr != nil {
+				errs = append(errs, fmt.Sprintf("revive hypothesis %d: %v", r.HypothesisID, reviveErr))
+				continue
+			}
+			hyp = revived
 		}
 
 		switch {

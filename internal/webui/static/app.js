@@ -1012,6 +1012,7 @@ async function renderOverview() {
       ${stat(num(episodes), 'Episodes', 'episodes')}
       ${stat(num(cons), 'Unresolved contradictions', 'contradictions')}
       ${stat(num(hypo), 'Pending hypotheses', 'hypotheses')}
+      ${stat(num(corroborated), 'Waiting for you', 'hypotheses')}
       ${stat(num(activeGoals), 'Active goals', 'goals')}
       ${stat(num(mental), 'Mental models', 'mental')}
       ${stat(num(fails), 'Failures', 'failures')}
@@ -1676,10 +1677,11 @@ async function renderHypotheses() {
       counters = new Map(pageItems.filter(h => h.counter_of).map(h => [h.counter_of, h]));
     },
     row: h => `<tr class="rowlink" onclick="pickRow('hypotheses', ${h.id}, this)">
-      <td class="wrap"><span class="mono">#${h.id}</span> ${esc(h.content)}${h.method === 'inferred' ? ' <span class="badge pending" title="Proposed by the consolidator itself.">inferred</span>' : ''}${h.counter_of ? ` <span class="muted">(counter of #${h.counter_of})</span>` : counterTag(h)}${h.status === 'corroborated' ? ' <span class="badge corroborated" title="Strong support in the evidence, not confirmed yet.">corroborated</span>' : ''}${h.support_facts > 0 && h.support_episodes <= 1 ? ' <span class="badge pending" title="Only one conversation backs this belief so far.">single source</span>' : ''}</td>
+      <td class="wrap"><span class="mono">#${h.id}</span> ${esc(h.content)}${h.method === 'inferred' ? ' <span class="badge pending" title="Proposed by the consolidator itself.">inferred</span>' : ''}${h.counter_of ? ` <span class="muted">(counter of #${h.counter_of})</span>` : counterTag(h)}${h.status === 'lapsed' ? (h.manual_revival_only ? ' <span class="badge lapsed" title="New evidence already brought this back twice. Only the revive button does now.">lapsed, manual only</span>' : ' <span class="badge lapsed" title="No evidence for a while. Not rejected; new evidence brings it back.">lapsed</span>') : ''}${h.status === 'corroborated' ? ' <span class="badge corroborated" title="Strong support in the evidence, not confirmed yet.">corroborated</span>' : ''}${h.support_facts > 0 && h.support_episodes <= 1 ? ' <span class="badge pending" title="Only one conversation backs this belief so far.">single source</span>' : ''}</td>
       <td class="row-actions">
         ${h.status === 'testing' || h.status === 'corroborated' ? `<button onclick="event.stopPropagation();hypoConfirm(${h.id})">confirm</button>` : ''}
         ${h.status === 'confirmed' || h.status === 'rejected' ? '' : `<button onclick="event.stopPropagation();hypoReject(${h.id})">reject</button>`}
+        ${h.status === 'lapsed' ? `<button onclick="event.stopPropagation();hypoRevive(${h.id})">revive</button>` : ''}
         <button class="danger" onclick="event.stopPropagation();del('hypotheses', ${h.id})">delete</button>
       </td>
     </tr>`,
@@ -1700,6 +1702,9 @@ async function renderHypotheses() {
 }
 async function hypoConfirm(id) {
   await api(`/hypotheses/${id}/confirm`, { method: 'POST', body: '{}' }); refresh(); toast('Hypothesis confirmed');
+}
+async function hypoRevive(id) {
+  await api(`/hypotheses/${id}/revive`, { method: 'POST', body: JSON.stringify({ reason: 'revived via UI' }) }); refresh(); toast('Hypothesis revived');
 }
 async function hypoReject(id) {
   const reason = await uiPrompt({
@@ -2464,7 +2469,7 @@ async function renderLifecycle() {
 async function renderHypothesisLog() {
   const events = await apiList('/hypothesis-events' + nsQS('&limit=200'));
   const tone = { proposed: 'proposed', testing: 'testing', evidence: 'pending', refined: 'pending',
-    counter: 'pending', corroborated: 'corroborated', confirmed: 'confirmed', rejected: 'rejected', deleted: 'abandoned' };
+    counter: 'pending', corroborated: 'corroborated', lapsed: 'abandoned', revived: 'proposed', confirmed: 'confirmed', rejected: 'rejected', deleted: 'abandoned' };
   const num = v => Number(v).toFixed(2);
   const conf = ev => {
     if (ev.confidence_from == null && ev.confidence_to == null) return '<span class="muted">-</span>';

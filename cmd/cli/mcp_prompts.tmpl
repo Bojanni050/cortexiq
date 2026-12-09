@@ -1070,6 +1070,7 @@ STATUS FILTERS:
 - "corroborated": Strong support in the evidence, but nobody has confirmed it. Not a fact.
 - "confirmed": Explicitly confirmed by a user or agent (these also have an associated fact)
 - "rejected": Disproven hypotheses (kept to prevent re-proposing)
+- "lapsed": No evidence for a long time. Set aside, not disproven; new evidence brings one back to proposed, at most twice (after that manual_revival_only is true)
 
 DO NOT CALL THIS WHEN:
 - You need established facts — use query_facts instead
@@ -1092,14 +1093,14 @@ COST OF NOT CALLING: Uncertainties persist indefinitely. You operate on assumpti
 
 
 {{define "list_hypotheses_status"}}
-Filter by status: "proposed", "testing", "corroborated", "confirmed", or "rejected". Empty returns all.
+Filter by status: "proposed", "testing", "corroborated", "confirmed", "rejected", or "lapsed". Empty returns all.
 {{end}}
 
 
 {{define "list_hypothesis_events_description"}}
 Lists the hypothesis log — an append-only history of every hypothesis, including the ones that were rejected or deleted and therefore no longer appear in list_hypotheses.
 
-Each entry answers: what happened (proposed, testing, evidence, refined, corroborated, confirmed, rejected, deleted), who did it (the token, "consolidator" for the background sweep, or "system"), which state it came from and went to, how confidence moved, and why — the rejection reason or the reasoning behind an auto-decision.
+Each entry answers: what happened (proposed, testing, evidence, refined, corroborated, confirmed, rejected, lapsed, revived, deleted), who did it (the token, "consolidator" for the background sweep, or "system"), which state it came from and went to, how confidence moved, and why — the rejection reason or the reasoning behind an auto-decision.
 
 CALL THIS WHEN:
 - The user asks what happened to a hypothesis, or why one was rejected
@@ -1115,6 +1116,8 @@ READING IT:
 - "corroborated" → the consolidator found strong support; no fact was made
 - "confirmed" → someone confirmed it (actor says who) and it became a fact; fact_id points at the row in facts. Older entries with actor "consolidator" were confirmed automatically
 - "rejected" → reason says why
+- "lapsed" → nothing was heard about it for a while; nothing was decided
+- "revived" → a lapsed one went back to proposed
 - "refined" → content, plan or confidence was rewritten and it went back to proposed
 - "deleted" → soft-deleted; the history stays
 

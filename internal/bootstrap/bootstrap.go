@@ -199,6 +199,7 @@ func New(ctx context.Context) (*Context, error) {
 		HypothesisAutoRejectThreshold:  cfg.HypothesisAutoRejectThreshold,
 		HypothesisAutoPropose:          cfg.HypothesisAutoPropose,
 		HypothesisMaxProposals:         cfg.HypothesisMaxProposals,
+		HypothesisLapseDays:            cfg.HypothesisLapseDays,
 		RelationshipBatchSize:          cfg.RelationshipBatchSize,
 		MaxLLMCallsPerRun:              cfg.MaxLLMCallsPerRun,
 		HybridRecall:                   cfg.HybridRecall,

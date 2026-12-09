@@ -17,12 +17,14 @@ var (
 )
 
 var validTransitions = map[string][]string{
-	"proposed": {"testing", "rejected"},
-	"testing":  {"corroborated", "confirmed", "rejected", "proposed"},
+	"proposed": {"testing", "rejected", "lapsed"},
+	"testing":  {"corroborated", "confirmed", "rejected", "proposed", "lapsed"},
 	// Supported by the evidence check, still waiting for someone to confirm it.
 	"corroborated": {"confirmed", "rejected", "proposed"},
 	"confirmed":    {},
 	"rejected":     {},
+	// Set aside for lack of evidence; see LapseHypotheses.
+	"lapsed": {"proposed", "rejected"},
 }
 
 func isValidTransition(from, to string) bool {
@@ -255,6 +257,9 @@ func (b *Brain) ListHypotheses(ctx context.Context, namespaceSlugs []string, sta
 	if err := b.attachSourceFacts(ctx, hyps); err != nil {
 		return nil, err
 	}
+	if err := b.markManualRevivalOnly(ctx, hyps); err != nil {
+		return nil, err
+	}
 	return hyps, nil
 }
 
@@ -391,9 +396,10 @@ func (b *Brain) UpdateHypothesisStatus(ctx context.Context, id int64, status str
 		return nil, err
 	}
 
-	// corroborated is a verdict of the evidence check, not something a caller
-	// can declare; see corroborateHypothesis.
-	if status == "corroborated" || !isValidTransition(current.Status, status) {
+	// corroborated and lapsed are the system's own verdicts, not something a
+	// caller can declare, and leaving lapsed goes through ReviveHypothesis.
+	if status == "corroborated" || status == "lapsed" || current.Status == "lapsed" ||
+		!isValidTransition(current.Status, status) {
 		return nil, fmt.Errorf("%w: %s → %s", ErrInvalidHypothesisTransition, current.Status, status)
 	}
 

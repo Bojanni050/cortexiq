@@ -193,6 +193,10 @@ type Hypothesis struct {
 	// not six. Episodes are what the facts actually came from.
 	SupportFacts    int `db:"-" json:"support_facts"`
 	SupportEpisodes int `db:"-" json:"support_episodes"`
+
+	// ManualRevivalOnly marks a lapsed hypothesis that new evidence has already
+	// brought back as often as it may. Derived from the log per request.
+	ManualRevivalOnly bool `db:"-" json:"manual_revival_only,omitempty"`
 }
 
 // FactRef is a fact id with just enough content to show what a hypothesis

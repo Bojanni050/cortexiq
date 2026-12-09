@@ -256,6 +256,9 @@ type Config struct {
 	// it costs one reasoner call plus one critic call per proposal.
 	HypothesisAutoPropose  bool `env:"CORTEXIQ_HYPOTHESIS_AUTO_PROPOSE" envDefault:"false"`
 	HypothesisMaxProposals int  `env:"CORTEXIQ_HYPOTHESIS_MAX_PROPOSALS" envDefault:"2"`
+	// HypothesisLapseDays sets aside open hypotheses after this many days
+	// without evidence. 0 = off.
+	HypothesisLapseDays int `env:"CORTEXIQ_HYPOTHESIS_LAPSE_DAYS" envDefault:"0"`
 }
 
 // NewFromFile loads filename into the process environment (if it exists) and
