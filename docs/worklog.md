@@ -282,3 +282,9 @@
 ## 2026-12-09 — Namespacepad bij elk antwoord (voor Gaia's leestoegang)
 - Elk antwoord van een MCP-tool en elke leesactie op de REST-API heeft nu `namespace` (het pad) naast `namespace_id`. Bronnen en patronen in `reflect` hadden nog helemaal geen `namespace_id`; die is toegevoegd.
 - Gedaan op het afgewerkte antwoord, op één plek per kanaal, zodat een nieuwe tool het vanzelf krijgt.
+
+## 2026-12-09 — v0.1.121 uitgerold en leestoegang voor Gaia
+- Token `gaia` met scope `ro` toegevoegd aan `CORTEXIQ_API_TOKENS` op de server (back-up `.env.bak-pregaia-*`). De waarde staat nergens in de repo.
+- Uitgerold (databaseback-up `cortexiq-20261209T221858Z.dump` geverifieerd), 0 restarts, 0 fouten.
+- Met dat token getest: REST en MCP lezen werkt, status en namespacepad komen mee; schrijven, verwijderen en bevestigen geven 403. Bij `reflect` hadden alleen de 3 globale mental models geen namespace: die horen bij geen enkele.
+- Hindsight niet aangeraakt.
