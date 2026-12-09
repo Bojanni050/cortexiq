@@ -260,3 +260,9 @@
 ## 2026-12-09 — Vervaldatum gepusht, CI groen
 - Commit `d324960`. Alle jobs geslaagd, inclusief de integratietests voor vervallen, terughalen en de grens van twee (de derde poging blijft `lapsed`).
 - Nog niet uitgerold. Eerst: de vervalronde op een kopie van de productiedatabase draaien en controleren of er ongeveer 72 vervallen; daarbij een twee keer teruggekomen hypothese in het dashboard bekijken.
+
+## 2026-12-09 — Vervalronde proefgedraaid op een kopie van productie
+- Code van `d324960`, drempel 30 dagen, op tijdelijke kopieën van de productiedatabase. Productie niet gewijzigd (nog 108 `proposed`, 49 `testing`); kopie en proefprogramma verwijderd.
+- Kopie zoals ze is: **71 van de 157 open vervallen** (49 `inferred`, 22 `counter`), elk met reden in het logboek; tweede ronde 0.
+- Kopie van 2026-12-09 21:52 UTC: ook 71 stil. Eén minder dan de eerdere 72, omdat één oude hypothese vandaag een event kreeg.
+- Op die kopie één namespace op `consolidation.enabled: false` gezet (9 stille hypothesen) en 3 andere stille op `corroborated`: 59 vervallen (71 − 9 − 3), de uitgezette namespace ongewijzigd, "Waiting for you" bleef 3. Op productie staat nu geen namespace met stille hypothesen uit.
