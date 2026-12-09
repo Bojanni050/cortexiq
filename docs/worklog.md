@@ -214,3 +214,7 @@
 ## 2026-12-09 — v0.1.117 uitgerold
 - Release op `7eeb104` na groene CI: de refine-fix en het niet meer automatisch bevestigen van tegenhypothesen. Geen migratie of configuratiewijziging.
 - Uitgerold met `cortexiq-deploy 0.1.117` (back-up `cortexiq-20261209T193824Z.dump` geverifieerd). Versie v0.1.117/7eeb104, `/healthz` en `/ui/` 200, 0 restarts, 0 fouten in de logs. Verfijnen is niet op productie uitgeprobeerd.
+
+## 2026-12-09 — Voorstel voor status `corroborated`
+- Nieuw `docs/design-corroborated.md`: de consolidator zet voortaan `corroborated` (geen fact), `confirmed` blijft voor een expliciete bevestiging. Nog geen besluit, geen code gewijzigd.
+- Productie (alleen gelezen): 0 bevestigde hypothesen, dus geen datamigratie nodig; ruim 150 staan open.
