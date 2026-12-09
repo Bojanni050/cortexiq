@@ -288,3 +288,7 @@
 - Uitgerold (databaseback-up `cortexiq-20261209T221858Z.dump` geverifieerd), 0 restarts, 0 fouten.
 - Met dat token getest: REST en MCP lezen werkt, status en namespacepad komen mee; schrijven, verwijderen en bevestigen geven 403. Bij `reflect` hadden alleen de 3 globale mental models geen namespace: die horen bij geen enkele.
 - Hindsight niet aangeraakt.
+
+## 2026-12-10 — Ontwerp voor banken
+- `docs/design-banks.md`: voorstel voor een laag boven namespaces. Een bank is een eigen Postgres-database en een token hoort bij precies een bank, omdat namespaces alleen ordenen en elk token alles ziet.
+- Niets gebouwd; bedoeld voor na de read-only pilot met Gaia.
