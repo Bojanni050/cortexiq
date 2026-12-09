@@ -238,3 +238,6 @@
 - Release op `6a91201` na groene CI: stille toetsingen in het logboek en de confirm-knop. Geen migratie.
 - Uitgerold met `cortexiq-deploy 0.1.119` (back-up `cortexiq-20261209T203812Z.dump` geverifieerd). Versie v0.1.119/6a91201, `/healthz` en `/ui/` 200, 0 restarts, 0 fouten in de logs.
 - Voor de vervaldatum (nog niet gebouwd): over alle open hypothesen, ook `counter`; zwakke tegenspraak telt als activiteit; reden in het logboek. Bij 30 dagen stilte zouden nu 72 van de 157 vervallen (50 `inferred`, 22 `counter`).
+
+## 2026-12-09 — Voorstel voor een vervaldatum op hypothesen
+- Nieuw `docs/design-lapse.md`: `proposed` en `testing` krijgen na 30 dagen zonder bewijs de status `lapsed`, nieuw bewijs haalt ze terug. Nog geen besluit, geen code gewijzigd.

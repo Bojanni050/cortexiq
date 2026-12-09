@@ -1,0 +1,105 @@
+# Voorstel: vervaldatum voor hypothesen (`lapsed`)
+
+Status: voorstel, 2026-12-09. Nog niets gebouwd.
+
+## Probleem
+
+Een hypothese die nooit bevestigd of afgewezen wordt, blijft voor altijd open.
+Op productie staan er 157 open. Vijf open `inferred` hypothesen vullen een
+namespace, daarna komen er geen nieuwe voorstellen meer. Tegenhypothesen (56
+open) hebben geen enkele limiet.
+
+## Voorstel
+
+Een open hypothese waar 30 dagen niets over binnenkomt, krijgt de status
+`lapsed`. Er is niets beslist: ze is niet waar en niet onwaar, alleen opzij
+gelegd. Nieuw bewijs haalt haar terug.
+
+```
+proposed ─┐
+          ├─ 30 dagen stil ──► lapsed ── nieuw bewijs of "revive" ──► proposed
+testing ──┘
+```
+
+### Wat vervalt
+
+| Status | Vervalt? |
+|---|---|
+| `proposed`, `testing` | ja, elke `method`: `asserted`, `inferred`, `counter` |
+| `corroborated` | nee: die wacht op een mens, niet op bewijs |
+| `confirmed`, `rejected` | nee, afgehandeld |
+
+### Wat "stil" is
+
+De tijd sinds het laatste event in het logboek dat over deze hypothese zelf iets
+zegt: `proposed`, `testing`, `evidence` (ook zwakke tegenspraak), `refined`,
+`revived`.
+
+Niet meegeteld: `counter`. Dat event zegt alleen dat er een tegenhypothese is
+gemaakt. Neutrale oordelen staan niet in het logboek en tellen dus ook niet.
+
+### Wanneer het gebeurt
+
+Een eigen ronde op een eigen klok, elke zes uur, zoals de clean-up sweep. Alleen
+SQL, geen modelaanroep. Niet als stap binnen de consolidatie: die draait niet
+voor elke namespace, en juist de stille zouden dan nooit opgeruimd worden.
+Namespaces met `consolidation.enabled: false` worden overgeslagen.
+
+### Logboek
+
+Event `lapsed`, actor `consolidator`, met als reden
+`no evidence for 30 days (last: <datum>)`. Bij een tegenhypothese staat in
+`detail` ook `counter_of`.
+
+Een vervallen tegenhypothese maakt geen blokkade vrij: alleen een
+`corroborated` of `confirmed` tegenhypothese blokkeert, en die vervallen niet.
+
+### Terugkomen
+
+Vervallen hypothesen worden niet elke ronde meegetoetst, want dan is er niets
+opgeruimd. In plaats daarvan:
+
+- **Automatisch:** deelt een nieuw feit minstens drie onderscheidende woorden met
+  een vervallen hypothese, dan gaat ze mee in de toetsing van die ronde (maximaal
+  vijf per ronde, geen extra modelaanroep). Oordeelt het model niet neutraal,
+  dan gaat ze terug naar `proposed`, met event `revived`, en wordt het oordeel
+  toegepast.
+- **Handmatig:** een knop `revive` in het dashboard.
+
+De woordvergelijking is grof: ze mist bewijs dat andere woorden gebruikt. Dat is
+de prijs voor geen extra kosten.
+
+### Verder
+
+- `reflect` neemt `lapsed` niet mee.
+- `lapsed` telt niet mee voor de limiet van vijf, dus er komt plaats vrij.
+- De consolidator stelt een vervallen bewering niet opnieuw voor, zolang ze bij de
+  40 nieuwste hypothesen van de namespace zit (bestaande grens).
+
+## Instelling
+
+`CORTEXIQ_HYPOTHESIS_LAPSE_DAYS`, standaard `0` (uit). Op productie `30`.
+
+## Wat er verandert
+
+| Onderdeel | Wijziging |
+|---|---|
+| Migratie `00066` | `lapsed` toevoegen aan de CHECK op `status` |
+| `internal/brain` | overgangen, de vervalronde, terughalen in de toetsing |
+| `cmd/cli/consolidate.go`, `internal/config` | timer en instelling |
+| Dashboard | statuslabel, knop `revive` |
+| MCP-teksten, README, `.env.example` | beschrijving |
+
+## Controle na uitrol
+
+Geteld op 2026-12-09: bij 30 dagen vervallen er 72 van de 157 (50 `inferred`,
+22 `counter`). Na de eerste ronde moet het aantal open hypothesen met ongeveer
+dat aantal gezakt zijn. Het precieze getal schuift met de dag mee.
+
+## Te beslissen
+
+1. Vervalt `corroborated`? **Advies: nee.**
+2. Automatisch terughalen nu meebouwen, of eerst alleen de knop?
+   **Advies: meebouwen**, anders is vervallen in de praktijk hetzelfde als
+   afwijzen.
+3. Drempel van 30 dagen? **Advies: ja**, per omgeving aanpasbaar.
