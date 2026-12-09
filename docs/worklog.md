@@ -227,3 +227,9 @@
 ## 2026-12-09 — v0.1.118 uitgerold
 - Release op `7d0e31b` na groene CI: de status `corroborated`. Migratie `00065`.
 - Uitgerold met `cortexiq-deploy 0.1.118` (back-up `cortexiq-20261209T194953Z.dump` geverifieerd). Versie v0.1.118/7d0e31b, schema 65, `/healthz` en `/ui/` 200, 0 restarts, 0 fouten in de logs. Het dashboard is niet in de browser bekeken.
+
+## 2026-12-09 — Stille toetsingen in het logboek, confirm-knop alleen waar hij werkt
+- Een tegenspraak onder de afwijsdrempel en een door de tegenhanger geblokkeerde onderbouwing krijgen nu een `evidence`-event (status en zekerheid ongewijzigd). Neutrale oordelen bewust niet.
+- Dashboard: `confirm` alleen bij `testing` en `corroborated`; bij `proposed` gaf de knop een fout.
+- Voor een latere vervaldatum: "stil" moet tellen op betekenisvolle events, niet op elke ronde. Productie: 157 open (101 `inferred`, nooit meer dan 5 per namespace, 26 namespaces; 56 `counter`), 85 ouder dan 30 dagen.
+- Getest: `go vet`, `go test` voor `brain` en `webui`; de integratietest draait in CI. Nog niet uitgerold.

@@ -1678,8 +1678,8 @@ async function renderHypotheses() {
     row: h => `<tr class="rowlink" onclick="pickRow('hypotheses', ${h.id}, this)">
       <td class="wrap"><span class="mono">#${h.id}</span> ${esc(h.content)}${h.method === 'inferred' ? ' <span class="badge pending" title="Proposed by the consolidator itself.">inferred</span>' : ''}${h.counter_of ? ` <span class="muted">(counter of #${h.counter_of})</span>` : counterTag(h)}${h.status === 'corroborated' ? ' <span class="badge corroborated" title="Strong support in the evidence, not confirmed yet.">corroborated</span>' : ''}${h.support_facts > 0 && h.support_episodes <= 1 ? ' <span class="badge pending" title="Only one conversation backs this belief so far.">single source</span>' : ''}</td>
       <td class="row-actions">
-        ${h.status === 'confirmed' || h.status === 'rejected' ? '' : `<button onclick="event.stopPropagation();hypoConfirm(${h.id})">confirm</button>
-        <button onclick="event.stopPropagation();hypoReject(${h.id})">reject</button>`}
+        ${h.status === 'testing' || h.status === 'corroborated' ? `<button onclick="event.stopPropagation();hypoConfirm(${h.id})">confirm</button>` : ''}
+        ${h.status === 'confirmed' || h.status === 'rejected' ? '' : `<button onclick="event.stopPropagation();hypoReject(${h.id})">reject</button>`}
         <button class="danger" onclick="event.stopPropagation();del('hypotheses', ${h.id})">delete</button>
       </td>
     </tr>`,

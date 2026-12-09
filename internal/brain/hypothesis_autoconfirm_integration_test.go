@@ -88,3 +88,45 @@ func TestIntegrationCorroboratedHypothesisCanBeRejected(t *testing.T) {
 		t.Fatalf("rejected = %d, errors = %v", rejected, errs)
 	}
 }
+
+// A verdict that moves nothing still has to be visible, except a neutral one.
+func TestIntegrationUnactedEvidenceIsLogged(t *testing.T) {
+	for verdict, want := range map[string]int{"contradicts": 1, "neutral": 0} {
+		t.Run(verdict, func(t *testing.T) {
+			e := newEnv(t, nil)
+			fact := e.insertFact(t, "the staging database is rebuilt every friday night", nil)
+			h, err := e.b.CreateHypothesis(e.ctx, e.nsID, "staging is rebuilt weekly", "check the cron log", 0.7, []int64{fact})
+			if err != nil {
+				t.Fatal(err)
+			}
+			e.r.evidence = []*reasoner.HypothesisEvidenceResult{
+				{HypothesisID: h.ID, Verdict: verdict, Confidence: 0.5, NewConfidence: 0.4},
+			}
+			_, _, _, _, errs := e.b.consolidateHypothesisEvidence(e.ctx, e.nsID, &models.ConsolidationProgress{})
+			if len(errs) > 0 {
+				t.Fatalf("errors: %v", errs)
+			}
+
+			events, err := e.b.ListHypothesisEvents(e.ctx, []string{e.ns}, h.ID, Pagination{Limit: 20})
+			if err != nil {
+				t.Fatal(err)
+			}
+			logged := 0
+			for _, ev := range events {
+				if ev.Event == HypothesisEventEvidence {
+					logged++
+				}
+			}
+			if logged != want {
+				t.Fatalf("%d evidence events, want %d", logged, want)
+			}
+			got, err := e.b.GetHypothesis(e.ctx, h.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Status != "proposed" || got.Confidence != h.Confidence {
+				t.Fatalf("hypothesis moved: %s %.2f", got.Status, got.Confidence)
+			}
+		})
+	}
+}

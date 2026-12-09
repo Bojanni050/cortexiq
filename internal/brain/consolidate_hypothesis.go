@@ -7,6 +7,7 @@ import (
 	"log"
 
 	"github.com/Bojanni050/cortexiq/internal/models"
+	"github.com/Bojanni050/cortexiq/internal/reasoner"
 )
 
 func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, cp *models.ConsolidationProgress) (corroborated, autoRejected, updated, llmCalls int, errs []string) {
@@ -100,6 +101,9 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 				continue
 			} else if settled {
 				log.Printf("hypothesis %d: not corroborating, its counterpart already is", r.HypothesisID)
+				if err := b.recordUnactedEvidence(ctx, hyp, r, facts, map[string]any{"blocked_by_counterpart": true}); err != nil {
+					errs = append(errs, fmt.Sprintf("record evidence for hypothesis %d: %v", r.HypothesisID, err))
+				}
 				continue
 			}
 			if err := b.corroborateHypothesis(ctx, hyp, r.NewConfidence, factIDsOf(facts), r.Reasoning); err != nil {
@@ -119,6 +123,13 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 				continue
 			}
 			autoRejected++
+
+		// Not sure enough to reject, but doubt was raised: without a trace the
+		// belief would look like nothing had come in about it at all.
+		case r.Verdict == "contradicts":
+			if err := b.recordUnactedEvidence(ctx, hyp, r, facts, nil); err != nil {
+				errs = append(errs, fmt.Sprintf("record evidence for hypothesis %d: %v", r.HypothesisID, err))
+			}
 
 		case r.Verdict == "supports" || r.Verdict == "weakens":
 			_, err := b.pool.Exec(ctx,
@@ -176,4 +187,25 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 	}
 
 	return
+}
+
+// recordUnactedEvidence logs a verdict about a belief that changed neither its
+// status nor its confidence. Neutral verdicts are deliberately not logged:
+// "nothing relevant came in" is what silence in the log has to keep meaning.
+func (b *Brain) recordUnactedEvidence(ctx context.Context, h *models.Hypothesis, r *reasoner.HypothesisEvidenceResult, facts []models.Fact, extra map[string]any) error {
+	detail := map[string]any{"verdict": r.Verdict, "llm_confidence": r.Confidence, "facts_considered": len(facts), "fact_ids": factIDsOf(facts)}
+	for k, v := range extra {
+		detail[k] = v
+	}
+	return recordHypothesisEvent(ctx, b.pool, hypothesisEvent{
+		HypothesisID:   h.ID,
+		NamespaceID:    h.NamespaceID,
+		Event:          HypothesisEventEvidence,
+		StatusFrom:     strPtr(h.Status),
+		StatusTo:       h.Status,
+		ConfidenceFrom: &h.Confidence,
+		ConfidenceTo:   &h.Confidence,
+		Reason:         strPtr(r.Reasoning),
+		Detail:         detail,
+	})
 }
