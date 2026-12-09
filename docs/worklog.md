@@ -256,3 +256,7 @@
 - Een vervallen hypothese die twee keer automatisch is teruggekomen, heet in het dashboard `lapsed, manual only` (`manual_revival_only` in de API, geteld uit het logboek).
 - Acceptatietest in `docs/design-lapse.md`: op 2027-02-09 minder dan 10 `corroborated`, anders alsnog een tweede klok.
 - Lokale tests slagen; label in de browser bekeken met testdata. Integratietests nog niet in CI gedraaid.
+
+## 2026-12-09 — Vervaldatum gepusht, CI groen
+- Commit `d324960`. Alle jobs geslaagd, inclusief de integratietests voor vervallen, terughalen en de grens van twee (de derde poging blijft `lapsed`).
+- Nog niet uitgerold. Eerst: de vervalronde op een kopie van de productiedatabase draaien en controleren of er ongeveer 72 vervallen; daarbij een twee keer teruggekomen hypothese in het dashboard bekijken.
