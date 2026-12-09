@@ -205,3 +205,8 @@
 ## 2026-12-09 — Hypothese verfijnen gaf altijd een fout
 - `RefineHypothesis` gaf `time.Now().UTC` (de methode, zonder haakjes) als tijdstip aan de database. Gerepareerd; regressietest `TestIntegrationRefineHypothesisResetsToProposed`.
 - Getest: `go vet` en `go test` voor `brain` en `webui`. Lokaal draait Docker niet, dus de integratietest draait alleen in CI. Nog niet uitgerold.
+
+## 2026-12-09 — Tegenhypothesen worden niet meer automatisch bevestigd
+- De consolidator sloot alleen `inferred` uit van automatisch bevestigen; een `counter`, ook bedacht door een model, kon zo een fact worden. Beide wachten nu op een mens of agent. Automatisch afwijzen blijft.
+- Test `TestIntegrationModelMadeHypothesesAreNotAutoConfirmed` (met `asserted` als controle). README en `.env.example` bijgewerkt.
+- Getest: `go vet` en `go test` voor `brain` en `cmd/cli`; de integratietest draait alleen in CI. Nog niet uitgerold.

@@ -112,11 +112,11 @@ func (b *Brain) insertCounterHypothesis(ctx context.Context, h *models.Hypothesi
 	var out models.Hypothesis
 	err := b.pool.QueryRow(ctx,
 		`INSERT INTO hypotheses (namespace_id, content, confidence, verification_plan, source_fact_ids, supported_by, method, counter_of)
-		 VALUES ($1, $2, $3, $4, $5, $5, 'counter', $6)
+		 VALUES ($1, $2, $3, $4, $5, $5, $7, $6)
 		 RETURNING id, namespace_id, content, confidence, status, verification_plan, method,
 			 confirmed_fact_id, rejection_reason, source_fact_ids, supported_by, counter_of, tested_at, confirmed_at, rejected_at,
 			 created_at, updated_at, deleted_at`,
-		h.NamespaceID, c.Content, c.Confidence, c.VerificationPlan, sourceIDs, h.ID,
+		h.NamespaceID, c.Content, c.Confidence, c.VerificationPlan, sourceIDs, h.ID, MethodCounter,
 	).Scan(
 		&out.ID, &out.NamespaceID, &out.Content, &out.Confidence, &out.Status,
 		&out.VerificationPlan, &out.Method, &out.ConfirmedFactID, &out.RejectionReason,

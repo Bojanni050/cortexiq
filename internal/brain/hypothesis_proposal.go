@@ -10,10 +10,14 @@ import (
 )
 
 // MethodInferred marks a belief the consolidator proposed itself, from facts,
-// without an agent or a human asserting it. It is the one method that is never
+// without an agent or a human asserting it. Like MethodCounter it is never
 // auto-confirmed: memory must not turn its own guess into a fact on the strength
 // of the evidence that produced the guess.
 const MethodInferred = "inferred"
+
+// MethodCounter marks the opposing belief the critic model argued against
+// another hypothesis.
+const MethodCounter = "counter"
 
 const (
 	// maxProposalFacts bounds what one proposal call sees. A longer list makes

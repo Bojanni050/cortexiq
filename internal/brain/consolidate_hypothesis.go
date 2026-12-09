@@ -92,12 +92,13 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 				}
 				updated++
 			case "testing":
-				// A belief the consolidator inferred from facts must never be
-				// confirmed by the consolidator: that is memory voting for its own
-				// guess with the evidence that produced it. It waits for a human or
-				// an agent to confirm it explicitly.
-				if hyp.Method == MethodInferred {
-					log.Printf("hypothesis %d: not auto-confirming an inferred hypothesis", r.HypothesisID)
+				// A belief a model came up with, whether inferred from facts or
+				// argued as a counter, must never be confirmed by the consolidator:
+				// that is memory voting for its own guess with the evidence that
+				// produced it. It waits for a human or an agent to confirm it
+				// explicitly.
+				if hyp.Method == MethodInferred || hyp.Method == MethodCounter {
+					log.Printf("hypothesis %d: not auto-confirming a %s hypothesis", r.HypothesisID, hyp.Method)
 					continue
 				}
 				// A belief and the case against it must never both become facts on

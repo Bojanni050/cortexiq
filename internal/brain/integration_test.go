@@ -75,9 +75,10 @@ type fakeReasoner struct {
 	failurePats     []*reasoner.FailurePatternResult             // what ReasonFailurePatterns returns
 	goalAssess      []*reasoner.GoalProgressAssessment           // what ReasonGoalProgress returns
 	chatCalls       int
-	chatSystem      string   // system prompt of the last Chat call
-	onChat          func()   // runs inside Chat, to interleave a write with a synthesis
-	missions        []string // mission carried by each ReasonStructured call
+	evidence        []*reasoner.HypothesisEvidenceResult // what ReasonHypothesisEvidence returns
+	chatSystem      string                               // system prompt of the last Chat call
+	onChat          func()                               // runs inside Chat, to interleave a write with a synthesis
+	missions        []string                             // mission carried by each ReasonStructured call
 }
 
 // Chat returns the canned chatAnswer, or a default grounded answer.
@@ -163,7 +164,9 @@ func (r *fakeReasoner) ReasonFailurePatterns(context.Context, []models.Failure, 
 	return r.failurePats, nil
 }
 func (r *fakeReasoner) ReasonHypothesisEvidence(context.Context, []models.Hypothesis, []models.Fact) ([]*reasoner.HypothesisEvidenceResult, error) {
-	return nil, nil
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.evidence, nil
 }
 
 // The fake refuses to produce a counter: these tests are about storage and
