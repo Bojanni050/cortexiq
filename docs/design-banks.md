@@ -11,6 +11,9 @@ met toegestane namespaces per token is op 2026-10-15 verwijderd.
 Wens (Bo): een tweede laag erboven die echt gescheiden is, ook met het oog op
 CortexIQ als dienst. Eén klant moet je in één handeling kunnen verwijderen.
 
+Eis (Bo, 2026-12-10): een gebruiker moet zelf meerdere strikt gescheiden banken
+kunnen aanmaken, bijvoorbeeld werk en privé.
+
 ## Twee lagen
 
 | Laag | In de code | In de interface | Taak |
@@ -45,7 +48,7 @@ de embeddingcache, wachtrij, consolidatieschema, tellers en instellingen.
 
 Gedeeld (in een kleine registerdatabase):
 
-- de lijst van banken en hun verbinding;
+- de lijst van banken, hun verbinding en van welke gebruiker ze zijn;
 - tokens en OAuth-clients, elk met de bank waar ze bij horen;
 - LLM-providers, modelkeuzes en prijzen.
 
@@ -66,9 +69,11 @@ Nu bouwt `internal/bootstrap/bootstrap.go` één verbinding en één `Brain`.
    geldt per bank.
 4. **Migraties.** Bij het starten per bank. Een mislukte bank blijft dicht, de
    rest start.
-5. **Dashboard.** Een bankkiezer, alleen voor de beheerder.
-6. **Beheer.** `cortexiq bank create|list|delete`. Verwijderen vraagt de naam ter
-   bevestiging en maakt eerst een back-up, tenzij uitdrukkelijk overgeslagen.
+5. **Dashboard.** Een gebruiker ziet de eigen banken, maakt er zelf een aan,
+   wisselt ertussen en maakt per bank tokens. Banken van anderen zijn onzichtbaar.
+6. **Beheer.** Hetzelfde via `cortexiq bank create|list|delete`. Verwijderen
+   vraagt de naam ter bevestiging en maakt eerst een back-up, tenzij
+   uitdrukkelijk overgeslagen.
 
 ## Bestaande installatie
 
@@ -83,7 +88,7 @@ daarbij. Zonder tweede bank verandert er niets.
 | 1 | Register, `Brain` per bank, token → bank, `bank create` en `list` | ja |
 | 2 | Achtergrondwerk en migraties per bank | ja |
 | 3 | `bank delete`, back-up per bank | ja |
-| 4 | Dashboard met bankkiezer, woorden "ruimte" en "map" | ja |
+| 4 | Dashboard: banken aanmaken en wisselen, woorden "ruimte" en "map" | ja |
 
 Stap 1 en 2 gaan samen uit: een bank zonder consolidatie is half werk.
 
@@ -101,8 +106,9 @@ CortexIQ Hindsight kan vervangen.
 
 ## Voor een dienst nog niet geregeld
 
-Banken lossen de scheiding van gegevens op, niet de rest: aanmelden,
-gebruikersaccounts, limieten en kosten per klant. Dat valt buiten dit ontwerp.
+Banken lossen de scheiding van gegevens op, niet de rest: aanmelden, inloggen
+per gebruiker, limieten en kosten per klant. Dat valt buiten dit ontwerp. Tot
+die tijd is er één gebruiker, de beheerder, van wie alle banken zijn.
 
 ## Te testen
 
@@ -112,8 +118,7 @@ gebruikersaccounts, limieten en kosten per klant. Dat valt buiten dit ontwerp.
 
 ## Open vragen
 
-1. Welke banken eerst? Voorstel: `default` (werk) en `gaia` (Gaia's eigen
-   geheugen).
-2. Moet Gaia naast een eigen bank ook de werkbank lezen? Dan zijn het twee
-   verbindingen. Als dat onwerkbaar is, moet een token meerdere banken mogen
-   lezen, en dat verzwakt de grens.
+1. Gaia leest tijdens de pilot de bestaande bank (alleen lezen). Een eigen bank
+   voor Gaia is pas nuttig als Gaia gaat schrijven. Moet Gaia dan ook de
+   werkbank kunnen lezen? Dat zijn twee verbindingen; één token voor meerdere
+   banken verzwakt de grens.

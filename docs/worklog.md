@@ -292,3 +292,6 @@
 ## 2026-12-10 — Ontwerp voor banken
 - `docs/design-banks.md`: voorstel voor een laag boven namespaces. Een bank is een eigen Postgres-database en een token hoort bij precies een bank, omdat namespaces alleen ordenen en elk token alles ziet.
 - Niets gebouwd; bedoeld voor na de read-only pilot met Gaia.
+
+## 2026-12-10 — Banken: gebruiker maakt er zelf meerdere aan
+- `docs/design-banks.md`: eis toegevoegd dat een gebruiker zelf strikt gescheiden banken aanmaakt (werk, prive), via het dashboard.
