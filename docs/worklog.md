@@ -275,3 +275,6 @@
 ## 2026-12-09 — Het verschil tussen 72 en 71 nagekeken
 - Hypothese #43 (`inferred`, `testing`): laatste event daarvoor 2026-11-07, nieuw `evidence`-event op 2026-12-09 21:09 UTC (zekerheid 0,50 → 0,55). Dat valt tussen de telling van 72 (kort na 20:38) en de proef met 71 (21:52).
 - In `docs/design-lapse.md` genoteerd hoe de uitzondering voor `corroborated` later op echte data gecontroleerd wordt.
+
+## 2026-12-09 — Verwachte uitkomst bij de controle op `corroborated`
+- In `docs/design-lapse.md`: telquery vooraf en de eis dat de ronde precies dat aantal laat vervallen. Query uitgeprobeerd op productie (alleen lezen): 0.

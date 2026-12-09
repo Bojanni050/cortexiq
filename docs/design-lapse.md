@@ -124,3 +124,27 @@ nagemaakte gevallen; op productie bestond de status bij de uitrol niet. Controle
 bij de eerste echte: nadat ze 30 dagen zonder event is gebleven, staat ze nog op
 `corroborated` en is "Waiting for you" niet door een vervalronde gezakt. Eerder
 bewijst het niets, want tot dan zou ze ook zonder de uitzondering blijven staan.
+
+### Verwachte uitkomst
+
+Neem de eerste vervalronde nadat die hypothese 30 dagen stil is. Tel vlak ervoor
+de stille `proposed` en `testing`:
+
+```sql
+SELECT count(*) FROM (
+  SELECT h.id FROM hypotheses h
+  LEFT JOIN hypothesis_events e ON e.hypothesis_id = h.id AND e.event <> 'counter'
+  WHERE h.deleted_at IS NULL AND h.status IN ('proposed', 'testing')
+  GROUP BY h.id
+  HAVING COALESCE(max(e.created_at), h.created_at) < now() - interval '30 days'
+) stil;
+```
+
+Trek daar de hypothesen in namespaces met `consolidation.enabled: false` van af.
+
+**Geslaagd** als de logregel `Hypothesis lapse: N set aside` precies dat getal
+noemt en de hypothese nog `corroborated` is. Eén meer betekent dat de ronde iets
+heeft meegenomen dat moest blijven. Eén minder: zoek op welke hypothese tussen de
+telling en de ronde een event kreeg, zoals bij #43 op 2026-12-09.
+
+Op 2026-12-09, direct na de eerste ronde, gaf de telling 0.
