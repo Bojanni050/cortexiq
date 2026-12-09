@@ -3,6 +3,7 @@
 package webui
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -119,7 +120,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	api.HandleFunc("/api/v1/models/", h.modelItem)
 	api.HandleFunc("/api/v1/prices", h.prices)
 	api.HandleFunc("/api/v1/prices/", h.priceItem)
-	mux.Handle("/api/v1/", securityHeaders(auth.Require(h.Auth, readOnlyWeb(api))))
+	mux.Handle("/api/v1/", securityHeaders(auth.Require(h.Auth, readOnlyWeb(h.namespacePaths(api)))))
 }
 
 func securityHeaders(next http.Handler) http.Handler {
@@ -157,6 +158,37 @@ func isReadRequest(r *http.Request) bool {
 		return false
 	}
 }
+
+// namespacePaths puts the namespace path next to every namespace id in the
+// JSON a read returns.
+func (h *Handler) namespacePaths(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if h.Brain == nil || !isReadRequest(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		buf := &bufferedResponse{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(buf, r)
+		body := buf.body.Bytes()
+		if buf.status == http.StatusOK && strings.HasPrefix(w.Header().Get("Content-Type"), "application/json") {
+			body = h.Brain.AnnotateNamespaces(r.Context(), body)
+			w.Header().Del("Content-Length")
+		}
+		w.WriteHeader(buf.status)
+		_, _ = w.Write(body)
+	})
+}
+
+// bufferedResponse holds an answer back so it can be annotated. Headers go
+// straight to the real writer.
+type bufferedResponse struct {
+	http.ResponseWriter
+	status int
+	body   bytes.Buffer
+}
+
+func (b *bufferedResponse) WriteHeader(status int)      { b.status = status }
+func (b *bufferedResponse) Write(p []byte) (int, error) { return b.body.Write(p) }
 
 // redirectToUI sends the bare root path to the dashboard, so a visitor who
 // opens the host without a path lands on the UI instead of a 404.

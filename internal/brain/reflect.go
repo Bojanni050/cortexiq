@@ -34,10 +34,12 @@ type ReflectResult struct {
 
 // ReflectSource is one memory that contributed to the answer.
 type ReflectSource struct {
-	Type    string  `json:"type"` // "fact", "episode", "failure", or "goal"
-	ID      int64   `json:"id"`
-	Content string  `json:"content"`
-	Score   float32 `json:"score"`
+	Type string `json:"type"` // "fact", "episode", "failure", or "goal"
+	ID   int64  `json:"id"`
+	// NamespaceID is nil for a mental model that belongs to no namespace.
+	NamespaceID *int64  `json:"namespace_id,omitempty"`
+	Content     string  `json:"content"`
+	Score       float32 `json:"score"`
 }
 
 // ReflectOptions configures a reflect call.
@@ -177,18 +179,20 @@ func (b *Brain) Reflect(ctx context.Context, query string, opts ReflectOptions) 
 	sources := make([]ReflectSource, 0, len(results)+len(mentalModels))
 	for _, mm := range mentalModels {
 		sources = append(sources, ReflectSource{
-			Type:    "mental_model",
-			ID:      mm.ID,
-			Content: mm.Content,
-			Score:   mm.Relevance,
+			Type:        "mental_model",
+			ID:          mm.ID,
+			NamespaceID: mm.NamespaceID,
+			Content:     mm.Content,
+			Score:       mm.Relevance,
 		})
 	}
 	for _, r := range results {
 		sources = append(sources, ReflectSource{
-			Type:    r.Type,
-			ID:      r.ID,
-			Content: r.Content,
-			Score:   r.Score,
+			Type:        r.Type,
+			ID:          r.ID,
+			NamespaceID: &r.NamespaceID,
+			Content:     r.Content,
+			Score:       r.Score,
 		})
 	}
 
@@ -228,10 +232,11 @@ func (b *Brain) Reflect(ctx context.Context, query string, opts ReflectOptions) 
 
 	for _, p := range patterns {
 		sources = append(sources, ReflectSource{
-			Type:    "pattern",
-			ID:      p.ID,
-			Content: p.Content,
-			Score:   p.Confidence,
+			Type:        "pattern",
+			ID:          p.ID,
+			NamespaceID: &p.NamespaceID,
+			Content:     p.Content,
+			Score:       p.Confidence,
 		})
 	}
 

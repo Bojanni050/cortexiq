@@ -12,10 +12,11 @@ import (
 // It is reported apart from the raw memories because it is not evidence: it is
 // a statement the consolidator derived over evidence.
 type ReflectPattern struct {
-	ID         int64   `json:"id"`
-	Content    string  `json:"content"`
-	Confidence float32 `json:"confidence"`
-	Coherence  float32 `json:"coherence"`
+	ID          int64   `json:"id"`
+	NamespaceID int64   `json:"namespace_id"`
+	Content     string  `json:"content"`
+	Confidence  float32 `json:"confidence"`
+	Coherence   float32 `json:"coherence"`
 	// FromEntity is true when the question named something the regularity is
 	// about, which makes it a much stronger match than a shared word.
 	FromEntity bool `json:"from_entity"`
@@ -35,9 +36,9 @@ type ReflectPattern struct {
 // matches the question four times over — that is how a question about the
 // http-first transport returned five regularities about Tailscale.
 const patternMatchSQL = `
-SELECT id, content, confidence, coherence_score, entity_hits > 0 AS entity_hit
+SELECT id, content, confidence, coherence_score, entity_hits > 0 AS entity_hit, namespace_id
 FROM (
-  SELECT p.id, p.content, p.confidence, p.coherence_score,
+  SELECT p.id, p.namespace_id, p.content, p.confidence, p.coherence_score,
          (SELECT count(*) FROM unnest($2::text[]) AS t
            WHERE to_tsvector('simple', array_to_string(p.source_entities, ' '))
                  @@ to_tsquery('simple', t)) AS entity_hits,
@@ -74,7 +75,7 @@ func (b *Brain) matchPatterns(ctx context.Context, nsIDs []int64, query string, 
 	var out []ReflectPattern
 	for rows.Next() {
 		var p ReflectPattern
-		if err := rows.Scan(&p.ID, &p.Content, &p.Confidence, &p.Coherence, &p.FromEntity); err != nil {
+		if err := rows.Scan(&p.ID, &p.Content, &p.Confidence, &p.Coherence, &p.FromEntity, &p.NamespaceID); err != nil {
 			return nil, fmt.Errorf("scan pattern match: %w", err)
 		}
 		out = append(out, p)

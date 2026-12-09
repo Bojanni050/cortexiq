@@ -278,3 +278,7 @@
 
 ## 2026-12-09 — Verwachte uitkomst bij de controle op `corroborated`
 - In `docs/design-lapse.md`: telquery vooraf en de eis dat de ronde precies dat aantal laat vervallen. Query uitgeprobeerd op productie (alleen lezen): 0.
+
+## 2026-12-09 — Namespacepad bij elk antwoord (voor Gaia's leestoegang)
+- Elk antwoord van een MCP-tool en elke leesactie op de REST-API heeft nu `namespace` (het pad) naast `namespace_id`. Bronnen en patronen in `reflect` hadden nog helemaal geen `namespace_id`; die is toegevoegd.
+- Gedaan op het afgewerkte antwoord, op één plek per kanaal, zodat een nieuwe tool het vanzelf krijgt.

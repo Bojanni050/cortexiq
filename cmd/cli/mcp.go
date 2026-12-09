@@ -158,6 +158,26 @@ func toolErrorResult(next server.ToolHandlerFunc) server.ToolHandlerFunc {
 	}
 }
 
+// namespacePaths puts the namespace path next to every namespace id in a tool
+// answer.
+func namespacePaths(bc *bootstrap.Context) server.ToolHandlerMiddleware {
+	return func(next server.ToolHandlerFunc) server.ToolHandlerFunc {
+		return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			result, err := next(ctx, request)
+			if err != nil || result == nil || result.IsError || bc == nil || bc.Brain == nil {
+				return result, err
+			}
+			for i, c := range result.Content {
+				if text, ok := c.(mcp.TextContent); ok {
+					text.Text = string(bc.Brain.AnnotateNamespaces(ctx, []byte(text.Text)))
+					result.Content[i] = text
+				}
+			}
+			return result, nil
+		}
+	}
+}
+
 func newMCPServer(bc *bootstrap.Context) *server.MCPServer {
 	// WithInstructions is the field a client puts in front of the model on
 	// initialize; WithDescription only labels the server. Both carry the same
@@ -170,6 +190,7 @@ func newMCPServer(bc *bootstrap.Context) *server.MCPServer {
 		server.WithInstructions(primeDirective),
 		server.WithDescription(primeDirective),
 		server.WithToolHandlerMiddleware(toolErrorResult),
+		server.WithToolHandlerMiddleware(namespacePaths(bc)),
 	)
 	registerMCPMemoryTools(mcpServer, bc)
 	registerMCPMentalModelTools(mcpServer, bc)

@@ -638,6 +638,8 @@ Point the critic at a different model than the reasoner (`CORTEXIQ_CRITIC_MODEL`
 
 Everything either side does lands in the hypothesis log (`Hypothesis log` in the dashboard, `list_hypothesis_events` over MCP), with the actor, the state change and the reasoning.
 
+Every answer from an MCP tool, and every read on the REST API, carries `namespace` (the path) next to `namespace_id`.
+
 ### Lapsed hypotheses
 
 With `CORTEXIQ_HYPOTHESIS_LAPSE_DAYS` set (default `0`, off), a `proposed` or `testing` hypothesis that has had no evidence for that many days becomes `lapsed`: set aside, not rejected. It comes back to `proposed` when a new fact that shares at least three distinctive words with it says something about it, or when you press `revive` in the dashboard. New facts bring the same hypothesis back at most twice; after that only you can. The log entry names the facts that did it. `corroborated` hypotheses never lapse: they are waiting for you, and the dashboard overview counts them.
