@@ -223,3 +223,7 @@
 - Migratie `00065`: nieuwe hypothesestatus `corroborated`. De consolidator zet die bij sterke steun, voor elke `method`, zonder fact. `confirmed` (en dus een fact) alleen via een expliciete bevestiging. Latere tegenspraak kan een `corroborated` hypothese nog afwijzen.
 - Meegenomen in `reflect` (als ondersteund, niet vastgesteld), de limiet voor `inferred`, het dashboard, de MCP-teksten en de README. De namen `..._AUTO_CONFIRM_THRESHOLD` en `hypotheses_auto_confirmed` blijven en tellen nu `corroborated`.
 - Getest: `go vet ./...`, `go test` voor `brain`, `webui`, `cmd/cli`, `db`; de integratietests draaien in CI. Het dashboard is niet in de browser bekeken. Nog niet uitgerold.
+
+## 2026-12-09 — v0.1.118 uitgerold
+- Release op `7d0e31b` na groene CI: de status `corroborated`. Migratie `00065`.
+- Uitgerold met `cortexiq-deploy 0.1.118` (back-up `cortexiq-20261209T194953Z.dump` geverifieerd). Versie v0.1.118/7d0e31b, schema 65, `/healthz` en `/ui/` 200, 0 restarts, 0 fouten in de logs. Het dashboard is niet in de browser bekeken.
