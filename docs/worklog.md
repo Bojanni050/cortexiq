@@ -266,3 +266,8 @@
 - Kopie zoals ze is: **71 van de 157 open vervallen** (49 `inferred`, 22 `counter`), elk met reden in het logboek; tweede ronde 0.
 - Kopie van 2026-12-09 21:52 UTC: ook 71 stil. Eén minder dan de eerdere 72, omdat één oude hypothese vandaag een event kreeg.
 - Op die kopie één namespace op `consolidation.enabled: false` gezet (9 stille hypothesen) en 3 andere stille op `corroborated`: 59 vervallen (71 − 9 − 3), de uitgezette namespace ongewijzigd, "Waiting for you" bleef 3. Op productie staat nu geen namespace met stille hypothesen uit.
+
+## 2026-12-09 — v0.1.120 uitgerold: vervaldatum staat aan op productie
+- Release op `dac824b` na groene CI. Op de server `CORTEXIQ_HYPOTHESIS_LAPSE_DAYS=30` in `.env` en de regel in `docker-compose.prod.yml` (back-ups `*.bak-prelapse-20261209T215750Z`).
+- Uitgerold met `cortexiq-deploy 0.1.120` (databaseback-up `cortexiq-20261209T215759Z.dump` geverifieerd), schema 66, `/healthz` en `/ui/` 200, 0 restarts, 0 fouten.
+- Eerste vervalronde 22:03 UTC: **71 vervallen** (49 `inferred`, 22 `counter`), alle 71 met reden in het logboek. Nog 86 open.
