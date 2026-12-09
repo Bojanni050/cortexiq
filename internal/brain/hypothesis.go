@@ -636,7 +636,7 @@ func (b *Brain) RefineHypothesis(ctx context.Context, id int64, content, verific
 		confidence = current.Confidence
 	}
 
-	now := time.Now().UTC
+	now := time.Now().UTC()
 	var h models.Hypothesis
 	err = b.pool.QueryRow(ctx,
 		`UPDATE hypotheses SET content = $2, verification_plan = $3, confidence = $4,

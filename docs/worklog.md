@@ -201,3 +201,7 @@
 ## 2026-12-07 — v0.1.116 uitgerold
 - Release op `3fca01b`: het nieuwe dashboardontwerp en de Reflect-reparatie. Geen migratie of configuratiewijziging.
 - Uitgerold met `cortexiq-deploy 0.1.116` (back-up `cortexiq-20261207T203312Z.dump` geverifieerd). `/healthz` en `/ui/` 200, 0 fouten in de logs; Facts met bronnen en Reflect in de browser tegen echte data gecontroleerd.
+
+## 2026-12-09 — Hypothese verfijnen gaf altijd een fout
+- `RefineHypothesis` gaf `time.Now().UTC` (de methode, zonder haakjes) als tijdstip aan de database. Gerepareerd; regressietest `TestIntegrationRefineHypothesisResetsToProposed`.
+- Getest: `go vet` en `go test` voor `brain` en `webui`. Lokaal draait Docker niet, dus de integratietest draait alleen in CI. Nog niet uitgerold.
