@@ -579,7 +579,7 @@ func main() {
 						Action: hypothesisListCmd,
 						Flags: []cli.Flag{
 							&cli.StringSliceFlag{Name: "namespaces", Aliases: []string{"n"}, Usage: "Namespace paths to query (each includes descendants)"},
-							&cli.StringFlag{Name: "status", Usage: "Filter by status: proposed, testing, confirmed, rejected"},
+							&cli.StringFlag{Name: "status", Usage: "Filter by status: proposed, testing, corroborated, confirmed, rejected"},
 							&cli.IntFlag{Name: "limit", Value: 100, Usage: "Max results"},
 							&cli.IntFlag{Name: "offset", Value: 0, Usage: "Result offset"},
 						},

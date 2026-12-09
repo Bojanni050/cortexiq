@@ -194,10 +194,10 @@ func (b *Brain) CounterHypothesisFor(ctx context.Context, hypothesisID int64) (*
 	return &h, nil
 }
 
-// counterpartIsConfirmed reports whether the hypothesis on the other side of the
-// pair is already a fact. The original and its counter are two answers to one
-// question, so only one of them may become a fact without a human deciding.
-func (b *Brain) counterpartIsConfirmed(ctx context.Context, h *models.Hypothesis) (bool, error) {
+// counterpartIsSupported reports whether the hypothesis on the other side of the
+// pair is already corroborated or confirmed. The original and its counter are two
+// answers to one question, so the consolidator may only back one of them.
+func (b *Brain) counterpartIsSupported(ctx context.Context, h *models.Hypothesis) (bool, error) {
 	var counterpart int64
 	if h.CounterOf != nil {
 		counterpart = *h.CounterOf
@@ -210,15 +210,15 @@ func (b *Brain) counterpartIsConfirmed(ctx context.Context, h *models.Hypothesis
 		return false, fmt.Errorf("find counter of %d: %w", h.ID, err)
 	}
 
-	var confirmed bool
+	var supported bool
 	err := b.pool.QueryRow(ctx,
-		`SELECT status = 'confirmed' FROM hypotheses WHERE id = $1 AND deleted_at IS NULL`, counterpart,
-	).Scan(&confirmed)
+		`SELECT status IN ('corroborated', 'confirmed') FROM hypotheses WHERE id = $1 AND deleted_at IS NULL`, counterpart,
+	).Scan(&supported)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, nil
 		}
 		return false, fmt.Errorf("check counterpart %d: %w", counterpart, err)
 	}
-	return confirmed, nil
+	return supported, nil
 }

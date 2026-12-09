@@ -26,27 +26,29 @@ type ConsolidationResult struct {
 	// DedupNearMisses counts facts that were stored as new while a near-twin —
 	// a candidate above dedupNearMissFloor — was already there. Duplicates are
 	// born in that band and nothing else reports on it.
-	DedupNearMisses            int      `json:"dedup_near_misses"`
-	RelationshipsFound         int      `json:"relationships_found"`
-	CausalLinksFound           int      `json:"causal_links_found"`
-	PatternsFound              int      `json:"patterns_found"`
-	ContradictionsFound        int      `json:"contradictions_found"`
-	ContradictionsAutoResolved int      `json:"contradictions_auto_resolved"`
-	GoalsAnnotated             int      `json:"goals_annotated"`
-	GoalsSuggestedComplete     int      `json:"goals_suggested_complete"`
-	FailureRepeatsDetected     int      `json:"failure_repeats_detected"`
-	FailurePatternsFound       int      `json:"failure_patterns_found"`
-	HypothesesAutoConfirmed    int      `json:"hypotheses_auto_confirmed"`
-	HypothesesAutoRejected     int      `json:"hypotheses_auto_rejected"`
-	HypothesesUpdated          int      `json:"hypotheses_updated"`
-	HypothesesProposed         int      `json:"hypotheses_proposed"`
-	FactsDecayed               int      `json:"facts_decayed"`
-	FactsExpired               int      `json:"facts_expired"`
-	MentalModelsRefreshed      int      `json:"mental_models_refreshed"`
-	MentalModelsFailed         int      `json:"mental_models_failed"`
-	LLMCalls                   int      `json:"llm_calls"`
-	LLMCallsLimited            bool     `json:"llm_calls_limited"`
-	Errors                     []string `json:"errors,omitempty"`
+	DedupNearMisses            int `json:"dedup_near_misses"`
+	RelationshipsFound         int `json:"relationships_found"`
+	CausalLinksFound           int `json:"causal_links_found"`
+	PatternsFound              int `json:"patterns_found"`
+	ContradictionsFound        int `json:"contradictions_found"`
+	ContradictionsAutoResolved int `json:"contradictions_auto_resolved"`
+	GoalsAnnotated             int `json:"goals_annotated"`
+	GoalsSuggestedComplete     int `json:"goals_suggested_complete"`
+	FailureRepeatsDetected     int `json:"failure_repeats_detected"`
+	FailurePatternsFound       int `json:"failure_patterns_found"`
+	// HypothesesAutoConfirmed counts hypotheses that became corroborated. The
+	// name predates that status and stays so the API does not break.
+	HypothesesAutoConfirmed int      `json:"hypotheses_auto_confirmed"`
+	HypothesesAutoRejected  int      `json:"hypotheses_auto_rejected"`
+	HypothesesUpdated       int      `json:"hypotheses_updated"`
+	HypothesesProposed      int      `json:"hypotheses_proposed"`
+	FactsDecayed            int      `json:"facts_decayed"`
+	FactsExpired            int      `json:"facts_expired"`
+	MentalModelsRefreshed   int      `json:"mental_models_refreshed"`
+	MentalModelsFailed      int      `json:"mental_models_failed"`
+	LLMCalls                int      `json:"llm_calls"`
+	LLMCallsLimited         bool     `json:"llm_calls_limited"`
+	Errors                  []string `json:"errors,omitempty"`
 	// TagFilter is set when the run was scoped to a tag instead of the whole
 	// namespace. Such a run only does the episode-to-fact stage and leaves the
 	// namespace-wide stages (relationships, patterns, mental models) untouched.
@@ -244,8 +246,8 @@ func (b *Brain) consolidateNamespace(ctx context.Context, nsID int64) (Consolida
 
 	// Stage 8: Hypothesis Evidence Scanning
 	if ctx.Err() == nil && !llmBudgetExhausted(ctx) {
-		autoConfirmed, autoRejected, updated, llmCalls, errs := b.consolidateHypothesisEvidence(ctx, nsID, cp)
-		result.HypothesesAutoConfirmed = autoConfirmed
+		corroborated, autoRejected, updated, llmCalls, errs := b.consolidateHypothesisEvidence(ctx, nsID, cp)
+		result.HypothesesAutoConfirmed = corroborated
 		result.HypothesesAutoRejected = autoRejected
 		result.HypothesesUpdated = updated
 		result.LLMCalls += llmCalls

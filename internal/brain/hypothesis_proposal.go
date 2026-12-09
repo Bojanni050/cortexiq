@@ -10,9 +10,7 @@ import (
 )
 
 // MethodInferred marks a belief the consolidator proposed itself, from facts,
-// without an agent or a human asserting it. Like MethodCounter it is never
-// auto-confirmed: memory must not turn its own guess into a fact on the strength
-// of the evidence that produced the guess.
+// without an agent or a human asserting it.
 const MethodInferred = "inferred"
 
 // MethodCounter marks the opposing belief the critic model argued against
@@ -40,7 +38,7 @@ const (
 // a single hypothesis to test — the exact silence that looked like a bug.
 //
 // Everything here is deliberately timid: at most a couple of proposals per run,
-// capped confidence, and no path to auto-confirmation. The critic then argues
+// capped confidence, and no path to becoming a fact on its own. The critic then argues
 // the other side of every proposal, so the machine's guess arrives already
 // challenged.
 func (b *Brain) consolidateHypothesisProposals(ctx context.Context, nsID int64, cp *models.ConsolidationProgress) (proposed, llmCalls int, errs []string) {
@@ -149,7 +147,7 @@ func (b *Brain) openInferredCount(ctx context.Context, nsID int64) (int, error) 
 	err := b.pool.QueryRow(ctx,
 		`SELECT count(*) FROM hypotheses
 		 WHERE namespace_id = $1 AND method = $2
-		   AND status IN ('proposed', 'testing') AND deleted_at IS NULL`,
+		   AND status IN ('proposed', 'testing', 'corroborated') AND deleted_at IS NULL`,
 		nsID, MethodInferred,
 	).Scan(&n)
 	if err != nil {

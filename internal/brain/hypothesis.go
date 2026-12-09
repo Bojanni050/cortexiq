@@ -17,10 +17,12 @@ var (
 )
 
 var validTransitions = map[string][]string{
-	"proposed":  {"testing", "rejected"},
-	"testing":   {"confirmed", "rejected", "proposed"},
-	"confirmed": {},
-	"rejected":  {},
+	"proposed": {"testing", "rejected"},
+	"testing":  {"corroborated", "confirmed", "rejected", "proposed"},
+	// Supported by the evidence check, still waiting for someone to confirm it.
+	"corroborated": {"confirmed", "rejected", "proposed"},
+	"confirmed":    {},
+	"rejected":     {},
 }
 
 func isValidTransition(from, to string) bool {
@@ -389,7 +391,9 @@ func (b *Brain) UpdateHypothesisStatus(ctx context.Context, id int64, status str
 		return nil, err
 	}
 
-	if !isValidTransition(current.Status, status) {
+	// corroborated is a verdict of the evidence check, not something a caller
+	// can declare; see corroborateHypothesis.
+	if status == "corroborated" || !isValidTransition(current.Status, status) {
 		return nil, fmt.Errorf("%w: %s → %s", ErrInvalidHypothesisTransition, current.Status, status)
 	}
 
@@ -567,6 +571,35 @@ func (b *Brain) ConfirmHypothesis(ctx context.Context, id int64) (*models.Hypoth
 	return &h, &f, nil
 }
 
+// corroborateHypothesis records that the evidence check found strong support for
+// a belief under test. No fact comes out of it: that takes ConfirmHypothesis.
+func (b *Brain) corroborateHypothesis(ctx context.Context, h *models.Hypothesis, confidence float32, factIDs []int64, reason string) error {
+	tag, err := b.pool.Exec(ctx,
+		`UPDATE hypotheses
+		    SET status = 'corroborated', confidence = $2, updated_at = now(),
+		        supported_by = ARRAY(SELECT DISTINCT unnest(supported_by || $3::bigint[]))
+		  WHERE id = $1 AND status = 'testing'`,
+		h.ID, confidence, factIDs,
+	)
+	if err != nil {
+		return fmt.Errorf("corroborate hypothesis: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("%w: only a hypothesis under test can be corroborated", ErrInvalidHypothesisTransition)
+	}
+	return recordHypothesisEvent(ctx, b.pool, hypothesisEvent{
+		HypothesisID:   h.ID,
+		NamespaceID:    h.NamespaceID,
+		Event:          HypothesisEventCorroborated,
+		StatusFrom:     strPtr(h.Status),
+		StatusTo:       "corroborated",
+		ConfidenceFrom: &h.Confidence,
+		ConfidenceTo:   &confidence,
+		Reason:         strPtr(reason),
+		Detail:         map[string]any{"fact_ids": factIDs},
+	})
+}
+
 // RejectHypothesis rejects a hypothesis with a reason.
 func (b *Brain) RejectHypothesis(ctx context.Context, id int64, reason string) (*models.Hypothesis, error) {
 	current, err := b.GetHypothesis(ctx, id)
@@ -615,7 +648,7 @@ func (b *Brain) RejectHypothesis(ctx context.Context, id int64, reason string) (
 }
 
 // RefineHypothesis updates content/plan/confidence and resets status to proposed.
-// Only allowed from testing status.
+// Only allowed from testing or corroborated status: the new wording is untested.
 func (b *Brain) RefineHypothesis(ctx context.Context, id int64, content, verificationPlan string, confidence float32) (*models.Hypothesis, error) {
 	current, err := b.GetHypothesis(ctx, id)
 	if err != nil {
@@ -623,7 +656,7 @@ func (b *Brain) RefineHypothesis(ctx context.Context, id int64, content, verific
 	}
 
 	if !isValidTransition(current.Status, "proposed") {
-		return nil, fmt.Errorf("%w: can only refine from testing status, current: %s", ErrInvalidHypothesisTransition, current.Status)
+		return nil, fmt.Errorf("%w: can only refine from testing or corroborated status, current: %s", ErrInvalidHypothesisTransition, current.Status)
 	}
 
 	if content == "" {

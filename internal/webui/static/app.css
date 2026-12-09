@@ -303,7 +303,7 @@ td.nsname { padding-left: calc(var(--depth, 0) * 18px); }
 .badge.completed { --badge-c: var(--blue); }
 .badge.abandoned, .badge.rejected { --badge-c: var(--red); }
 .badge.pending, .badge.proposed { --badge-c: var(--yellow); }
-.badge.testing { --badge-c: var(--blue); }
+.badge.testing, .badge.corroborated { --badge-c: var(--blue); }
 .badge.running { --badge-c: var(--green); }
 .badge.running::before { animation: livepulse 1.4s ease-in-out infinite; }
 @keyframes livepulse { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }

@@ -1067,7 +1067,8 @@ CALL THIS WHEN:
 STATUS FILTERS:
 - "proposed": New hypotheses that haven't been tested yet — start here
 - "testing": Hypotheses currently being investigated — check for new evidence
-- "confirmed": Verified hypotheses (these also have an associated fact)
+- "corroborated": Strong support in the evidence, but nobody has confirmed it. Not a fact.
+- "confirmed": Explicitly confirmed by a user or agent (these also have an associated fact)
 - "rejected": Disproven hypotheses (kept to prevent re-proposing)
 
 DO NOT CALL THIS WHEN:
@@ -1077,40 +1078,42 @@ DO NOT CALL THIS WHEN:
 WHAT TO DO WITH RESULTS:
 - proposed → consider testing it, look for confirming/denying evidence
 - testing → look for new evidence since last check, confirm or reject when ready
+- corroborated → ask the user, or confirm or reject it when you have verified it yourself. Never present it as established
 - confirmed → the fact is already in the knowledge base, no action needed
 - rejected → note the rejection reason, do not re-propose the same hypothesis
 
 WHERE THEY COME FROM:
 - method "asserted": a client or a human proposed it
 - method "counter": the critic model argued the other side of another hypothesis (counter_of points at it)
-- method "inferred": the consolidator proposed it on its own from the facts it had just written. These are never auto-confirmed — only a human confirms them — so treat an inferred hypothesis as a question the memory raised, not as something it believes.
+- method "inferred": the consolidator proposed it on its own from the facts it had just written. Treat an inferred hypothesis as a question the memory raised, not as something it believes.
 
 COST OF NOT CALLING: Uncertainties persist indefinitely. You operate on assumptions without verification. Confirmed hypotheses don't become facts. Rejected hypotheses get re-proposed.
 {{end}}
 
 
 {{define "list_hypotheses_status"}}
-Filter by status: "proposed", "testing", "confirmed", or "rejected". Empty returns all.
+Filter by status: "proposed", "testing", "corroborated", "confirmed", or "rejected". Empty returns all.
 {{end}}
 
 
 {{define "list_hypothesis_events_description"}}
 Lists the hypothesis log — an append-only history of every hypothesis, including the ones that were rejected or deleted and therefore no longer appear in list_hypotheses.
 
-Each entry answers: what happened (proposed, testing, evidence, refined, confirmed, rejected, deleted), who did it (the token, "consolidator" for the background sweep, or "system"), which state it came from and went to, how confidence moved, and why — the rejection reason or the reasoning behind an auto-decision.
+Each entry answers: what happened (proposed, testing, evidence, refined, corroborated, confirmed, rejected, deleted), who did it (the token, "consolidator" for the background sweep, or "system"), which state it came from and went to, how confidence moved, and why — the rejection reason or the reasoning behind an auto-decision.
 
 CALL THIS WHEN:
 - The user asks what happened to a hypothesis, or why one was rejected
 - A hypothesis looks different from what you remember and you want to know why
 - You need to check whether anything was ever proposed at all: an empty list here means nothing has been created yet, which is different from "nothing is open"
-- You are auditing an auto-confirm or auto-reject and need the evidence behind it
+- You are auditing a corroboration or auto-reject and need the evidence behind it
 
 READING IT:
 - "proposed" → an agent or a human asserted the belief
 - "counter" → an independent model was asked for the case against it; counter_id points at the resulting hypothesis
 - "testing" → it moved into investigation, usually by the consolidator
 - "evidence" → confidence shifted after a batch of facts was weighed (detail has the verdict and the LLM confidence)
-- "confirmed" → it became a fact; fact_id points at the row in facts
+- "corroborated" → the consolidator found strong support; no fact was made
+- "confirmed" → someone confirmed it (actor says who) and it became a fact; fact_id points at the row in facts. Older entries with actor "consolidator" were confirmed automatically
 - "rejected" → reason says why
 - "refined" → content, plan or confidence was rewritten and it went back to proposed
 - "deleted" → soft-deleted; the history stays
@@ -1154,7 +1157,8 @@ The response contains both the hypothesis and a counter_hypothesis: a second mod
 was asked to argue the opposite case and to describe a test that separates the two.
 Read it. If the counter is plausible, the belief is not settled — test both, and
 expect the log to show which one survived. The counter is a separate hypothesis
-with counter_of set; it is never auto-confirmed on the strength of the same facts.
+with counter_of set. The background evidence check never confirms either one: at
+most one of the pair becomes "corroborated".
 
 WHAT GOOD INPUT LOOKS LIKE:
 - content: "The team has adopted TypeScript as their primary language"
@@ -1206,7 +1210,8 @@ When you confirm a hypothesis:
 2. A new Fact is automatically created from the hypothesis content (with embedding)
 3. The hypothesis links to the new fact via confirmed_fact_id
 
-This is the full lifecycle: hypothesis → confirmed → fact.
+This is the full lifecycle: proposed → testing → corroborated → confirmed → fact.
+Only this call makes a fact; the background evidence check stops at corroborated.
 
 CALL THIS WHEN:
 - New evidence confirms the hypothesis
@@ -1214,7 +1219,7 @@ CALL THIS WHEN:
 - You observe the predicted confirming evidence
 
 BEFORE CALLING:
-1. Call list_hypotheses(status="testing") to see what's being tested
+1. Call list_hypotheses(status="corroborated") and list_hypotheses(status="testing") to see what's waiting
 2. Verify you have sufficient evidence to confirm
 3. Be as certain as you would be when stating a fact
 

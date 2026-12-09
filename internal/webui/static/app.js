@@ -988,15 +988,15 @@ async function renderOverview() {
   // a capped page: the old cards silently said "1000" once a list grew past the
   // API's page size.
   const countOf = async (res, extra) => (await apiPage(`/${res}` + nsQS('&limit=1' + (extra || '')))).total;
-  const [episodes, facts, activeGoals, mental, proposed, testing, cons, fails, recent, backlog] = await Promise.all([
+  const [episodes, facts, activeGoals, mental, proposed, testing, corroborated, cons, fails, recent, backlog] = await Promise.all([
     countOf('episodes'), countOf('facts'), countOf('goals', '&status=active'),
     countOf('mental-models'),
-    countOf('hypotheses', '&status=proposed'), countOf('hypotheses', '&status=testing'),
+    countOf('hypotheses', '&status=proposed'), countOf('hypotheses', '&status=testing'), countOf('hypotheses', '&status=corroborated'),
     countOf('contradictions'), countOf('failures'),
     apiPage('/facts' + qs(0)), api('/consolidation' + nsQS('')),
   ]);
   const num = v => (v === null || v === undefined) ? '-' : Number(v).toLocaleString();
-  const hypo = (proposed === null || testing === null) ? null : proposed + testing;
+  const hypo = (proposed === null || testing === null || corroborated === null) ? null : proposed + testing + corroborated;
   const pending = backlog.pending_episodes || 0;
   const backlogLine = `Last consolidation <b>${ago(backlog.last_run)}</b> · ` + (pending
     ? `<b>${pending}</b> episode${pending === 1 ? '' : 's'} waiting for extraction`
@@ -1676,7 +1676,7 @@ async function renderHypotheses() {
       counters = new Map(pageItems.filter(h => h.counter_of).map(h => [h.counter_of, h]));
     },
     row: h => `<tr class="rowlink" onclick="pickRow('hypotheses', ${h.id}, this)">
-      <td class="wrap"><span class="mono">#${h.id}</span> ${esc(h.content)}${h.method === 'inferred' ? ' <span class="badge pending" title="Proposed by the consolidator itself; only a human confirms it.">inferred</span>' : ''}${h.counter_of ? ` <span class="muted">(counter of #${h.counter_of})</span>` : counterTag(h)}${h.support_facts > 0 && h.support_episodes <= 1 ? ' <span class="badge pending" title="Only one conversation backs this belief so far.">single source</span>' : ''}</td>
+      <td class="wrap"><span class="mono">#${h.id}</span> ${esc(h.content)}${h.method === 'inferred' ? ' <span class="badge pending" title="Proposed by the consolidator itself.">inferred</span>' : ''}${h.counter_of ? ` <span class="muted">(counter of #${h.counter_of})</span>` : counterTag(h)}${h.status === 'corroborated' ? ' <span class="badge corroborated" title="Strong support in the evidence, not confirmed yet.">corroborated</span>' : ''}${h.support_facts > 0 && h.support_episodes <= 1 ? ' <span class="badge pending" title="Only one conversation backs this belief so far.">single source</span>' : ''}</td>
       <td class="row-actions">
         ${h.status === 'confirmed' || h.status === 'rejected' ? '' : `<button onclick="event.stopPropagation();hypoConfirm(${h.id})">confirm</button>
         <button onclick="event.stopPropagation();hypoReject(${h.id})">reject</button>`}
@@ -2464,7 +2464,7 @@ async function renderLifecycle() {
 async function renderHypothesisLog() {
   const events = await apiList('/hypothesis-events' + nsQS('&limit=200'));
   const tone = { proposed: 'proposed', testing: 'testing', evidence: 'pending', refined: 'pending',
-    counter: 'pending', confirmed: 'confirmed', rejected: 'rejected', deleted: 'abandoned' };
+    counter: 'pending', corroborated: 'corroborated', confirmed: 'confirmed', rejected: 'rejected', deleted: 'abandoned' };
   const num = v => Number(v).toFixed(2);
   const conf = ev => {
     if (ev.confidence_from == null && ev.confidence_to == null) return '<span class="muted">-</span>';
@@ -2741,11 +2741,11 @@ async function renderRuns() {
   const hyp = r => {
     const bits = [];
     if (r.hypotheses_proposed) bits.push('+' + r.hypotheses_proposed);
-    if (r.hypotheses_auto_confirmed) bits.push('confirmed ' + r.hypotheses_auto_confirmed);
+    if (r.hypotheses_auto_confirmed) bits.push('corroborated ' + r.hypotheses_auto_confirmed);
     if (r.hypotheses_auto_rejected) bits.push('rejected ' + r.hypotheses_auto_rejected);
     if (r.hypotheses_updated) bits.push('~' + r.hypotheses_updated);
     if (!bits.length) return '<span class="muted">-</span>';
-    return `<span class="mono" title="proposed / auto-confirmed / auto-rejected / confidence updated">${bits.join(' ')}</span>`;
+    return `<span class="mono" title="proposed / corroborated / auto-rejected / confidence updated">${bits.join(' ')}</span>`;
   };
   // A stage that stopped moving is invisible in the run list: a failing batch
   // shows one error line per run, and every fact behind it is skipped in silence.

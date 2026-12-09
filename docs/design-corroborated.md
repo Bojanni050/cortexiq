@@ -1,6 +1,7 @@
 # Voorstel: `corroborated` naast `confirmed`
 
-Status: voorstel, 2026-12-09. Nog niets gebouwd.
+Status: gebouwd op 2026-12-09, volgens de adviezen onderaan. Eén afwijking: geen
+kolom `corroborated_at`, het logboek bewaart het moment al.
 
 ## Probleem
 

@@ -64,7 +64,7 @@ func (b *Brain) matchHypotheses(ctx context.Context, nsIDs []int64, question str
 		       confirmed_fact_id, rejection_reason, source_fact_ids, tested_at, confirmed_at, rejected_at,
 		       created_at, updated_at, deleted_at, counter_of, supported_by
 		FROM hypotheses
-		WHERE namespace_id = ANY($1) AND status IN ('proposed', 'testing') AND deleted_at IS NULL
+		WHERE namespace_id = ANY($1) AND status IN ('proposed', 'testing', 'corroborated') AND deleted_at IS NULL
 		ORDER BY confidence DESC, id DESC
 		LIMIT $2`, nsIDs, matchHypothesisScan)
 	if err != nil {

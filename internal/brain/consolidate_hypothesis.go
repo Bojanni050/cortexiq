@@ -9,7 +9,7 @@ import (
 	"github.com/Bojanni050/cortexiq/internal/models"
 )
 
-func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, cp *models.ConsolidationProgress) (autoConfirmed, autoRejected, updated, llmCalls int, errs []string) {
+func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, cp *models.ConsolidationProgress) (corroborated, autoRejected, updated, llmCalls int, errs []string) {
 	// Everything below is the sweep's own doing, so the log names it as such
 	// instead of falling back to whatever principal the scheduler ran under.
 	ctx = WithActor(ctx, ActorConsolidator)
@@ -18,7 +18,7 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 		`SELECT id, namespace_id, content, confidence, status, verification_plan, method,
 		 confirmed_fact_id, rejection_reason, source_fact_ids, tested_at, confirmed_at, rejected_at,
 			 created_at, updated_at, deleted_at, counter_of, supported_by
-		 FROM hypotheses WHERE namespace_id = $1 AND status IN ('proposed', 'testing') AND deleted_at IS NULL`,
+		 FROM hypotheses WHERE namespace_id = $1 AND status IN ('proposed', 'testing', 'corroborated') AND deleted_at IS NULL`,
 		nsID,
 	)
 	if err != nil {
@@ -82,43 +82,31 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 		}
 
 		switch {
-		case r.Verdict == "supports" && r.Confidence >= b.config.HypothesisAutoConfirmThreshold:
-			switch hyp.Status {
-			case "proposed":
-				_, statusErr := b.UpdateHypothesisStatus(ctx, r.HypothesisID, "testing")
-				if statusErr != nil {
-					errs = append(errs, fmt.Sprintf("auto-transition hypothesis %d to testing: %v", r.HypothesisID, statusErr))
-					continue
-				}
-				updated++
-			case "testing":
-				// A belief a model came up with, whether inferred from facts or
-				// argued as a counter, must never be confirmed by the consolidator:
-				// that is memory voting for its own guess with the evidence that
-				// produced it. It waits for a human or an agent to confirm it
-				// explicitly.
-				if hyp.Method == MethodInferred || hyp.Method == MethodCounter {
-					log.Printf("hypothesis %d: not auto-confirming a %s hypothesis", r.HypothesisID, hyp.Method)
-					continue
-				}
-				// A belief and the case against it must never both become facts on
-				// the same batch of evidence: that is not a conclusion, it is a
-				// contradiction the memory would store twice. When the counterpart
-				// is already confirmed, this one waits for a human.
-				if counterpartConfirmed, pairErr := b.counterpartIsConfirmed(ctx, hyp); pairErr != nil {
-					errs = append(errs, fmt.Sprintf("check counterpart of hypothesis %d: %v", r.HypothesisID, pairErr))
-					continue
-				} else if counterpartConfirmed {
-					log.Printf("hypothesis %d: not auto-confirming, its counterpart is already a fact", r.HypothesisID)
-					continue
-				}
-				_, _, confirmErr := b.ConfirmHypothesis(ctx, r.HypothesisID)
-				if confirmErr != nil {
-					errs = append(errs, fmt.Sprintf("auto-confirm hypothesis %d: %v", r.HypothesisID, confirmErr))
-					continue
-				}
-				autoConfirmed++
+		case r.Verdict == "supports" && r.Confidence >= b.config.HypothesisAutoConfirmThreshold && hyp.Status == "proposed":
+			if _, statusErr := b.UpdateHypothesisStatus(ctx, r.HypothesisID, "testing"); statusErr != nil {
+				errs = append(errs, fmt.Sprintf("auto-transition hypothesis %d to testing: %v", r.HypothesisID, statusErr))
+				continue
 			}
+			updated++
+
+		// The consolidator stops at corroborated, whoever proposed the belief:
+		// only an explicit confirmation turns it into a fact.
+		case r.Verdict == "supports" && r.Confidence >= b.config.HypothesisAutoConfirmThreshold && hyp.Status == "testing":
+			// A belief and the case against it must never both come out on top
+			// of the same batch of evidence. When the counterpart already has,
+			// this one stays under test.
+			if settled, pairErr := b.counterpartIsSupported(ctx, hyp); pairErr != nil {
+				errs = append(errs, fmt.Sprintf("check counterpart of hypothesis %d: %v", r.HypothesisID, pairErr))
+				continue
+			} else if settled {
+				log.Printf("hypothesis %d: not corroborating, its counterpart already is", r.HypothesisID)
+				continue
+			}
+			if err := b.corroborateHypothesis(ctx, hyp, r.NewConfidence, factIDsOf(facts), r.Reasoning); err != nil {
+				errs = append(errs, fmt.Sprintf("corroborate hypothesis %d: %v", r.HypothesisID, err))
+				continue
+			}
+			corroborated++
 
 		case r.Verdict == "contradicts" && r.Confidence >= b.config.HypothesisAutoRejectThreshold:
 			reason := r.Reasoning

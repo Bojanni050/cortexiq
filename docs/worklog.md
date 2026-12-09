@@ -218,3 +218,8 @@
 ## 2026-12-09 — Voorstel voor status `corroborated`
 - Nieuw `docs/design-corroborated.md`: de consolidator zet voortaan `corroborated` (geen fact), `confirmed` blijft voor een expliciete bevestiging. Nog geen besluit, geen code gewijzigd.
 - Productie (alleen gelezen): 0 bevestigde hypothesen, dus geen datamigratie nodig; ruim 150 staan open.
+
+## 2026-12-09 — Status `corroborated`: de consolidator bevestigt niets meer
+- Migratie `00065`: nieuwe hypothesestatus `corroborated`. De consolidator zet die bij sterke steun, voor elke `method`, zonder fact. `confirmed` (en dus een fact) alleen via een expliciete bevestiging. Latere tegenspraak kan een `corroborated` hypothese nog afwijzen.
+- Meegenomen in `reflect` (als ondersteund, niet vastgesteld), de limiet voor `inferred`, het dashboard, de MCP-teksten en de README. De namen `..._AUTO_CONFIRM_THRESHOLD` en `hypotheses_auto_confirmed` blijven en tellen nu `corroborated`.
+- Getest: `go vet ./...`, `go test` voor `brain`, `webui`, `cmd/cli`, `db`; de integratietests draaien in CI. Het dashboard is niet in de browser bekeken. Nog niet uitgerold.

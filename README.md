@@ -634,7 +634,7 @@ A 9-stage consolidation pipeline turns raw observations into structured knowledg
 
 A hypothesis is only worth keeping if something could contradict it. So every new hypothesis is also handed to a second model — the **critic** — which has to argue the other side: the belief that would be true *instead*, plus a test whose outcome differs depending on which of the two holds. The result is stored as a linked hypothesis (`counter_of`), not as a note, so both sides are tested against the same evidence by the same pipeline.
 
-Point the critic at a different model than the reasoner (`CORTEXIQ_CRITIC_MODEL`, or the Critic row under Settings → Models). A model asked to attack a claim it just produced usually defends it, so with no critic configured the reasoner is reused and the hypothesis log records `independent=false` — the argument still happens, it just is not a check. When both sides of a pair would be auto-confirmed on the same batch of evidence, the second one is held back for a human instead: memory should not file a belief and its negation as two facts.
+Point the critic at a different model than the reasoner (`CORTEXIQ_CRITIC_MODEL`, or the Critic row under Settings → Models). A model asked to attack a claim it just produced usually defends it, so with no critic configured the reasoner is reused and the hypothesis log records `independent=false` — the argument still happens, it just is not a check. When both sides of a pair find support, only the first becomes `corroborated`; the other stays under test.
 
 Everything either side does lands in the hypothesis log (`Hypothesis log` in the dashboard, `list_hypothesis_events` over MCP), with the actor, the state change and the reasoning.
 
@@ -642,7 +642,7 @@ Everything either side does lands in the hypothesis log (`Hypothesis log` in the
 
 Left alone, the hypothesis table stays empty: nothing in the pipeline invents beliefs, and a client that never calls `create_hypothesis` never fills it. With `CORTEXIQ_HYPOTHESIS_AUTO_PROPOSE=true` the consolidator takes the facts it just wrote and asks the reasoner whether any of them imply something testable — "this keeps happening", "A is causing B", "this will break again" — and stores at most `CORTEXIQ_HYPOTHESIS_MAX_PROPOSALS` (default 2) of them per namespace per run as a hypothesis with `method='inferred'`.
 
-Two things keep that from becoming a machine that talks itself into things. An inferred hypothesis is **never auto-confirmed** (nor is a counter-hypothesis): it can be tested, refined and auto-rejected, but only a human confirms it, because the evidence that produced the guess is not evidence for it. And each one is handed to the critic like any other hypothesis, so memory's own guess immediately gets an opposing case. The log shows every step with actor `consolidator`, so an inferred belief is always distinguishable from one an agent asserted.
+Two things keep that from becoming a machine that talks itself into things. The consolidator **never confirms a hypothesis**: strong support makes it `corroborated`, which is not a fact. Only an explicit confirmation by a user or agent turns it into one, and later evidence can still reject it. And each one is handed to the critic like any other hypothesis, so memory's own guess immediately gets an opposing case. The log shows every step with actor `consolidator`, so an inferred belief is always distinguishable from one an agent asserted.
 
 ### Open hypotheses in reflect
 
