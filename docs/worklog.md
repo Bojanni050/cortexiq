@@ -271,3 +271,7 @@
 - Release op `dac824b` na groene CI. Op de server `CORTEXIQ_HYPOTHESIS_LAPSE_DAYS=30` in `.env` en de regel in `docker-compose.prod.yml` (back-ups `*.bak-prelapse-20261209T215750Z`).
 - Uitgerold met `cortexiq-deploy 0.1.120` (databaseback-up `cortexiq-20261209T215759Z.dump` geverifieerd), schema 66, `/healthz` en `/ui/` 200, 0 restarts, 0 fouten.
 - Eerste vervalronde 22:03 UTC: **71 vervallen** (49 `inferred`, 22 `counter`), alle 71 met reden in het logboek. Nog 86 open.
+
+## 2026-12-09 — Het verschil tussen 72 en 71 nagekeken
+- Hypothese #43 (`inferred`, `testing`): laatste event daarvoor 2026-11-07, nieuw `evidence`-event op 2026-12-09 21:09 UTC (zekerheid 0,50 → 0,55). Dat valt tussen de telling van 72 (kort na 20:38) en de proef met 71 (21:52).
+- In `docs/design-lapse.md` genoteerd hoe de uitzondering voor `corroborated` later op echte data gecontroleerd wordt.

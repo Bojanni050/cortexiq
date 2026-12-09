@@ -116,3 +116,11 @@ dat aantal gezakt zijn. Het precieze getal schuift met de dag mee.
    **Advies: meebouwen**, anders is vervallen in de praktijk hetzelfde als
    afwijzen.
 3. Drempel van 30 dagen? **Advies: ja**, per omgeving aanpasbaar.
+
+## Nog te bewijzen op echte data
+
+Dat `corroborated` niet vervalt, is getest in CI en op een kopie met
+nagemaakte gevallen; op productie bestond de status bij de uitrol niet. Controle
+bij de eerste echte: nadat ze 30 dagen zonder event is gebleven, staat ze nog op
+`corroborated` en is "Waiting for you" niet door een vervalronde gezakt. Eerder
+bewijst het niets, want tot dan zou ze ook zonder de uitzondering blijven staan.
