@@ -210,3 +210,7 @@
 - De consolidator sloot alleen `inferred` uit van automatisch bevestigen; een `counter`, ook bedacht door een model, kon zo een fact worden. Beide wachten nu op een mens of agent. Automatisch afwijzen blijft.
 - Test `TestIntegrationModelMadeHypothesesAreNotAutoConfirmed` (met `asserted` als controle). README en `.env.example` bijgewerkt.
 - Getest: `go vet` en `go test` voor `brain` en `cmd/cli`; de integratietest draait alleen in CI. Nog niet uitgerold.
+
+## 2026-12-09 — v0.1.117 uitgerold
+- Release op `7eeb104` na groene CI: de refine-fix en het niet meer automatisch bevestigen van tegenhypothesen. Geen migratie of configuratiewijziging.
+- Uitgerold met `cortexiq-deploy 0.1.117` (back-up `cortexiq-20261209T193824Z.dump` geverifieerd). Versie v0.1.117/7eeb104, `/healthz` en `/ui/` 200, 0 restarts, 0 fouten in de logs. Verfijnen is niet op productie uitgeprobeerd.
