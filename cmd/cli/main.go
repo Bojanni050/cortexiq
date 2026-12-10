@@ -841,7 +841,7 @@ func main() {
 							// discovers a flag that only refuses.
 							&cli.StringFlag{Name: "namespace", Hidden: true, Usage: "Removed: a token is per app, a namespace is per project"},
 							&cli.StringFlag{Name: "scope", Value: "rw", Usage: "rw (read-write) or ro (read-only)"},
-							&cli.StringFlag{Name: "memoryspace", Usage: "Memoryspace the token belongs to (default: the default one)"},
+							&cli.StringSliceFlag{Name: "memoryspace", Usage: "Memoryspace the token may use (repeatable; the first is used when a call names none)"},
 						},
 						Action: tokenNewCmd,
 					},

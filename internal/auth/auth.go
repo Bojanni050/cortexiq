@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/Bojanni050/cortexiq/internal/memoryspace"
@@ -24,6 +25,9 @@ type Token struct {
 	// Memoryspace is the memoryspace the token belongs to. Empty is the default
 	// one.
 	Memoryspace string `json:"memoryspace,omitempty"`
+	// Memoryspaces, instead of Memoryspace, lets one token use several. The
+	// first is where a call goes that names none.
+	Memoryspaces []string `json:"memoryspaces,omitempty"`
 	// LegacyNamespaces parses the removed namespace allowlist, which is no
 	// longer enforced. It is kept so start-up can point at a config that still
 	// carries it instead of dropping the restriction silently. Omitted from
@@ -74,11 +78,9 @@ func ParseSet(spec, fallback string) (*Set, error) {
 		default:
 			return nil, fmt.Errorf("token %d (%q) has invalid scope %q (want rw or ro)", i, t.Name, t.Scope)
 		}
-		space, err := memoryspace.Normalize(t.Memoryspace)
-		if err != nil {
+		if err := tokens[i].normalizeMemoryspaces(); err != nil {
 			return nil, fmt.Errorf("token %d (%q): %w", i, t.Name, err)
 		}
-		tokens[i].Memoryspace = space
 		if len(t.LegacyNamespaces) > 0 {
 			name := t.Name
 			if name == "" {
@@ -93,9 +95,32 @@ func ParseSet(spec, fallback string) (*Set, error) {
 // Enabled reports whether any token is configured.
 func (s *Set) Enabled() bool { return s != nil && len(s.tokens) > 0 }
 
+// normalizeMemoryspaces leaves Memoryspaces holding every memoryspace the token
+// may use, and Memoryspace the first of them.
+func (t *Token) normalizeMemoryspaces() error {
+	names := t.Memoryspaces
+	if len(names) == 0 {
+		names = []string{t.Memoryspace}
+	} else if t.Memoryspace != "" {
+		return fmt.Errorf(`set "memoryspace" or "memoryspaces", not both`)
+	}
+	var out []string
+	for _, name := range names {
+		space, err := memoryspace.Normalize(name)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(out, space) {
+			out = append(out, space)
+		}
+	}
+	t.Memoryspace, t.Memoryspaces = out[0], out
+	return nil
+}
+
 // Principal is the caller a request with this token acts as.
 func (t Token) Principal() scope.Principal {
-	return scope.Principal{Name: t.Name, ReadOnly: t.Scope == "ro", Memoryspace: t.Memoryspace}
+	return scope.Principal{Name: t.Name, ReadOnly: t.Scope == "ro", Memoryspace: t.Memoryspace, Memoryspaces: t.Memoryspaces}
 }
 
 // Secret returns one configured token secret and true when a token is set,

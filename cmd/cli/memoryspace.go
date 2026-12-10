@@ -138,10 +138,10 @@ func memoryspaceAPI(ui webui.Handler, child *bootstrap.Context) http.Handler {
 	return withoutShared(ui.API())
 }
 
-// memoryspaceMCP is an MCP server of its own for one memoryspace: its tools hold
+// transports is an MCP server of its own for one memoryspace: its tools hold
 // that brain only, and its sessions are unknown to the other servers.
-func memoryspaceMCP(child *bootstrap.Context) http.Handler {
-	mcpServer := newMCPServer(child)
+func (c *memoryspaceChooser) transports(child *bootstrap.Context) http.Handler {
+	mcpServer := newMCPServer(child, c)
 	sse := server.NewSSEServer(mcpServer, server.WithKeepAliveInterval(mcpKeepAliveInterval))
 	streamable := server.NewStreamableHTTPServer(mcpServer, server.WithHeartbeatInterval(mcpKeepAliveInterval))
 	return withoutShared(mcpHandler(sse, streamable, nil))

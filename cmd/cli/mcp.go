@@ -178,20 +178,31 @@ func namespacePaths(bc *bootstrap.Context) server.ToolHandlerMiddleware {
 	}
 }
 
-func newMCPServer(bc *bootstrap.Context) *server.MCPServer {
+// newMCPServer builds the server of one memoryspace. With a chooser, a token
+// that may use several memoryspaces picks one per call.
+func newMCPServer(bc *bootstrap.Context, choose ...*memoryspaceChooser) *server.MCPServer {
 	// WithInstructions is the field a client puts in front of the model on
 	// initialize; WithDescription only labels the server. Both carry the same
 	// text on purpose: the Prime Directive ("store without waiting to be asked")
 	// only ever reaches the model through instructions, and a server that merely
 	// describes itself gets a client that waits to be asked.
 	primeDirective := render("server_description")
-	mcpServer := server.NewMCPServer("cortexiq", "0.3.0",
+	options := []server.ServerOption{
 		server.WithToolCapabilities(true),
 		server.WithInstructions(primeDirective),
 		server.WithDescription(primeDirective),
 		server.WithToolHandlerMiddleware(toolErrorResult),
-		server.WithToolHandlerMiddleware(namespacePaths(bc)),
-	)
+	}
+	// Before namespacePaths: a call that goes to another memoryspace must get
+	// its paths from that one.
+	for _, c := range choose {
+		options = append(options,
+			server.WithToolHandlerMiddleware(c.dispatch),
+			server.WithToolFilter(offerMemoryspaces),
+		)
+	}
+	options = append(options, server.WithToolHandlerMiddleware(namespacePaths(bc)))
+	mcpServer := server.NewMCPServer("cortexiq", "0.3.0", options...)
 	registerMCPMemoryTools(mcpServer, bc)
 	registerMCPMentalModelTools(mcpServer, bc)
 	registerMCPReasoningTools(mcpServer, bc)
@@ -317,7 +328,8 @@ func mcpServeCmd(ctx context.Context, cmd *cli.Command) error {
 	bc := getBootstrap(cmd)
 	// Fetch the embedding model now, so the first recall after a restart is warm.
 	bc.WarmEmbedder(ctx)
-	mcpServer := newMCPServer(bc)
+	choose := newMemoryspaceChooser(bc)
+	mcpServer := newMCPServer(bc, choose)
 
 	host := cmd.String("host")
 	port := cmd.String("port")
@@ -353,7 +365,7 @@ func mcpServeCmd(ctx context.Context, cmd *cli.Command) error {
 	if bc.OAuth.Enabled() {
 		insufficient = bc.OAuth.InsufficientScopeChallenge()
 	}
-	transports := byMemoryspace(bc, mcpHandler(sseServer, streamableServer, bc.OAuth), memoryspaceMCP)
+	transports := byMemoryspace(bc, mcpHandler(sseServer, streamableServer, bc.OAuth), choose.transports)
 	httpSrv.Handler = bc.OAuth.RequireMCP(bc.Auth, readOnlyMCP(insufficient, transports))
 	if !bc.Auth.Enabled() && !bc.OAuth.Enabled() {
 		log.Println("WARNING: no API token and no OAuth issuer configured; the MCP server is unauthenticated")

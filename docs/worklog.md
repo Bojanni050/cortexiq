@@ -305,3 +305,8 @@
 - Wachtrij en consolidatie lopen per memoryspace; een nieuwe wordt binnen 30 s opgepakt zonder herstart.
 - Migratie 00067. Alle tests groen tegen Postgres, inclusief een nieuwe scheidingstest (REST en MCP); aanmaken en een uitgestelde write ook met de echte binary geprobeerd.
 - Open: back-upscript dekt alleen de hoofddatabase; `delete` en dashboardkeuze nog niet gebouwd. Niet uitgerold.
+
+## 2026-12-10 — Eén MCP-verbinding, meerdere memoryspaces
+- Token met `"memoryspaces": [...]` (of `token new --memoryspace a --memoryspace b`); elke MCP-tool krijgt dan het veld `memoryspace`. Reden: bij Hindsight kies je de bank binnen één verbinding.
+- Schrijven zonder keuze wordt geweigerd; een memoryspace buiten de lijst ook. Eén aanroep raakt precies één memoryspace.
+- Alle tests groen tegen Postgres, inclusief lezen, schrijven en weigeren met zo'n token.

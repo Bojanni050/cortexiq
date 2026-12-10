@@ -11,9 +11,12 @@ import (
 type Principal struct {
 	Name     string
 	ReadOnly bool
-	// Memoryspace is the one memoryspace this caller can reach; "" is the
-	// default one. It comes from the token, never from the request.
+	// Memoryspace is the memoryspace a call goes to when it names none; "" is
+	// the default one. It comes from the token, never from the request.
 	Memoryspace string
+	// Memoryspaces is every memoryspace the token may use, Memoryspace
+	// included. An MCP call picks one of them; empty means Memoryspace only.
+	Memoryspaces []string
 }
 
 type ctxKey struct{}

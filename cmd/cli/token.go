@@ -39,9 +39,13 @@ func tokenNewCmd(_ context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("--scope %q: want rw or ro", scope)
 	}
 
-	space, err := memoryspace.Normalize(strings.TrimSpace(cmd.String("memoryspace")))
-	if err != nil {
-		return err
+	var spaces []string
+	for _, v := range cmd.StringSlice("memoryspace") {
+		v = strings.TrimSpace(v)
+		if _, err := memoryspace.Normalize(v); err != nil {
+			return err
+		}
+		spaces = append(spaces, v)
 	}
 
 	secret, err := newTokenSecret()
@@ -49,7 +53,12 @@ func tokenNewCmd(_ context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	entry := auth.Token{Name: name, Secret: secret, Scope: scope, Memoryspace: space}
+	entry := auth.Token{Name: name, Secret: secret, Scope: scope}
+	if len(spaces) == 1 {
+		entry.Memoryspace = spaces[0]
+	} else {
+		entry.Memoryspaces = spaces
+	}
 	line, err := json.Marshal(entry)
 	if err != nil {
 		return err

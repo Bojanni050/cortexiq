@@ -10,6 +10,18 @@ cortexiq token new --name telefoon --memoryspace prive   # regel in CORTEXIQ_API
 cortexiq memoryspace list
 ```
 
+Eén MCP-verbinding voor meerdere memoryspaces:
+
+```bash
+cortexiq token new --name claude --memoryspace default --memoryspace prive
+```
+
+Zo'n token (`"memoryspaces": ["default","prive"]`) krijgt in elke MCP-tool het
+veld `memoryspace`. Lezen zonder keuze gaat naar de eerste uit de lijst;
+schrijven moet de keuze noemen. Eén aanroep raakt altijd precies één
+memoryspace. Een token met één memoryspace ziet het veld niet. De REST-API en
+het dashboard gebruiken altijd de eerste.
+
 Afwijkingen en grenzen van wat nu gebouwd is:
 
 - De registerdatabase is geen aparte database: de lijst staat in een tabel in de
@@ -42,7 +54,10 @@ Geen derde laag.
 
 ## Besluit dat dit voorstelt
 
-**Een memoryspace is een eigen Postgres-database. Een token hoort bij precies één memoryspace.**
+**Een memoryspace is een eigen Postgres-database. Een token noemt welke het mag gebruiken.**
+
+(Eerst was het voorstel precies één per token. Gewijzigd op 2026-12-10: Hindsight
+laat je in één MCP-verbinding de bank kiezen, en dat wil Bo hier ook.)
 
 Daarmee kunnen zoeken, `reflect` en consolidatie niet over de grens heen: de
 andere gegevens staan niet in de database waar ze op werken. Schema en queries
@@ -79,8 +94,8 @@ Nu bouwt `internal/bootstrap/bootstrap.go` één verbinding en één `Brain`.
 
 1. **Kiezen.** Een `Brain` per memoryspace, aangemaakt bij het eerste gebruik.
 2. **Token → memoryspace.** `scope.Principal` krijgt een veld `Memoryspace`. MCP en REST kiezen
-   daarmee de `Brain`. De aanroeper kan de memoryspace niet zelf meegeven: geen
-   parameter in tools of URL.
+   daarmee de `Brain`. Een MCP-aanroep mag kiezen, maar alleen uit wat het token
+   toestaat.
 3. **Achtergrondwerk.** Wachtrij en consolidatie lopen per memoryspace. Fouten in de
    ene memoryspace houden de andere niet op. Het maximum aantal LLM-aanroepen per run
    geldt per memoryspace.
@@ -114,8 +129,10 @@ CortexIQ Hindsight kan vervangen.
 
 ## Wat je ervoor inlevert
 
-- Niet zoeken over memoryspaces heen. Wie twee memoryspaces nodig heeft, heeft twee tokens
-  en twee MCP-verbindingen.
+- Niet zoeken over memoryspaces heen: één aanroep, één memoryspace.
+- Bij een token met meerdere memoryspaces kiest de AI. De grens tussen die twee
+  is dan zo goed als die keuze; wat nooit gemengd mag worden, krijgt een eigen
+  token.
 - Een namespace naar een andere memoryspace verplaatsen vraagt export en import; dat
   bestaat nog niet.
 - Elke memoryspace kost eigen databaseverbindingen. Prima voor tientallen memoryspaces; bij
@@ -132,10 +149,3 @@ die tijd is er één gebruiker, de beheerder, van wie alle memoryspaces zijn.
 - Een token van memoryspace A vindt via MCP en REST niets uit memoryspace B, ook niet op id.
 - Consolidatie van A wijzigt geen enkele rij in B.
 - Na `memoryspace delete` staat er in geen enkele database nog inhoud van die memoryspace.
-
-## Open vragen
-
-1. Gaia leest tijdens de pilot de bestaande memoryspace (alleen lezen). Een eigen memoryspace
-   voor Gaia is pas nuttig als Gaia gaat schrijven. Moet Gaia dan ook de
-   werk-memoryspace kunnen lezen? Dat zijn twee verbindingen; één token voor meerdere
-   memoryspaces verzwakt de grens.

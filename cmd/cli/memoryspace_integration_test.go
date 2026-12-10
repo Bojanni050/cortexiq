@@ -15,6 +15,7 @@ import (
 	"github.com/Bojanni050/cortexiq/internal/bootstrap"
 	"github.com/Bojanni050/cortexiq/internal/memoryspace"
 	"github.com/jackc/pgx/v5"
+	"github.com/mark3labs/mcp-go/server"
 )
 
 // TestMemoryspacesAreSeparateIntegration runs the real server stack over two
@@ -78,7 +79,8 @@ func TestMemoryspacesAreSeparateIntegration(t *testing.T) {
 		"CORTEXIQ_API_TOKENS": `[
 			{"name": "werk", "token": "werk-secret"},
 			{"name": "prive", "token": "prive-secret", "memoryspace": "prive"},
-			{"name": "weg", "token": "weg-secret", "memoryspace": "bestaat-niet"}
+			{"name": "weg", "token": "weg-secret", "memoryspace": "bestaat-niet"},
+			{"name": "beide", "token": "beide-secret", "memoryspaces": ["default", "prive"]}
 		]`,
 	} {
 		t.Setenv(k, v)
@@ -139,20 +141,70 @@ func TestMemoryspacesAreSeparateIntegration(t *testing.T) {
 	check("REST prive", call("prive-secret", http.MethodGet, list, "").Body.String(), "verjaardag", "offerte")
 
 	// The same two over MCP, through the real router.
-	own := mcpHandler(nil, nil, nil)
-	mcpSrv := httptest.NewServer(bc.OAuth.RequireMCP(bc.Auth, byMemoryspace(bc, own, memoryspaceMCP)))
+	choose := newMemoryspaceChooser(bc)
+	own := mcpHandler(nil, server.NewStreamableHTTPServer(newMCPServer(bc, choose)), nil)
+	mcpSrv := httptest.NewServer(bc.OAuth.RequireMCP(bc.Auth, byMemoryspace(bc, own, choose.transports)))
 	t.Cleanup(mcpSrv.Close)
-	privateRecall := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"recall","arguments":{"query":"offerte verjaardag","namespaces":"/"}}}`
 	h := mcpSrv.Config.Handler
-	initialized := postJSON(t, h, "/mcp", "prive-secret", initializeBody())
-	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(privateRecall))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json, text/event-stream")
-	req.Header.Set("Authorization", "Bearer prive-secret")
-	req.Header.Set("Mcp-Session-Id", initialized.Header().Get("Mcp-Session-Id"))
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	check("MCP prive", rec.Body.String(), "verjaardag", "offerte")
+	// rpc opens a session and sends one request on it.
+	rpc := func(token, body string) string {
+		initialized := postJSON(t, h, "/mcp", token, initializeBody())
+		req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Mcp-Session-Id", initialized.Header().Get("Mcp-Session-Id"))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+	tool := func(token, name string, args map[string]string) string {
+		raw, _ := json.Marshal(args)
+		return rpc(token, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"`+name+`","arguments":`+string(raw)+`}}`)
+	}
+	recall := func(token, space string) string {
+		args := map[string]string{"query": "offerte verjaardag", "namespaces": "/"}
+		if space != "" {
+			args["memoryspace"] = space
+		}
+		return tool(token, "recall", args)
+	}
+	check("MCP werk", recall("werk-secret", ""), "offerte", "verjaardag")
+	check("MCP prive", recall("prive-secret", ""), "verjaardag", "offerte")
+
+	// One connection, two memoryspaces: each call reaches only the one it names.
+	check("MCP both, no choice", recall("beide-secret", ""), "offerte", "verjaardag")
+	check("MCP both, default", recall("beide-secret", "default"), "offerte", "verjaardag")
+	check("MCP both, prive", recall("beide-secret", "prive"), "verjaardag", "offerte")
+
+	// A write has to say where it goes, and lands there only.
+	write := map[string]string{"content": "De hond moet maandag naar de dierenarts.", "namespace": "/zelfde/pad"}
+	if got := tool("beide-secret", "remember", write); !strings.Contains(got, "memoryspace is required") {
+		t.Errorf("write without a choice: %s", got)
+	}
+	write["memoryspace"] = "prive"
+	if got := tool("beide-secret", "remember", write); strings.Contains(got, `"isError":true`) {
+		t.Fatalf("write to prive: %s", got)
+	}
+	check("after the write, prive", call("prive-secret", http.MethodGet, list, "").Body.String(), "dierenarts", "offerte")
+	check("after the write, werk", call("werk-secret", http.MethodGet, list, "").Body.String(), "offerte", "dierenarts")
+
+	// A token cannot name its way into a memoryspace it does not have.
+	for token, space := range map[string]string{"prive-secret": "default", "werk-secret": "prive"} {
+		got := recall(token, space)
+		if !strings.Contains(got, `"isError":true`) || strings.Contains(got, "offerte") || strings.Contains(got, "verjaardag") {
+			t.Errorf("%s asking for %s: %s", token, space, got)
+		}
+	}
+
+	// Only a token with a choice is shown one.
+	toolList := `{"jsonrpc":"2.0","id":3,"method":"tools/list"}`
+	if got := rpc("beide-secret", toolList); !strings.Contains(got, `"memoryspace"`) {
+		t.Error("a token with two memoryspaces is not offered the choice")
+	}
+	if got := rpc("werk-secret", toolList); strings.Contains(got, `"memoryspace"`) {
+		t.Error("a token with one memoryspace is offered a choice it does not have")
+	}
 
 	// Shared settings are out of reach, and an unknown memoryspace is refused
 	// instead of answered from the default one.
