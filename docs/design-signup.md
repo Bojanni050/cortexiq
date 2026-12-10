@@ -1,0 +1,78 @@
+# Ontwerp: klanten melden zichzelf aan
+
+Status: voorstel, niets gebouwd (2026-12-10).
+
+Besluit van Bo (2026-12-10): klanten melden zich zelf aan. Zij krijgen geen
+docker-opdrachten en Bo hoeft niets met de hand te doen.
+
+Bouwt voort op [design-banks.md](design-banks.md) (memoryspaces).
+
+## Wat de klant doet
+
+1. Gaat naar de aanmeldpagina en vult een e-mailadres in.
+2. Klikt op de inloglink in de mail.
+3. Heeft een eigen memoryspace.
+4. Maakt in het dashboard een token en plakt de getoonde MCP-config in de eigen
+   AI-client.
+
+## Wat er nu ontbreekt
+
+| Nu | Nodig |
+|---|---|
+| Tokens in `CORTEXIQ_API_TOKENS`, wijzigen vraagt een herstart | tokens in de database |
+| Geen gebruikers | accounts, elk eigenaar van de eigen memoryspaces |
+| Dashboard vraagt een token | inloggen als persoon |
+| Eén beheerderswachtwoord voor OAuth, altijd `default` | OAuth per account en memoryspace |
+| Geen e-mail | inloglinks versturen |
+| LLM-limiet alleen per consolidatierun | verbruikslimiet per account |
+
+## Stappen
+
+Elke stap is los uit te rollen. Aanmelden staat dicht tot en met stap 4.
+
+| Stap | Wat | Klaar als |
+|---|---|---|
+| 1 | Tokens in de database, gehasht. `CORTEXIQ_API_TOKENS` blijft werken. | een nieuw token werkt zonder herstart, een ingetrokken token direct niet meer |
+| 2 | Accounts, inloggen per mail, sessie in het dashboard | account A ziet niets van account B |
+| 3 | Zelf memoryspaces en tokens maken in het dashboard | de vier stappen hierboven werken zonder beheerder |
+| 4 | Limieten per account | een account over de limiet krijgt een duidelijke weigering, de rest merkt niets |
+| 5 | Aanmelden open, achter een schakelaar die standaard uit staat | |
+| 6 | OAuth per account (nodig voor connectors die geen vast token kennen) | |
+| 7 | Account verwijderen, inclusief de memoryspaces | er staat nergens meer inhoud van die klant |
+
+Betalen staat er niet in. Dat is een apart besluit.
+
+## Grenzen die vast moeten staan
+
+- **Beheerder is iets anders dan `default`.** Nu mag elk token van `default` aan
+  providers en modelsleutels (`defaultMemoryspaceOnly` in
+  `cmd/cli/memoryspace.go`). Een klant krijgt nooit een `default`-token en kan
+  geen beheerrechten aanmaken.
+- **Klanten verbruiken Bo's LLM-tegoed.** Daarom komen limieten (stap 4) vóór
+  open aanmelden: maximaal aantal memoryspaces, herinneringen en LLM-aanroepen
+  per account.
+- **Elke aanmelding maakt een database.** De database wordt pas gemaakt na de
+  bevestigde mail, en aanmeldpogingen zijn begrensd per IP en per adres.
+- **Aantal databases.** Elke open memoryspace houdt eigen verbindingen vast. Bij
+  tientallen klanten prima, bij honderden moet er een grens op open verbindingen
+  komen.
+
+## Inloggen
+
+Voorstel: **inloglink per e-mail**, zonder wachtwoorden. Er is dan niets te
+vergeten of te lekken, en er is geen aparte herstelprocedure nodig. Het vraagt
+een SMTP-account; versturen kan met de Go-standaardbibliotheek, dus zonder
+nieuwe dependency.
+
+| Alternatief | Nadeel |
+|---|---|
+| E-mail en wachtwoord | heeft voor herstel alsnog e-mail nodig, plus opslag van wachtwoorden |
+| Inloggen met Google of GitHub | geen mail nodig, maar elke klant moet daar een account hebben |
+
+## Open vragen
+
+1. Hoe loggen klanten in (zie hierboven)?
+2. Welke limieten krijgt een gratis account?
+3. Wordt er betaald, en zo ja wanneer?
+4. Juridisch: klantgegevens opslaan vraagt voorwaarden, een privacyverklaring en
+   een verwerkersovereenkomst.

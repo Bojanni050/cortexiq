@@ -320,3 +320,7 @@
 - Release op `a19096a` na groene CI, daarna `cortexiq-deploy 0.1.122` op `strato-vps` (back-up `cortexiq-20261210T004437Z.dump` geverifieerd).
 - Versie v0.1.122, schema 67, `/healthz` en `/ui/` 200, 0 restarts, 0 fouten in de logs. De nieuwe back-upscripts staan op de server (via de checkout) en `backup-prod.sh` is daar een keer gedraaid.
 - Er is nog geen tweede memoryspace aangemaakt; tokens zijn niet gewijzigd.
+
+## 2026-12-10 — Ontwerp: klanten melden zichzelf aan
+- Besluit van Bo: klanten melden zich zelf aan; een memoryspace aanmaken mag geen docker-opdracht vragen.
+- Voorstel in `docs/design-signup.md`: tokens in de database, accounts met inloglink per e-mail, zelfbediening in het dashboard, limieten vóór open aanmelden. Niets gebouwd.
