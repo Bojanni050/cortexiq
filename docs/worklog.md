@@ -418,3 +418,7 @@
 ## 2026-12-10 — v0.1.129 uitgerold: overzichtspagina
 - Release op `32008a9` na groene CI, daarna `cortexiq-deploy 0.1.129` (back-up `cortexiq-20261210T135628Z.dump` geverifieerd).
 - Gecontroleerd: beide containers op 0.1.129, healthz 200, account en memoryspace nog aanwezig, geen fouten in de logs, `/ui/spaces` en ruimte verwijderen zonder inloggen sturen door naar inloggen.
+
+## 2026-12-10 — Websiteteksten
+- `docs/website-copy.md`: concept voor de homepage, korte promoteksten en titel/meta-omschrijving, in het Nederlands.
+- Alleen claims die uit de code en documentatie volgen. Niets over prijs, AVG of serverlocatie; Claude.ai en ChatGPT niet genoemd omdat OAuth per account ontbreekt.
