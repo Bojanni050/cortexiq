@@ -334,3 +334,10 @@
 ## 2026-12-10 — v0.1.123 uitgerold: tokens in de database
 - Release op `76bc1ab` na groene CI, daarna `cortexiq-deploy 0.1.123` op `strato-vps` (back-up `cortexiq-20261210T015946Z.dump` geverifieerd).
 - Versie v0.1.123, schema 68, `/healthz` en `/ui/` 200, 0 restarts, 0 fouten in de logs. `cortexiq token list` werkt; er is op productie nog geen token aangemaakt.
+
+## 2026-12-10 — Zelf aanmelden, stap 2: accounts met inloglink
+- Bo gaf de afzender op: `cortex@studiovanderheide.nl`, SMTP `studiovanderheide.nl` (poort 465, certificaat gecontroleerd).
+- Nieuw: tabellen `accounts`, `login_links`, `sessions` (migratie 69, alleen hashes), `internal/account`, `internal/mailer` (alleen over TLS, standaardbibliotheek), inlogpagina's op `/ui/login`, en `cortexiq account create|list|disable`.
+- Elk account krijgt een eigen memoryspace. Een sessie bereikt alleen het dashboard van die memoryspace: geen providers, modellen, prijzen, metrics of MCP.
+- Aanmelden staat dicht: alleen de beheerder maakt accounts. De link werkt één keer, 15 minuten, en pas na een klik op de knop (mailscanners openen links). Maximaal 3 links per adres en 10 aanvragen per bezoeker per kwartier.
+- Getest: alle tests tegen een tijdelijke Postgres geslaagd (A ziet niets van B of van de beheerder), plus inloggen en uitloggen in de browser. Versturen via de echte mailserver is niet getest. Niet uitgerold.

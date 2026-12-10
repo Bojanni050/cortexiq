@@ -1,6 +1,25 @@
 # Ontwerp: klanten melden zichzelf aan
 
-Status: stap 1 gebouwd en uitgerold (v0.1.123), de rest niet (2026-12-10).
+Status: stap 1 uitgerold (v0.1.123), stap 2 gebouwd maar niet uitgerold, de rest
+niet (2026-12-10).
+
+Stap 2, zolang aanmelden dicht staat:
+
+```bash
+cortexiq account create klant@example.com   # maakt ook de memoryspace
+cortexiq account list
+cortexiq account disable klant@example.com  # logt direct uit, memories blijven
+```
+
+De klant logt in op `/ui/login`. Dat vraagt deze instellingen op de server:
+
+```
+CORTEXIQ_PUBLIC_URL=https://<adres van het dashboard>
+CORTEXIQ_SMTP_HOST=studiovanderheide.nl
+CORTEXIQ_SMTP_PORT=465
+CORTEXIQ_SMTP_FROM=cortex@studiovanderheide.nl
+CORTEXIQ_SMTP_PASSWORD=<wachtwoord van die mailbox>
+```
 
 Besluit van Bo (2026-12-10): klanten melden zich zelf aan. Zij krijgen geen
 docker-opdrachten en Bo hoeft niets met de hand te doen. Inloggen gaat met een
@@ -83,8 +102,7 @@ nieuwe dependency.
 
 ## Open vragen
 
-1. Welk SMTP-account verstuurt de inloglinks (nodig voor stap 2)?
-2. Welke limieten krijgt een gratis account?
-3. Wordt er betaald, en zo ja wanneer?
-4. Juridisch: klantgegevens opslaan vraagt voorwaarden, een privacyverklaring en
+1. Welke limieten krijgt een gratis account?
+2. Wordt er betaald, en zo ja wanneer?
+3. Juridisch: klantgegevens opslaan vraagt voorwaarden, een privacyverklaring en
    een verwerkersovereenkomst.

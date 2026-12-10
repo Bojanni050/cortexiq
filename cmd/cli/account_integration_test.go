@@ -1,0 +1,306 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Bojanni050/cortexiq/internal/account"
+	"github.com/Bojanni050/cortexiq/internal/bootstrap"
+	"github.com/Bojanni050/cortexiq/internal/mailer"
+	"github.com/Bojanni050/cortexiq/internal/webui"
+	"github.com/jackc/pgx/v5"
+)
+
+type sentMail struct{ to, body string }
+
+type fakeMailer chan sentMail
+
+func (f fakeMailer) Send(_ context.Context, to, _, body string) error {
+	f <- sentMail{to, body}
+	return nil
+}
+
+// Signing in by e-mail link, and the point of it: account A sees nothing of
+// account B, and neither sees the administrator's memories.
+func TestAccountSignInIntegration(t *testing.T) {
+	dsn := os.Getenv("CORTEXIQ_TEST_DSN")
+	if dsn == "" {
+		t.Skip("CORTEXIQ_TEST_DSN not set")
+	}
+	ctx := context.Background()
+
+	admin, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	t.Cleanup(func() { _ = admin.Close(ctx) })
+	main := fmt.Sprintf("cortexiq_acit_%d", time.Now().UnixNano())
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+main); err != nil {
+		t.Fatalf("create database: %v", err)
+	}
+	t.Cleanup(func() {
+		rows, err := admin.Query(ctx, "SELECT datname FROM pg_database WHERE starts_with(datname, $1)", main)
+		if err != nil {
+			t.Logf("list databases: %v", err)
+			return
+		}
+		names, _ := pgx.CollectRows(rows, pgx.RowTo[string])
+		for _, name := range names {
+			if _, err := admin.Exec(ctx, "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
+				t.Logf("drop %s: %v", name, err)
+			}
+		}
+	})
+	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatalf("parse DSN: %v", err)
+	}
+	u.Path = "/" + main
+
+	models := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/embeddings") {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"object":"list","data":[{"object":"embedding","index":0,"embedding":[1,0,0,0]}],"model":"test","usage":{"prompt_tokens":1,"total_tokens":1}}`))
+	}))
+	t.Cleanup(models.Close)
+
+	for k, v := range map[string]string{
+		"CORTEXIQCONFIG":           "does-not-exist.env",
+		"CORTEXIQ_POSTGRES_DSN":    u.String(),
+		"CORTEXIQ_VECTOR_DIM":      "4",
+		"CORTEXIQ_MAX_RESULT_SIZE": "50",
+		"CORTEXIQ_OPENAI_API_KEY":  "test",
+		"CORTEXIQ_OPENAI_BASE_URL": models.URL,
+		"CORTEXIQ_EMBEDDING_MODEL": "test",
+		"CORTEXIQ_REASONER_MODEL":  "test",
+		"CORTEXIQ_CONTEXT_TTL":     "1h",
+		"CORTEXIQ_HTTP_ADDR":       ":0",
+		"CORTEXIQ_LOG_LEVEL":       "error",
+		"CORTEXIQ_LOG_FORMAT":      "text",
+		"CORTEXIQ_API_TOKEN":       "admin-secret",
+		"CORTEXIQ_API_TOKENS":      "",
+		"CORTEXIQ_PUBLIC_URL":      "https://memory.example.com",
+		"CORTEXIQ_SMTP_HOST":       "smtp.example.com",
+		"CORTEXIQ_SMTP_PASSWORD":   "unused",
+		"CORTEXIQ_SMTP_FROM":       "cortex@example.com",
+	} {
+		t.Setenv(k, v)
+	}
+
+	mails := make(fakeMailer, 20)
+	realMailer := newMailer
+	newMailer = func(mailer.SMTP) webui.Mailer { return mails }
+	t.Cleanup(func() { newMailer = realMailer })
+
+	bc, err := bootstrap.New(ctx)
+	if err != nil {
+		t.Fatalf("bootstrap: %v", err)
+	}
+	t.Cleanup(func() { _ = bc.Close() })
+
+	accounts := account.NewStore(bc.Pool)
+	spaces := []string{""}
+	for _, email := range []string{"anna@example.com", "bram@example.com"} {
+		a, err := accounts.Create(ctx, email)
+		if err != nil {
+			t.Fatalf("create account: %v", err)
+		}
+		spaces = append(spaces, a.Memoryspace)
+	}
+	if _, err := accounts.Create(ctx, " ANNA@example.com "); err == nil {
+		t.Error("a second account for the same address was made")
+	}
+	for _, name := range spaces {
+		space, err := bc.ForMemoryspace(ctx, name)
+		if err != nil {
+			t.Fatalf("open memoryspace %q: %v", name, err)
+		}
+		if _, err := space.Brain.CreateNamespace(ctx, "/zelfde/pad", "pad", ""); err != nil {
+			t.Fatalf("create namespace in %q: %v", name, err)
+		}
+	}
+
+	h := newHTTPMux(bc)
+	do := func(req *http.Request) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	form := func(path string, values url.Values, site string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(values.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Sec-Fetch-Site", site)
+		return do(req)
+	}
+	call := func(session *http.Cookie, method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		if session != nil {
+			req.AddCookie(session)
+		}
+		return do(req)
+	}
+	ask := func(email string) {
+		t.Helper()
+		if rec := form("/ui/login", url.Values{"email": {email}}, "same-origin"); rec.Code != http.StatusOK {
+			t.Fatalf("ask a link for %s: %d %s", email, rec.Code, rec.Body)
+		}
+	}
+	nextMail := func() (sentMail, bool) {
+		select {
+		case m := <-mails:
+			return m, true
+		case <-time.After(time.Second):
+			return sentMail{}, false
+		}
+	}
+	linkPattern := regexp.MustCompile(`https://memory\.example\.com/ui/login/verify\?link=([\w-]+)`)
+	link := func(email string) string {
+		t.Helper()
+		ask(email)
+		m, ok := nextMail()
+		if !ok || m.to != email {
+			t.Fatalf("no mail to %s: %+v", email, m)
+		}
+		found := linkPattern.FindStringSubmatch(m.body)
+		if found == nil {
+			t.Fatalf("no link in the mail: %s", m.body)
+		}
+		return found[1]
+	}
+	signIn := func(email string) *http.Cookie {
+		t.Helper()
+		secret := link(email)
+		// A mail scanner opening the link must not use it up.
+		if rec := do(httptest.NewRequest(http.MethodGet, "/ui/login/verify?link="+secret, nil)); rec.Code != http.StatusOK || len(rec.Result().Cookies()) != 0 {
+			t.Fatalf("opening the link: %d, cookies %v", rec.Code, rec.Result().Cookies())
+		}
+		if rec := form("/ui/login/verify", url.Values{"link": {secret}}, "cross-site"); rec.Code != http.StatusForbidden || len(rec.Result().Cookies()) != 0 {
+			t.Fatalf("sign in from another site: %d", rec.Code)
+		}
+		rec := form("/ui/login/verify", url.Values{"link": {secret}}, "same-origin")
+		cookies := rec.Result().Cookies()
+		if rec.Code != http.StatusOK || len(cookies) != 1 {
+			t.Fatalf("sign in: %d %s", rec.Code, rec.Body)
+		}
+		if c := cookies[0]; !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode {
+			t.Errorf("session cookie is not protected: %+v", c)
+		}
+		if again := form("/ui/login/verify", url.Values{"link": {secret}}, "same-origin"); again.Code != http.StatusForbidden {
+			t.Errorf("using the link twice: %d, want 403", again.Code)
+		}
+		return cookies[0]
+	}
+
+	anna, bram := signIn("anna@example.com"), signIn("bram@example.com")
+
+	remember := func(session *http.Cookie, content string) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]string{"content": content, "namespace": "/zelfde/pad"})
+		if rec := call(session, http.MethodPost, "/api/v1/remember", string(body)); rec.Code >= 300 {
+			t.Fatalf("remember: %d %s", rec.Code, rec.Body)
+		}
+	}
+	remember(anna, "Anna bakt zaterdag een appeltaart.")
+	remember(bram, "Bram timmert een boomhut in de tuin.")
+	bearer := httptest.NewRequest(http.MethodPost, "/api/v1/remember",
+		strings.NewReader(`{"content":"De beheerder verlengt de domeinnaam in mei.","namespace":"/zelfde/pad"}`))
+	bearer.Header.Set("Authorization", "Bearer admin-secret")
+	if rec := do(bearer); rec.Code >= 300 {
+		t.Fatalf("remember with the API token: %d %s", rec.Code, rec.Body)
+	}
+
+	for who, c := range map[string]struct {
+		session *http.Cookie
+		own     string
+	}{"anna": {anna, "appeltaart"}, "bram": {bram, "boomhut"}} {
+		got := call(c.session, http.MethodGet, "/api/v1/episodes?namespaces=/", "").Body.String()
+		for _, word := range []string{"appeltaart", "boomhut", "domeinnaam"} {
+			if strings.Contains(got, word) != (word == c.own) {
+				t.Errorf("%s, %q: wrong visibility: %s", who, word, got)
+			}
+		}
+	}
+
+	// What all memoryspaces share belongs to the administrator.
+	for _, path := range []string{"/api/v1/providers", "/api/v1/models", "/api/v1/prices", "/api/v1/metrics"} {
+		if rec := call(anna, http.MethodGet, path, ""); rec.Code != http.StatusForbidden {
+			t.Errorf("account asking %s: %d, want 403", path, rec.Code)
+		}
+	}
+	if rec := call(anna, http.MethodGet, "/metrics", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("account asking /metrics: %d, want 401", rec.Code)
+	}
+
+	// Another site cannot write with the visitor's cookie.
+	forged := httptest.NewRequest(http.MethodPost, "/api/v1/remember", strings.NewReader(`{"content":"x","namespace":"/zelfde/pad"}`))
+	forged.Header.Set("Sec-Fetch-Site", "cross-site")
+	forged.AddCookie(anna)
+	if rec := do(forged); rec.Code != http.StatusForbidden {
+		t.Errorf("cross-site write: %d, want 403", rec.Code)
+	}
+
+	made := call(&http.Cookie{Name: anna.Name, Value: "made-up"}, http.MethodGet, "/api/v1/stats", "")
+	if made.Code != http.StatusUnauthorized || made.Header().Get("X-CortexIQ-Login") != "/ui/login" {
+		t.Errorf("made-up session: %d, header %q", made.Code, made.Header().Get("X-CortexIQ-Login"))
+	}
+
+	// An unknown address gets the same answer and no mail.
+	ask("niemand@example.com")
+	if m, ok := nextMail(); ok {
+		t.Errorf("mail to an address without an account: %+v", m)
+	}
+
+	if rec := form("/ui/logout", nil, "same-origin"); rec.Code != http.StatusSeeOther {
+		t.Errorf("logout without a session: %d", rec.Code)
+	}
+	out := httptest.NewRequest(http.MethodPost, "/ui/logout", nil)
+	out.Header.Set("Sec-Fetch-Site", "same-origin")
+	out.AddCookie(anna)
+	do(out)
+	if rec := call(anna, http.MethodGet, "/api/v1/stats", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("after signing out: %d, want 401", rec.Code)
+	}
+
+	pending := link("bram@example.com")
+	if err := accounts.Disable(ctx, "bram@example.com"); err != nil {
+		t.Fatalf("disable: %v", err)
+	}
+	if rec := call(bram, http.MethodGet, "/api/v1/stats", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("disabled account: %d, want 401", rec.Code)
+	}
+	if rec := form("/ui/login/verify", url.Values{"link": {pending}}, "same-origin"); rec.Code != http.StatusForbidden {
+		t.Errorf("link of a disabled account: %d, want 403", rec.Code)
+	}
+
+	// One address cannot be flooded: three links per quarter of an hour, one of
+	// which anna used above.
+	link("anna@example.com")
+	link("anna@example.com")
+	ask("anna@example.com")
+	if m, ok := nextMail(); ok {
+		t.Errorf("a fourth link was sent: %+v", m)
+	}
+
+	// Nor can one caller keep asking.
+	last := 0
+	for range 12 {
+		last = form("/ui/login", url.Values{"email": {"niemand@example.com"}}, "same-origin").Code
+	}
+	if last != http.StatusTooManyRequests {
+		t.Errorf("after many requests: %d, want 429", last)
+	}
+}

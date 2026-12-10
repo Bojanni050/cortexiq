@@ -60,6 +60,7 @@ func newHTTPMux(bc *bootstrap.Context) *http.ServeMux {
 		Registry:     reg,
 		MetricsToken: metricsToken(bc),
 		Prices:       bc.Prices,
+		Login:        dashboardLogin(bc),
 	}
 	if bc.Config != nil {
 		ui.Models = webui.ModelEnv{

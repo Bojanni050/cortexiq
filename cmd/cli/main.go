@@ -870,6 +870,29 @@ func main() {
 				},
 			},
 			{
+				Name:  "account",
+				Usage: "People who sign in to the dashboard with an e-mail link",
+				Commands: []*cli.Command{
+					{
+						Name:      "create",
+						Usage:     "Create an account with a memoryspace of its own",
+						ArgsUsage: "<e-mail>",
+						Action:    accountCreateCmd,
+					},
+					{
+						Name:   "list",
+						Usage:  "List the accounts",
+						Action: accountListCmd,
+					},
+					{
+						Name:      "disable",
+						Usage:     "Sign an account out and refuse new sign-ins; memories are kept",
+						ArgsUsage: "<e-mail>",
+						Action:    accountDisableCmd,
+					},
+				},
+			},
+			{
 				Name:  "oauth",
 				Usage: "OAuth authorization server administration",
 				Commands: []*cli.Command{

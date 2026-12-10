@@ -143,6 +143,12 @@ async function request(path, opts, retried) {
     headers: Object.assign({'Content-Type': 'application/json'}, authHeaders(), opts.headers || {})
   }));
   if (res.status === 401 && !retried) {
+    // Where people can sign in, go there; ?token asks for a token after all.
+    const signIn = res.headers.get('X-CortexIQ-Login');
+    if (signIn && !readToken() && !new URLSearchParams(location.search).has('token')) {
+      location.assign(signIn);
+      return res;
+    }
     const t = await uiPrompt({
       title: 'API token required',
       message: 'This CortexIQ server requires an API token (CORTEXIQ_API_TOKEN) to access memory data.',

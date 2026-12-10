@@ -56,6 +56,8 @@ type Handler struct {
 	// Route, when set, wraps the API after authentication and may answer from
 	// another memoryspace than this handler's.
 	Route func(own http.Handler) http.Handler
+	// Login, when set, also lets people in with a session from a login link.
+	Login *Login
 }
 
 // Register mounts the UI and API routes on the given mux.
@@ -72,7 +74,14 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	if h.Route != nil {
 		api = h.Route(api)
 	}
-	mux.Handle("/api/v1/", securityHeaders(auth.Require(h.Auth, api)))
+	protected := auth.Require(h.Auth, api)
+	// Without authentication everything is open already, and a session would
+	// only narrow what a visitor sees without protecting anything.
+	if h.Login != nil && h.Auth.Enabled() {
+		h.Login.register(mux)
+		protected = h.Login.sessionOr(protected, api)
+	}
+	mux.Handle("/api/v1/", securityHeaders(protected))
 }
 
 // API is the /api/v1 handler on this handler's brain, without authentication:

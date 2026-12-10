@@ -108,9 +108,18 @@ type Config struct {
 	// OAuthSessionSecret signs the consent-page cookie. Empty derives a key from
 	// the admin password, which survives restarts without extra configuration.
 	OAuthSessionSecret string `env:"CORTEXIQ_OAUTH_SESSION_SECRET" envDefault:""`
-	HTTPAddr           string `env:"CORTEXIQ_HTTP_ADDR,required"`
-	LogLevel           string `env:"CORTEXIQ_LOG_LEVEL,required"`
-	LogFormat          string `env:"CORTEXIQ_LOG_FORMAT,required"`
+
+	// Signing in to the dashboard with a link sent by e-mail. It is on when the
+	// host, the password, the sender and the public URL are all set.
+	PublicURL    string `env:"CORTEXIQ_PUBLIC_URL" envDefault:""`
+	SMTPHost     string `env:"CORTEXIQ_SMTP_HOST" envDefault:""`
+	SMTPPort     int    `env:"CORTEXIQ_SMTP_PORT" envDefault:"465"`
+	SMTPUsername string `env:"CORTEXIQ_SMTP_USERNAME" envDefault:""` // empty uses SMTPFrom
+	SMTPPassword string `env:"CORTEXIQ_SMTP_PASSWORD" envDefault:""`
+	SMTPFrom     string `env:"CORTEXIQ_SMTP_FROM" envDefault:""`
+	HTTPAddr     string `env:"CORTEXIQ_HTTP_ADDR,required"`
+	LogLevel     string `env:"CORTEXIQ_LOG_LEVEL,required"`
+	LogFormat    string `env:"CORTEXIQ_LOG_FORMAT,required"`
 
 	// Consolidation
 	ConsolidationBatchSize           int     `env:"CORTEXIQ_CONSOLIDATION_BATCH_SIZE" envDefault:"100"`
