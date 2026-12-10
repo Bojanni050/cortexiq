@@ -1,6 +1,7 @@
 # Ontwerp: memoryspaces (ruimtes) met namespaces erin
 
-Status: stap 1 en 2 gebouwd (2026-12-10), nog niet uitgerold. Stap 3 en 4 niet.
+Status: stap 1 en 2 gebouwd en uitgerold (v0.1.122, 2026-12-10). Van stap 3 is
+alleen de back-up er; `delete` niet. Stap 4 niet.
 
 Gebruik:
 
@@ -30,8 +31,8 @@ Afwijkingen en grenzen van wat nu gebouwd is:
   alleen met een vast token.
 - CLI-opdrachten zoals `recall` en `export` werken op `default`.
 - Back-up en herstel nemen elke memoryspace mee (`scripts/backup-prod.sh`,
-  `scripts/restore-prod.sh`, zie `docs/BACKUP.md`). Bij het uitrollen moeten die
-  twee scripts ook op de server vervangen worden.
+  `scripts/restore-prod.sh`, zie `docs/BACKUP.md`). Sinds v0.1.122 staan die
+  twee ook op de server.
 
 ## Aanleiding
 

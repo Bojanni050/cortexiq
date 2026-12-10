@@ -315,3 +315,8 @@
 - `backup-prod.sh` maakt naast de hoofddump één bestand per memoryspace (`...memoryspace-<naam>.dump`). `restore-prod.sh` zet ze samen terug, of één memoryspace als je dat bestand noemt.
 - Uitgeprobeerd op een tijdelijke Postgres: back-up zonder memoryspaces; met twee; volledig herstel na het verwijderen van een database; herstel van één memoryspace terwijl de rest bleef staan.
 - Nog niet op de server: de twee scripts moeten daar bij het uitrollen vervangen worden.
+
+## 2026-12-10 — v0.1.122 uitgerold: memoryspaces
+- Release op `a19096a` na groene CI, daarna `cortexiq-deploy 0.1.122` op `strato-vps` (back-up `cortexiq-20261210T004437Z.dump` geverifieerd).
+- Versie v0.1.122, schema 67, `/healthz` en `/ui/` 200, 0 restarts, 0 fouten in de logs. De nieuwe back-upscripts staan op de server (via de checkout) en `backup-prod.sh` is daar een keer gedraaid.
+- Er is nog geen tweede memoryspace aangemaakt; tokens zijn niet gewijzigd.
