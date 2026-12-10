@@ -422,3 +422,6 @@
 ## 2026-12-10 — Websiteteksten
 - `docs/website-copy.md`: concept voor de homepage, korte promoteksten en titel/meta-omschrijving, in het Nederlands.
 - Alleen claims die uit de code en documentatie volgen. Niets over prijs, AVG of serverlocatie; Claude.ai en ChatGPT niet genoemd omdat OAuth per account ontbreekt.
+
+## 2026-12-10 — Websiteteksten in het Engels
+- `docs/website-copy.en.md`: Engelse versie van `docs/website-copy.md`, met dezelfde claims.
