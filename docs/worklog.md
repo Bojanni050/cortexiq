@@ -330,3 +330,7 @@
 - Nieuw: tabel `api_tokens` (migratie 68, alleen de hash), `internal/auth/store.go`, en `cortexiq token create|list|revoke`. Een token werkt en vervalt zonder herstart.
 - Tokens uit de configuratie blijven werken en worden eerst gecontroleerd, zodat een databasestoring de beheerder niet buitensluit. Zonder geconfigureerd token weigert `token create`: authenticatie staat dan uit.
 - Getest: alle tests tegen een tijdelijke Postgres geslaagd, plus een draaiende server (aanmaken: 200, na intrekken: 401). Niet uitgerold.
+
+## 2026-12-10 — v0.1.123 uitgerold: tokens in de database
+- Release op `76bc1ab` na groene CI, daarna `cortexiq-deploy 0.1.123` op `strato-vps` (back-up `cortexiq-20261210T015946Z.dump` geverifieerd).
+- Versie v0.1.123, schema 68, `/healthz` en `/ui/` 200, 0 restarts, 0 fouten in de logs. `cortexiq token list` werkt; er is op productie nog geen token aangemaakt.

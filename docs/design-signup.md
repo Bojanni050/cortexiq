@@ -1,6 +1,6 @@
 # Ontwerp: klanten melden zichzelf aan
 
-Status: stap 1 gebouwd, de rest niet (2026-12-10).
+Status: stap 1 gebouwd en uitgerold (v0.1.123), de rest niet (2026-12-10).
 
 Besluit van Bo (2026-12-10): klanten melden zich zelf aan. Zij krijgen geen
 docker-opdrachten en Bo hoeft niets met de hand te doen. Inloggen gaat met een
