@@ -385,3 +385,8 @@
 - Staat hij aan, dan stuurt het inlogformulier een onbekend adres een aanmeldlink. Account en database ontstaan pas bij gebruik van die link. Een uitgeschakeld account kan zich niet opnieuw aanmelden.
 - Getest: alle tests tegen een tijdelijke Postgres geslaagd, ook dat een aanmeldlink niets doet als de schakelaar weer uit staat. Lokaal in de browser aangemeld; de accountpagina met verbruiksblok klopt. Niet uitgerold; op de server blijft de schakelaar uit.
 - Open: geen grens op het totaal aantal accounts; voorwaarden en privacyverklaring ontbreken nog.
+
+## 2026-12-10 — v0.1.127 uitgerold: aanmelden gebouwd, schakelaar uit
+- Release op `a09a693` na groene CI, daarna `cortexiq-deploy 0.1.127` (back-up `cortexiq-20261210T115842Z.dump` geverifieerd).
+- Gecontroleerd: beide containers op 0.1.127, schema 72, geen fouten in de logs, inlogpagina zonder aanmeldtekst, toegangscontrole als voorheen. `CORTEXIQ_SIGNUP_OPEN` staat niet in de configuratie van de server.
+- Aanzetten vraagt de variabele in `/opt/cortexiq/.env` én een regel in de compose-file op de server.
