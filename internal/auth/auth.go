@@ -4,10 +4,12 @@
 package auth
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -36,11 +38,18 @@ type Token struct {
 	LegacyNamespaces []string `json:"namespaces,omitempty"`
 }
 
-// Set is an immutable collection of tokens.
+// Set is the tokens from the configuration, which do not change while the
+// process runs, plus optionally the ones in the database.
 type Set struct {
 	tokens []Token
 	legacy []string
+	store  *Store
 }
+
+// UseStore also accepts the tokens in the database. They do not switch
+// authentication on: that takes a configured token, so a server without one
+// stays as open as it was. Call it before serving.
+func (s *Set) UseStore(store *Store) { s.store = store }
 
 // ParseSet builds the token set from CORTEXIQ_API_TOKENS (a JSON array of Token)
 // plus CORTEXIQ_API_TOKEN, if set, as one extra full-access token. The two add
@@ -179,7 +188,7 @@ func Require(set *Set, next http.Handler) http.Handler {
 			unauthorized(w)
 			return
 		}
-		token, ok := set.authenticate(secret)
+		token, ok := set.Authenticate(r.Context(), secret)
 		if !ok {
 			unauthorized(w)
 			return
@@ -195,10 +204,24 @@ func RequireToken(token string, next http.Handler) http.Handler {
 	return Require(set, next)
 }
 
-// Authenticate reports whether secret belongs to a configured token. It is the
-// same check Require performs, exposed so the MCP listener can try a static token
-// first and an OAuth access token second, on one request.
-func (s *Set) Authenticate(secret string) (Token, bool) { return s.authenticate(secret) }
+// Authenticate reports whether secret belongs to a configured or stored token.
+// It is the same check Require performs, exposed so the MCP listener can try an
+// API token first and an OAuth access token second, on one request. Configured
+// tokens are checked first, so they keep working when the database does not.
+func (s *Set) Authenticate(ctx context.Context, secret string) (Token, bool) {
+	if t, ok := s.authenticate(secret); ok {
+		return t, true
+	}
+	if s.store == nil {
+		return Token{}, false
+	}
+	t, ok, err := s.store.lookup(ctx, secret)
+	if err != nil {
+		log.Printf("auth: %v", err)
+		return Token{}, false
+	}
+	return t, ok
+}
 
 // Unauthorized writes the 401 with the caller's WWW-Authenticate challenge. The
 // MCP endpoint passes a challenge that points at the protected-resource metadata;

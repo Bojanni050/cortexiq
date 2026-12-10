@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -19,7 +20,7 @@ func TestTokenCarriesItsMemoryspace(t *testing.T) {
 		t.Fatalf("ParseSet: %v", err)
 	}
 	for secret, want := range map[string]string{"a": "", "b": "", "c": "prive"} {
-		tok, ok := set.Authenticate(secret)
+		tok, ok := set.Authenticate(context.Background(), secret)
 		if !ok || tok.Principal().Memoryspace != want {
 			t.Errorf("token %q: memoryspace %q (found %v), want %q", secret, tok.Principal().Memoryspace, ok, want)
 		}

@@ -104,6 +104,9 @@ func New(ctx context.Context) (*Context, error) {
 		return nil, fmt.Errorf("build embedder: %w", err)
 	}
 
+	// Tokens made while running live in the main database.
+	tokenSet.UseStore(auth.NewStore(pool))
+
 	// Wrap embedder with pgx-backed cache
 	cachedEmb := embedder.NewCached(emb, pool)
 

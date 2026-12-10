@@ -1,9 +1,21 @@
 # Ontwerp: klanten melden zichzelf aan
 
-Status: voorstel, niets gebouwd (2026-12-10).
+Status: stap 1 gebouwd, de rest niet (2026-12-10).
 
 Besluit van Bo (2026-12-10): klanten melden zich zelf aan. Zij krijgen geen
-docker-opdrachten en Bo hoeft niets met de hand te doen.
+docker-opdrachten en Bo hoeft niets met de hand te doen. Inloggen gaat met een
+link per e-mail.
+
+Tokens uit stap 1, tot er een dashboard voor is:
+
+```bash
+cortexiq token create --name klant --memoryspace klant-x   # werkt direct
+cortexiq token list
+cortexiq token revoke <id>                                 # werkt direct
+```
+
+Dit vraagt dat er al een token in de configuratie staat (`CORTEXIQ_API_TOKEN` of
+`CORTEXIQ_API_TOKENS`); zonder dat staat authenticatie uit.
 
 Bouwt voort op [design-banks.md](design-banks.md) (memoryspaces).
 
@@ -59,7 +71,7 @@ Betalen staat er niet in. Dat is een apart besluit.
 
 ## Inloggen
 
-Voorstel: **inloglink per e-mail**, zonder wachtwoorden. Er is dan niets te
+Gekozen: **inloglink per e-mail**, zonder wachtwoorden. Er is dan niets te
 vergeten of te lekken, en er is geen aparte herstelprocedure nodig. Het vraagt
 een SMTP-account; versturen kan met de Go-standaardbibliotheek, dus zonder
 nieuwe dependency.
@@ -71,7 +83,7 @@ nieuwe dependency.
 
 ## Open vragen
 
-1. Hoe loggen klanten in (zie hierboven)?
+1. Welk SMTP-account verstuurt de inloglinks (nodig voor stap 2)?
 2. Welke limieten krijgt een gratis account?
 3. Wordt er betaald, en zo ja wanneer?
 4. Juridisch: klantgegevens opslaan vraagt voorwaarden, een privacyverklaring en

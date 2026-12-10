@@ -324,3 +324,9 @@
 ## 2026-12-10 — Ontwerp: klanten melden zichzelf aan
 - Besluit van Bo: klanten melden zich zelf aan; een memoryspace aanmaken mag geen docker-opdracht vragen.
 - Voorstel in `docs/design-signup.md`: tokens in de database, accounts met inloglink per e-mail, zelfbediening in het dashboard, limieten vóór open aanmelden. Niets gebouwd.
+
+## 2026-12-10 — Zelf aanmelden, stap 1: tokens in de database
+- Bo koos inloggen met een link per e-mail.
+- Nieuw: tabel `api_tokens` (migratie 68, alleen de hash), `internal/auth/store.go`, en `cortexiq token create|list|revoke`. Een token werkt en vervalt zonder herstart.
+- Tokens uit de configuratie blijven werken en worden eerst gecontroleerd, zodat een databasestoring de beheerder niet buitensluit. Zonder geconfigureerd token weigert `token create`: authenticatie staat dan uit.
+- Getest: alle tests tegen een tijdelijke Postgres geslaagd, plus een draaiende server (aanmaken: 200, na intrekken: 401). Niet uitgerold.

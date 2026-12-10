@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Bojanni050/cortexiq/internal/auth"
 	"github.com/Bojanni050/cortexiq/internal/memoryspace"
@@ -78,6 +80,66 @@ func tokenNewCmd(_ context.Context, cmd *cli.Command) error {
 	fmt.Println("Point a client at the server with:")
 	fmt.Println()
 	fmt.Printf("  cortexiq connect --token %s --url <your server>/mcp\n", secret)
+	return nil
+}
+
+// tokenCreateCmd stores a token in the database: it works at once, without a
+// restart.
+func tokenCreateCmd(ctx context.Context, cmd *cli.Command) error {
+	bc := getBootstrap(cmd)
+	// Without a configured token the server asks nobody for one, and a stored
+	// token would suggest a protection that is not there.
+	if !bc.Auth.Enabled() {
+		return errors.New("authentication is off: set CORTEXIQ_API_TOKEN (your own full-access token) and restart, then create more tokens here")
+	}
+	var spaces []string
+	for _, v := range cmd.StringSlice("memoryspace") {
+		spaces = append(spaces, strings.TrimSpace(v))
+	}
+	secret, t, err := auth.NewStore(bc.Pool).Create(ctx, cmd.String("name"), strings.TrimSpace(cmd.String("scope")), spaces)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Token %d (%s) created for %s. It works now.\n\n", t.ID, t.Name, strings.Join(t.Memoryspaces, ", "))
+	fmt.Println("Shown once; only its hash is stored:")
+	fmt.Println()
+	fmt.Println("  " + secret)
+	fmt.Println()
+	fmt.Println("Point a client at the server with:")
+	fmt.Println()
+	fmt.Printf("  cortexiq connect --token %s --url <your server>/mcp\n", secret)
+	return nil
+}
+
+func tokenListCmd(ctx context.Context, cmd *cli.Command) error {
+	list, err := auth.NewStore(getBootstrap(cmd).Pool).List(ctx)
+	if err != nil {
+		return err
+	}
+	if len(list) == 0 {
+		fmt.Println("No tokens in the database. Tokens from CORTEXIQ_API_TOKENS are not listed.")
+		return nil
+	}
+	for _, t := range list {
+		state := "active"
+		if t.RevokedAt != nil {
+			state = "revoked " + t.RevokedAt.Format(time.DateOnly)
+		}
+		fmt.Printf("%d\t%s\t%s\t%s\tcreated %s\t%s\n", t.ID, t.Name, t.Scope,
+			strings.Join(t.Memoryspaces, ","), t.CreatedAt.Format(time.DateOnly), state)
+	}
+	return nil
+}
+
+func tokenRevokeCmd(ctx context.Context, cmd *cli.Command) error {
+	id, err := strconv.ParseInt(strings.TrimSpace(cmd.Args().First()), 10, 64)
+	if err != nil {
+		return errors.New("usage: cortexiq token revoke <id> (see cortexiq token list)")
+	}
+	if err := auth.NewStore(getBootstrap(cmd).Pool).Revoke(ctx, id); err != nil {
+		return err
+	}
+	fmt.Printf("Token %d revoked.\n", id)
 	return nil
 }
 

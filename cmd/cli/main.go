@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,7 +29,7 @@ func main() {
 			// database and possibly no CortexIQ server at all: `connect` is
 			// what an operator runs on their own laptop, and `token new` is
 			// what they run before the server knows the token.
-			if skipBootstrap(firstCommand(os.Args[1:])) {
+			if skipBootstrap(firstCommand(os.Args[1:])) || isOfflineTokenCmd(os.Args[1:]) {
 				return ctx, nil
 			}
 			if _, ok := cmd.Root().Metadata["bootstrapCtx"]; ok {
@@ -845,6 +846,27 @@ func main() {
 						},
 						Action: tokenNewCmd,
 					},
+					{
+						Name:  "create",
+						Usage: "Create a token in the database; it works without a restart",
+						Flags: []cli.Flag{
+							&cli.StringFlag{Name: "name", Aliases: []string{"n"}, Usage: "Name for the token (required)"},
+							&cli.StringFlag{Name: "scope", Value: "rw", Usage: "rw (read-write) or ro (read-only)"},
+							&cli.StringSliceFlag{Name: "memoryspace", Usage: "Memoryspace the token may use (repeatable; the first is used when a call names none)"},
+						},
+						Action: tokenCreateCmd,
+					},
+					{
+						Name:   "list",
+						Usage:  "List the tokens in the database",
+						Action: tokenListCmd,
+					},
+					{
+						Name:      "revoke",
+						Usage:     "Stop a database token from working",
+						ArgsUsage: "<id>",
+						Action:    tokenRevokeCmd,
+					},
 				},
 			},
 			{
@@ -963,11 +985,27 @@ func firstCommand(args []string) string {
 // list is the only thing available: that is what firstCommand exists for.
 func skipBootstrap(command string) bool {
 	switch command {
-	case "version", "connect", "disconnect", "token":
+	case "version", "connect", "disconnect":
 		return true
 	default:
 		return false
 	}
+}
+
+// isOfflineTokenCmd reports whether this is a token command that needs no
+// database: all of them except the ones that work on stored tokens.
+func isOfflineTokenCmd(args []string) bool {
+	if firstCommand(args) != "token" {
+		return false
+	}
+	for _, stored := range []string{"create", "list", "revoke"} {
+		// The subcommand follows "token" directly; looking further would trip
+		// over a flag value such as --name list.
+		if i := slices.Index(args, "token"); i+1 < len(args) && args[i+1] == stored {
+			return false
+		}
+	}
+	return true
 }
 
 // purgeFlags are shared by every purge subcommand.
