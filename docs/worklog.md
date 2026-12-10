@@ -355,3 +355,4 @@
 - `CORTEXIQ_PUBLIC_URL=https://cortexiq.higaia.nl`; alleen `cortexiq-ui` herstart. Het tailnet-adres blijft werken.
 - Van buitenaf gecontroleerd: inlogpagina en bestanden 200; API zonder inlog, met fout token of verzonnen cookie 401; `/metrics`, `/healthz`, `/readyz` 404; cross-site POST 403; `/mcp` en OAuth-metadata als voorheen.
 - Vooraf gecontroleerd: alle API-tokens uit `.env` zijn 43 tekens of langer.
+- Bo bevestigde dat inloggen met een e-maillink via https://cortexiq.higaia.nl werkt.
