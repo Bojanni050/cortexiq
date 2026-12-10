@@ -363,3 +363,8 @@
 - Vaste grenzen: 3 memoryspaces en 10 actieve tokens per account. Limieten op LLM-verbruik zijn stap 4.
 - `account disable` trekt nu ook de tokens van het account in.
 - Getest: alle tests tegen een tijdelijke Postgres geslaagd (A kan niet bij memoryspaces of tokens van B), de pagina in de browser (ook mobiel formaat) en een MCP-verbinding met een account-token. Niet uitgerold.
+
+## 2026-12-10 — v0.1.125 uitgerold: eigen tokens en memoryspaces
+- Release op `ba401e2` na groene CI, daarna `cortexiq-deploy 0.1.125` (back-up `cortexiq-20261210T100108Z.dump` geverifieerd).
+- Gecontroleerd: beide containers op 0.1.125, schema 70, het bestaande account heeft zijn memoryspace in `account_memoryspaces`, geen fouten in de logs. Van buitenaf: `/ui/account` zonder sessie stuurt naar de inlogpagina, API en `/mcp` zonder token 401, `/metrics` 404.
+- Een token maken en gebruiken op productie vraagt een inlog en is nog niet gedaan.
