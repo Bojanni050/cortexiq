@@ -341,3 +341,10 @@
 - Elk account krijgt een eigen memoryspace. Een sessie bereikt alleen het dashboard van die memoryspace: geen providers, modellen, prijzen, metrics of MCP.
 - Aanmelden staat dicht: alleen de beheerder maakt accounts. De link werkt één keer, 15 minuten, en pas na een klik op de knop (mailscanners openen links). Maximaal 3 links per adres en 10 aanvragen per bezoeker per kwartier.
 - Getest: alle tests tegen een tijdelijke Postgres geslaagd (A ziet niets van B of van de beheerder), plus inloggen en uitloggen in de browser. Versturen via de echte mailserver is niet getest. Niet uitgerold.
+
+## 2026-12-10 — v0.1.124 uitgerold: inloggen met een e-maillink
+- Release op `35c6156`, daarna `cortexiq-deploy 0.1.124` op `strato-vps` (back-up `cortexiq-20261210T091409Z.dump` geverifieerd).
+- Op de server toegevoegd aan `.env` en `docker-compose.prod.yml` (van beide een back-up): `CORTEXIQ_PUBLIC_URL`, `CORTEXIQ_SMTP_*`. Het wachtwoord heeft Bo zelf gezet.
+- `CORTEXIQ_PUBLIC_URL` is `https://strato.taile3931a.ts.net:8445`: het dashboard is alleen via het tailnet bereikbaar. Klanten buiten het tailnet kunnen dus nog niet inloggen; openbaar maken is nog niet besloten.
+- Gecontroleerd: beide containers op 0.1.124, schema 69, `/ui/login` 200, API zonder inlog 401, publieke `/mcp` 401 zoals voorheen.
+- Testaccount `cortex@studiovanderheide.nl` aangemaakt en een link aangevraagd: opgeslagen, geen verzendfout in de logs. Of de mail aankomt is nog niet gecontroleerd.
