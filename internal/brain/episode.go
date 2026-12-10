@@ -209,6 +209,10 @@ func (b *Brain) RememberWithOutcome(ctx context.Context, namespaceSlug, content 
 		}
 	}
 
+	if err := b.allowWrite(ctx); err != nil {
+		return RememberOutcome{Decision: decision}, err
+	}
+
 	vec, err := b.embedder.Embed(ctx, content)
 	if err != nil {
 		return RememberOutcome{Decision: decision}, fmt.Errorf("embed: %w", err)

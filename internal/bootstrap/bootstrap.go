@@ -64,7 +64,14 @@ type Context struct {
 	// finds nothing changed leaves the running models untouched.
 	bindingsMu  sync.Mutex
 	bindingsSig string
+
+	// gate holds the models of a memoryspace to its account's limit; nil in the
+	// default memoryspace.
+	gate llmGate
 }
+
+// llmGate is asked before every call to a language model and can refuse it.
+type llmGate = func(context.Context) error
 
 // MustNew panics on bootstrap failure.
 func MustNew(ctx context.Context) *Context {
@@ -178,7 +185,7 @@ func New(ctx context.Context) (*Context, error) {
 		}
 	}
 
-	br, err := newBrain(ctx, cfg, logger, pool, cachedEmb, reas, q)
+	br, err := newBrain(ctx, cfg, logger, pool, cachedEmb, reas, q, nil)
 	if err != nil {
 		pool.Close()
 		return nil, err
@@ -188,7 +195,7 @@ func New(ctx context.Context) (*Context, error) {
 	// after a restart or it lasts only as long as the process that accepted it.
 	// The database therefore wins over the environment at startup, exactly as it
 	// does when the change is made live.
-	bindingsSig, _, err := applyModelBindings(ctx, registry, br, cfg, "")
+	bindingsSig, _, err := applyModelBindings(ctx, registry, br, cfg, "", nil)
 	if err != nil {
 		pool.Close()
 		return nil, err
@@ -219,7 +226,7 @@ func New(ctx context.Context) (*Context, error) {
 }
 
 // newBrain builds the brain of one memoryspace on its own database.
-func newBrain(ctx context.Context, cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, cachedEmb embedder.Embedder, reas reasoner.Reasoner, q *queries.Queries) (*brain.Brain, error) {
+func newBrain(ctx context.Context, cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, cachedEmb embedder.Embedder, reas reasoner.Reasoner, q *queries.Queries, gate llmGate) (*brain.Brain, error) {
 	window, err := time.ParseDuration(cfg.ConsolidationWindow)
 	if err != nil {
 		return nil, fmt.Errorf("parse consolidation window: %w", err)
@@ -301,7 +308,7 @@ func newBrain(ctx context.Context, cfg *config.Config, logger *slog.Logger, pool
 		if err != nil {
 			return nil, fmt.Errorf("build triage reasoner: %w", err)
 		}
-		br.SetTriage(triage.WithLimitEnv(triageLimitEnv))
+		br.SetTriage(triage.WithLimitEnv(triageLimitEnv).WithGate(gate))
 	}
 
 	// The critic argues the other side of a hypothesis. It is built from its own
@@ -320,7 +327,7 @@ func newBrain(ctx context.Context, cfg *config.Config, logger *slog.Logger, pool
 		if err != nil {
 			return nil, fmt.Errorf("build critic reasoner: %w", err)
 		}
-		br.SetCritic(critic, cfg.CriticModel)
+		br.SetCritic(critic.WithGate(gate), cfg.CriticModel)
 		logger.Info("counter-hypotheses use an independent critic model", "model", cfg.CriticModel)
 	} else {
 		logger.Warn("no critic model configured: counter-hypotheses are written by the reasoner itself, which is not independent")
@@ -454,7 +461,7 @@ func buildReasoner(cfg *config.Config) (reasoner.Reasoner, error) {
 // applied and applied is false, so a caller that polls does not rebuild the
 // clients (and race the readers of the old ones) for a binding that has not
 // moved. Pass "" to apply unconditionally.
-func applyModelBindings(ctx context.Context, reg *llmreg.Store, br *brain.Brain, cfg *config.Config, last string) (sig string, applied bool, err error) {
+func applyModelBindings(ctx context.Context, reg *llmreg.Store, br *brain.Brain, cfg *config.Config, last string, gate llmGate) (sig string, applied bool, err error) {
 	bindings, err := reg.Bindings(ctx)
 	if err != nil {
 		return "", false, fmt.Errorf("load model bindings: %w", err)
@@ -501,11 +508,11 @@ func applyModelBindings(ctx context.Context, reg *llmreg.Store, br *brain.Brain,
 		}
 		switch purpose {
 		case llmreg.PurposeTriage:
-			br.SetTriage(client.WithLimitEnv(triageLimitEnv))
+			br.SetTriage(client.WithLimitEnv(triageLimitEnv).WithGate(gate))
 		case llmreg.PurposeCritic:
-			br.SetCritic(client, b.Model)
+			br.SetCritic(client.WithGate(gate), b.Model)
 		default:
-			br.SetReasoner(client)
+			br.SetReasoner(client.WithGate(gate))
 		}
 	}
 	return sig, true, nil
@@ -549,7 +556,7 @@ func (c *Context) ReloadModelBindings(ctx context.Context) (bool, error) {
 	if reg == nil {
 		reg = llmreg.NewStore(c.Pool)
 	}
-	sig, applied, err := applyModelBindings(ctx, reg, c.Brain, c.Config, c.bindingsSig)
+	sig, applied, err := applyModelBindings(ctx, reg, c.Brain, c.Config, c.bindingsSig, c.gate)
 	if err != nil {
 		return false, err
 	}

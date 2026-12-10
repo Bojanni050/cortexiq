@@ -67,11 +67,15 @@ func TestAccountSignInIntegration(t *testing.T) {
 	u.Path = "/" + main
 
 	models := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/chat/completions") {
+			_, _ = w.Write([]byte(`{"id":"x","object":"chat.completion","created":0,"model":"test","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Een antwoord."}}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`))
+			return
+		}
 		if !strings.HasSuffix(r.URL.Path, "/embeddings") {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"object":"list","data":[{"object":"embedding","index":0,"embedding":[1,0,0,0]}],"model":"test","usage":{"prompt_tokens":1,"total_tokens":1}}`))
 	}))
 	t.Cleanup(models.Close)
@@ -398,6 +402,55 @@ func TestAccountSignInIntegration(t *testing.T) {
 		t.Errorf("one token too many: %d, want 400", rec.Code)
 	}
 	bramToken := newToken(bram, bramSpace, nil)
+
+	// Limits. They count over all memoryspaces of an account, and touch nobody
+	// else.
+	setSQL := func(query string, args ...any) {
+		t.Helper()
+		if _, err := bc.Pool.Exec(ctx, query, args...); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+	write := `{"content":"Anna koopt maandag nieuwe verf.","namespace":"/zelfde/pad"}`
+	setSQL("UPDATE account_memoryspaces SET memories = $2 WHERE memoryspace = $1", work, account.MaxMemories-1)
+	for _, body := range []string{write, `{"content":"Anna koopt maandag nieuwe verf.","namespace":"/zelfde/pad","async":true}`} {
+		rec := call(anna, http.MethodPost, "/api/v1/remember", body)
+		if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "limit") {
+			t.Errorf("a memory over the limit: %d %s, want 429", rec.Code, rec.Body)
+		}
+	}
+	if rec := call(bram, http.MethodPost, "/api/v1/remember", write); rec.Code != http.StatusCreated {
+		t.Errorf("bram writing while anna is full: %d %s", rec.Code, rec.Body)
+	}
+	if rec := withToken("admin-secret", http.MethodPost, "/api/v1/remember", write); rec.Code != http.StatusCreated {
+		t.Errorf("the administrator writing while anna is full: %d %s", rec.Code, rec.Body)
+	}
+	setSQL("UPDATE account_memoryspaces SET memories = 0 WHERE memoryspace = $1", work)
+	if rec := call(anna, http.MethodPost, "/api/v1/remember", write); rec.Code != http.StatusCreated {
+		t.Errorf("a memory under the limit: %d %s", rec.Code, rec.Body)
+	}
+	if u, err := accounts.Usage(ctx, 1); err != nil || u.Memories != 2 {
+		t.Errorf("anna's memories: %+v, %v, want 2", u, err)
+	}
+
+	question := `{"query":"appeltaart","namespaces":["/"]}`
+	setSQL("INSERT INTO account_llm_usage (account_id, day, calls) VALUES (1, (now() AT TIME ZONE 'utc')::date, $1)", account.MaxLLMCallsPerDay-1)
+	if rec := call(anna, http.MethodPost, "/api/v1/reflect", question); rec.Code != http.StatusOK {
+		t.Fatalf("the last AI call of the day: %d %s", rec.Code, rec.Body)
+	}
+	if rec := call(anna, http.MethodPost, "/api/v1/reflect", question); rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "AI calls") {
+		t.Errorf("one AI call too many: %d %s, want 429", rec.Code, rec.Body)
+	}
+	if rec := call(bram, http.MethodPost, "/api/v1/reflect", `{"query":"boomhut","namespaces":["/"]}`); rec.Code != http.StatusOK {
+		t.Errorf("bram asking while anna is out of calls: %d %s", rec.Code, rec.Body)
+	}
+	if rec := withToken("admin-secret", http.MethodPost, "/api/v1/reflect", `{"query":"domeinnaam","namespaces":["/"]}`); rec.Code != http.StatusOK {
+		t.Errorf("the administrator asking: %d %s", rec.Code, rec.Body)
+	}
+	wanted := fmt.Sprintf("%d of %d", account.MaxLLMCallsPerDay, account.MaxLLMCallsPerDay)
+	if rec := call(anna, http.MethodGet, "/ui/account", ""); !strings.Contains(rec.Body.String(), wanted) {
+		t.Errorf("account page without %q: %s", wanted, rec.Body)
+	}
 
 	if rec := form("/ui/logout", nil, "same-origin"); rec.Code != http.StatusSeeOther {
 		t.Errorf("logout without a session: %d", rec.Code)

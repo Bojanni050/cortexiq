@@ -85,6 +85,9 @@ func (b *Brain) AdmitWrite(ctx context.Context, namespaceSlug, content string, i
 	if socialFilter && socialCloser(content) {
 		return payload, decision, ErrSocialCloser
 	}
+	if err := b.allowWrite(ctx); err != nil {
+		return payload, decision, err
+	}
 
 	payload = WritePayload{
 		Namespace:  namespaceSlug,

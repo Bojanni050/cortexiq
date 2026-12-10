@@ -368,3 +368,10 @@
 - Release op `ba401e2` na groene CI, daarna `cortexiq-deploy 0.1.125` (back-up `cortexiq-20261210T100108Z.dump` geverifieerd).
 - Gecontroleerd: beide containers op 0.1.125, schema 70, het bestaande account heeft zijn memoryspace in `account_memoryspaces`, geen fouten in de logs. Van buitenaf: `/ui/account` zonder sessie stuurt naar de inlogpagina, API en `/mcp` zonder token 401, `/metrics` 404.
 - Bo bevestigde dat een token maken en gebruiken op productie werkt.
+
+## 2026-12-10 — Zelf aanmelden, stap 4: limieten per account
+- Bo akkoord met 1000 herinneringen en 200 LLM-aanroepen per dag per account (eerste schatting, niet op gemeten verbruik).
+- Migratie 71: `account_memoryspaces.memories` en tabel `account_llm_usage`.
+- Elke LLM-aanroep van een klant-memoryspace gaat langs één controle in `reasoner.OpenAI`; elke nieuwe herinnering langs `brain.SetWriteGate`. Een geweigerde consolidatie wordt later opnieuw geprobeerd.
+- De accountpagina toont het verbruik.
+- Getest: alle tests tegen een tijdelijke Postgres geslaagd (A over de limiet krijgt 429, B en de beheerder niet). Het verbruiksblok is niet in een browser bekeken. Niet uitgerold.

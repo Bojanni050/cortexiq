@@ -1,6 +1,6 @@
 # Ontwerp: klanten melden zichzelf aan
 
-Status: stap 1 uitgerold (v0.1.123), stap 2 uitgerold (v0.1.124) en openbaar op https://cortexiq.higaia.nl/ui/login, stap 3 uitgerold (v0.1.125), de rest
+Status: stap 1 uitgerold (v0.1.123), stap 2 uitgerold (v0.1.124) en openbaar op https://cortexiq.higaia.nl/ui/login, stap 3 uitgerold (v0.1.125), stap 4 gebouwd maar niet uitgerold, de rest
 niet (2026-12-10).
 
 Stap 2, zolang aanmelden dicht staat:
@@ -29,6 +29,11 @@ Stap 3: op `/ui/account` maakt de klant zelf tokens (maximaal 10) en memoryspace
 (maximaal 3), met de MCP-configuratie om te plakken. Een token van een account
 bereikt alleen een eigen memoryspace en stopt als het account wordt uitgeschakeld.
 Het MCP-adres is `CORTEXIQ_PUBLIC_URL` + `/mcp`.
+
+Stap 4: per account maximaal 1000 herinneringen (alle memoryspaces samen) en 200
+LLM-aanroepen per dag (UTC). Daarboven volgt een weigering met uitleg (429). De
+beheerder en eigen memoryspaces zonder account hebben geen limiet. De aantallen
+staan in `internal/account/limits.go`. Embeddings en reranking tellen niet mee.
 
 Tokens uit stap 1, voor de beheerder:
 
@@ -107,7 +112,7 @@ nieuwe dependency.
 
 ## Open vragen
 
-1. Welke limieten krijgt een gratis account?
+1. Kloppen 1000 herinneringen en 200 LLM-aanroepen per dag in de praktijk?
 2. Wordt er betaald, en zo ja wanneer?
 3. Juridisch: klantgegevens opslaan vraagt voorwaarden, een privacyverklaring en
    een verwerkersovereenkomst.

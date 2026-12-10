@@ -168,6 +168,9 @@ type accountPage struct {
 	CanAddToken   bool
 	MaxSpaces     int
 	MaxTokenCount int
+	Usage         account.Usage
+	MaxMemories   int
+	MaxLLMCalls   int
 }
 
 type accountSpace struct {
@@ -191,6 +194,9 @@ func (l *Login) renderAccount(w http.ResponseWriter, r *http.Request, a account.
 	if err == nil {
 		current, err = l.currentSpace(r, a)
 	}
+	if err == nil {
+		p.Usage, err = l.accounts.Usage(r.Context(), a.ID)
+	}
 	if err != nil {
 		log.Printf("account %d: %v", a.ID, err)
 		http.Error(w, "your account cannot be shown right now", http.StatusServiceUnavailable)
@@ -209,6 +215,7 @@ func (l *Login) renderAccount(w http.ResponseWriter, r *http.Request, a account.
 	}
 	p.Email = a.Email
 	p.MaxSpaces, p.MaxTokenCount = account.MaxMemoryspaces, account.MaxTokens
+	p.MaxMemories, p.MaxLLMCalls = account.MaxMemories, account.MaxLLMCallsPerDay
 	p.CanAddSpace = len(spaces) < account.MaxMemoryspaces
 	p.CanAddToken = len(tokens) < account.MaxTokens
 
@@ -271,6 +278,12 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; backgrou
 <pre>{{.Config}}</pre>
 </section>
 {{end}}
+
+<h2>Usage</h2>
+<ul>
+<li><span>Memories</span><span>{{.Usage.Memories}} of {{.MaxMemories}}</span></li>
+<li><span>AI calls today<small>resets at midnight UTC</small></span><span>{{.Usage.LLMCallsToday}} of {{.MaxLLMCalls}}</span></li>
+</ul>
 
 <h2>Connect an AI app</h2>
 <p>Each app gets its own token. Revoke one and only that app loses access.</p>

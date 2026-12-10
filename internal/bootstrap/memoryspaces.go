@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/Bojanni050/cortexiq/internal/account"
 	"github.com/Bojanni050/cortexiq/internal/db"
 	"github.com/Bojanni050/cortexiq/internal/embedder"
 	"github.com/Bojanni050/cortexiq/internal/memoryspace"
+	"github.com/Bojanni050/cortexiq/internal/reasoner"
 )
 
 // openSpace is one memoryspace being opened or already open. Its own lock keeps
@@ -74,12 +76,28 @@ func (c *Context) openMemoryspace(ctx context.Context, name string) (*Context, e
 	logger := c.Logger.With("memoryspace", name)
 	// The embedding cache lives in the memoryspace's own database, so deleting
 	// the memoryspace leaves nothing of it behind.
-	br, err := newBrain(ctx, c.Config, logger, pool, embedder.NewCached(c.embedder, pool), c.reasoner, c.queries)
+	// A memoryspace of an account is held to that account's limits; one the
+	// administrator made belongs to none, and these checks let it through.
+	accounts := account.NewStore(c.Pool)
+	gate := func(ctx context.Context) error { return accounts.AllowLLMCall(ctx, name) }
+	shared, ok := c.reasoner.(*reasoner.OpenAI)
+	if !ok {
+		pool.Close()
+		return nil, fmt.Errorf("open memoryspace %q: the reasoner cannot be limited", name)
+	}
+	br, err := newBrain(ctx, c.Config, logger, pool, embedder.NewCached(c.embedder, pool), shared.WithGate(gate), c.queries, gate)
 	if err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("open memoryspace %q: %w", name, err)
 	}
-	sig, _, err := applyModelBindings(ctx, c.Registry, br, c.Config, "")
+	br.SetWriteGate(func(ctx context.Context) error {
+		var have int64
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM episodes WHERE deleted_at IS NULL").Scan(&have); err != nil {
+			return fmt.Errorf("count memories: %w", err)
+		}
+		return accounts.AllowMemory(ctx, name, have)
+	})
+	sig, _, err := applyModelBindings(ctx, c.Registry, br, c.Config, "", gate)
 	if err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("open memoryspace %q: %w", name, err)
@@ -95,6 +113,7 @@ func (c *Context) openMemoryspace(ctx context.Context, name string) (*Context, e
 		Prices:      c.Prices,
 		Registry:    c.Registry,
 		bindingsSig: sig,
+		gate:        gate,
 	}, nil
 }
 

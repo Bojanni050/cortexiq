@@ -59,6 +59,16 @@ type OpenAI struct {
 	// limitEnv names the setting that governs maxTokens for this client, so the
 	// "raise ..." hint points at the limit that really applies.
 	limitEnv string
+	// gate, when set, is asked before every call and can refuse it.
+	gate func(context.Context) error
+}
+
+// WithGate returns a copy of the client that asks gate before every call to the
+// model. The original, which others may share, is not changed.
+func (o *OpenAI) WithGate(gate func(context.Context) error) *OpenAI {
+	c := *o
+	c.gate = gate
+	return &c
 }
 
 // WithLimitEnv names the environment variable that sets this client's output
@@ -122,6 +132,12 @@ func (o *OpenAI) chat(ctx context.Context, stage string, msgs []openai.ChatCompl
 	if o.jsonMode {
 		rf := shared.NewResponseFormatJSONObjectParam()
 		params.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{OfJSONObject: &rf}
+	}
+
+	if o.gate != nil {
+		if err := o.gate(ctx); err != nil {
+			return "", err
+		}
 	}
 
 	resp, err := o.client.Chat.Completions.New(ctx, params)

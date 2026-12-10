@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Bojanni050/cortexiq/internal/account"
 	"github.com/Bojanni050/cortexiq/internal/auth"
 	"github.com/Bojanni050/cortexiq/internal/brain"
 	"github.com/Bojanni050/cortexiq/internal/llmreg"
@@ -308,6 +309,8 @@ func errStatus(err error) int {
 		return http.StatusBadRequest
 	case errors.Is(err, brain.ErrReadOnly):
 		return http.StatusForbidden
+	case errors.Is(err, account.ErrMemoryLimit), errors.Is(err, account.ErrLLMLimit):
+		return http.StatusTooManyRequests
 	default:
 		return http.StatusInternalServerError
 	}

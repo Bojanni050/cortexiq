@@ -267,6 +267,8 @@ type Brain struct {
 	// writeWake wakes the write worker the moment a job is queued in this
 	// process. The poll in RunWriteWorker covers jobs another process queued.
 	writeWake chan struct{}
+	// writeGate, when set, can refuse a new memory; see SetWriteGate.
+	writeGate func(context.Context) error
 
 	// mmMu guards mmRefreshing, the set of mental models this process is
 	// currently synthesizing. It keeps the consolidation sweep and a manual
