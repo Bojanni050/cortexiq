@@ -347,4 +347,4 @@
 - Op de server toegevoegd aan `.env` en `docker-compose.prod.yml` (van beide een back-up): `CORTEXIQ_PUBLIC_URL`, `CORTEXIQ_SMTP_*`. Het wachtwoord heeft Bo zelf gezet.
 - `CORTEXIQ_PUBLIC_URL` is `https://strato.taile3931a.ts.net:8445`: het dashboard is alleen via het tailnet bereikbaar. Klanten buiten het tailnet kunnen dus nog niet inloggen; openbaar maken is nog niet besloten.
 - Gecontroleerd: beide containers op 0.1.124, schema 69, `/ui/login` 200, API zonder inlog 401, publieke `/mcp` 401 zoals voorheen.
-- Testaccount `cortex@studiovanderheide.nl` aangemaakt en een link aangevraagd: opgeslagen, geen verzendfout in de logs. Of de mail aankomt is nog niet gecontroleerd.
+- Testaccount `cortex@studiovanderheide.nl` aangemaakt en een link aangevraagd: opgeslagen, geen verzendfout in de logs. Bo bevestigde dat de mail is aangekomen.
