@@ -11,6 +11,7 @@ import (
 
 	"github.com/Bojanni050/cortexiq/internal/account"
 	"github.com/Bojanni050/cortexiq/internal/bootstrap"
+	"github.com/Bojanni050/cortexiq/internal/brain"
 	"github.com/Bojanni050/cortexiq/internal/mailer"
 	"github.com/Bojanni050/cortexiq/internal/webui"
 	"github.com/urfave/cli/v3"
@@ -44,6 +45,13 @@ func dashboardLogin(bc *bootstrap.Context) *webui.Login {
 	}
 	login.SignupOpen = c.SignupOpen
 	login.Forget = bc.ForgetMemoryspace
+	login.Brain = func(ctx context.Context, name string) (*brain.Brain, error) {
+		space, err := bc.ForMemoryspace(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		return space.Brain, nil
+	}
 	login.Provision = func(ctx context.Context, name string) error {
 		_, err := bc.ForMemoryspace(ctx, name)
 		return err

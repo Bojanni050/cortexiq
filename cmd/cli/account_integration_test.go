@@ -382,6 +382,92 @@ func TestAccountSignInIntegration(t *testing.T) {
 		t.Errorf("a fourth memoryspace: %d, want 400", rec.Code)
 	}
 
+	// The overview after signing in, and managing memoryspaces from it.
+	overview := func(session *http.Cookie) string {
+		t.Helper()
+		rec := call(session, http.MethodGet, "/ui/spaces", "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("overview: %d %s", rec.Code, rec.Body)
+		}
+		return rec.Body.String()
+	}
+	if rec := do(httptest.NewRequest(http.MethodGet, "/ui/spaces", nil)); rec.Code != http.StatusSeeOther {
+		t.Errorf("overview without a session: %d, want 303", rec.Code)
+	}
+	factIn := func(space, content string) {
+		t.Helper()
+		c, err := bc.ForMemoryspace(ctx, space)
+		if err != nil {
+			t.Fatalf("open %q: %v", space, err)
+		}
+		if _, err := c.Pool.Exec(ctx,
+			"INSERT INTO facts (namespace_id, content, embedding, embedding_model) SELECT id, $1, '[1,0,0,0]', 'test' FROM namespaces WHERE slug = '/zelfde/pad'", content,
+		); err != nil {
+			t.Fatalf("add fact: %v", err)
+		}
+	}
+	factIn(annaSpace, "Anna houdt van appels.")
+	factIn(bramSpace, "Bram houdt van hout.")
+	if page := overview(anna); !strings.Contains(page, "Anna houdt van appels.") || strings.Contains(page, "Bram houdt van hout.") ||
+		!strings.Contains(page, "main") || !strings.Contains(page, "werk") {
+		t.Errorf("anna's overview: %s", page)
+	}
+
+	spaceList := func() []account.Space {
+		t.Helper()
+		list, err := accounts.Spaces(ctx, 1)
+		if err != nil {
+			t.Fatalf("memoryspaces: %v", err)
+		}
+		return list
+	}
+	third := spaceList()[2].Name
+	rename := func(session *http.Cookie, space, label string) int {
+		return post(session, "/ui/account/spaces/rename", "same-origin", url.Values{"space": {space}, "label": {label}}).Code
+	}
+	if code := rename(anna, third, "privé"); code != http.StatusSeeOther || spaceList()[2].Label != "privé" {
+		t.Errorf("rename: %d %+v", code, spaceList())
+	}
+	for label, want := range map[string]int{"werk": http.StatusBadRequest, " ": http.StatusBadRequest} {
+		if code := rename(anna, third, label); code != want {
+			t.Errorf("rename to %q: %d, want %d", label, code, want)
+		}
+	}
+	if code := rename(bram, third, "van bram"); code != http.StatusNotFound {
+		t.Errorf("renaming someone else's memoryspace: %d, want 404", code)
+	}
+
+	remove := func(session *http.Cookie, space, typed string) int {
+		return post(session, "/ui/account/spaces/delete", "same-origin", url.Values{"space": {space}, "confirm": {typed}}).Code
+	}
+	if code := remove(anna, third, "werk"); code != http.StatusBadRequest {
+		t.Errorf("delete with the wrong name: %d, want 400", code)
+	}
+	if code := remove(bram, third, "privé"); code != http.StatusNotFound {
+		t.Errorf("deleting someone else's memoryspace: %d, want 404", code)
+	}
+	if code := remove(bram, bramSpace, "main"); code != http.StatusBadRequest {
+		t.Errorf("deleting the only memoryspace: %d, want 400", code)
+	}
+	if _, err := bc.ForMemoryspace(ctx, bramSpace); err != nil {
+		t.Errorf("bram's memoryspace after refusing: %v", err)
+	}
+	thirdToken := newToken(anna, third, nil)
+	if code := remove(anna, third, "privé"); code != http.StatusSeeOther || len(spaceList()) != 2 {
+		t.Fatalf("delete memoryspace: %d %+v", code, spaceList())
+	}
+	if rec := withToken(thirdToken, http.MethodGet, "/api/v1/stats", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("token of a deleted memoryspace: %d, want 401", rec.Code)
+	}
+	// Deleting made room for a new one.
+	if rec := post(anna, "/ui/account/spaces", "same-origin", url.Values{"label": {"nieuw"}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("create after deleting: %d %s", rec.Code, rec.Body)
+	}
+	spare := spaceList()[2].Name
+	if code := remove(anna, spare, "nieuw"); code != http.StatusSeeOther {
+		t.Fatalf("delete the spare one: %d", code)
+	}
+
 	tokens, err := accounts.Tokens(ctx, 1)
 	if err != nil || len(tokens) != 2 {
 		t.Fatalf("anna's tokens: %+v, %v", tokens, err)
@@ -449,8 +535,8 @@ func TestAccountSignInIntegration(t *testing.T) {
 		t.Errorf("the administrator asking: %d %s", rec.Code, rec.Body)
 	}
 	wanted := fmt.Sprintf("%d of %d", account.MaxLLMCallsPerDay, account.MaxLLMCallsPerDay)
-	if rec := call(anna, http.MethodGet, "/ui/account", ""); !strings.Contains(rec.Body.String(), wanted) {
-		t.Errorf("account page without %q: %s", wanted, rec.Body)
+	if rec := call(anna, http.MethodGet, "/ui/spaces", ""); !strings.Contains(rec.Body.String(), wanted) {
+		t.Errorf("overview without %q: %s", wanted, rec.Body)
 	}
 
 	if rec := form("/ui/logout", nil, "same-origin"); rec.Code != http.StatusSeeOther {
@@ -554,6 +640,20 @@ func TestAccountSignInIntegration(t *testing.T) {
 	nieuw := signIn("nieuw@example.com")
 	if rec := post(nieuw, "/ui/account/spaces", "same-origin", url.Values{"label": {"werk"}}); rec.Code != http.StatusSeeOther {
 		t.Fatalf("second memoryspace: %d %s", rec.Code, rec.Body)
+	}
+	// The memoryspace a sign-in opens can go too: another takes its place.
+	var firstOfNew string
+	if err := bc.Pool.QueryRow(ctx, "SELECT memoryspace FROM accounts WHERE email = 'nieuw@example.com'").Scan(&firstOfNew); err != nil {
+		t.Fatalf("find memoryspace: %v", err)
+	}
+	if rec := post(nieuw, "/ui/account/spaces/delete", "same-origin", url.Values{"space": {firstOfNew}, "confirm": {"main"}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("delete the first memoryspace: %d %s", rec.Code, rec.Body)
+	}
+	if rec := call(signIn("nieuw@example.com"), http.MethodGet, "/api/v1/stats", ""); rec.Code != http.StatusOK {
+		t.Errorf("signing in after deleting the first memoryspace: %d %s", rec.Code, rec.Body)
+	}
+	if rec := post(nieuw, "/ui/account/spaces", "same-origin", url.Values{"label": {"extra"}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("another memoryspace: %d %s", rec.Code, rec.Body)
 	}
 	var nieuwID int64
 	if err := bc.Pool.QueryRow(ctx, "SELECT id FROM accounts WHERE email = 'nieuw@example.com'").Scan(&nieuwID); err != nil {

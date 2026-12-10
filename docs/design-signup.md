@@ -129,3 +129,9 @@ nieuwe dependency.
 2. Wordt er betaald, en zo ja wanneer?
 3. Juridisch: klantgegevens opslaan vraagt voorwaarden, een privacyverklaring en
    een verwerkersovereenkomst.
+
+## Overzichtspagina (2026-12-10)
+
+Na het inloggen toont `/ui/spaces` het verbruik en de memoryspaces met hun nieuwste
+feiten, en daar worden ruimtes aangemaakt, hernoemd en verwijderd. `/ui/account`
+gaat alleen nog over tokens en het account zelf.

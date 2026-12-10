@@ -1,7 +1,7 @@
 package webui
 
-// The page where a signed-in account manages its own memoryspaces and API
-// tokens. It takes a session only: an API token cannot make more tokens.
+// The page where a signed-in account manages its API tokens, and can delete
+// itself. It takes a session only: an API token cannot make more tokens.
 
 import (
 	"context"
@@ -38,10 +38,13 @@ func (l *Login) registerAccount(mux *http.ServeMux) {
 			h(w, r, a)
 		}))))
 	}
+	signedIn("GET /ui/spaces", l.spaces)
 	signedIn("GET /ui/account", func(w http.ResponseWriter, r *http.Request, a account.Account) {
 		l.renderAccount(w, r, a, http.StatusOK, accountPage{})
 	})
 	signedIn("POST /ui/account/spaces", l.createSpace)
+	signedIn("POST /ui/account/spaces/rename", l.renameSpace)
+	signedIn("POST /ui/account/spaces/delete", l.deleteSpace)
 	signedIn("POST /ui/account/open", l.openSpace)
 	signedIn("POST /ui/account/tokens", l.createToken)
 	signedIn("POST /ui/account/tokens/revoke", l.revokeToken)
@@ -92,35 +95,6 @@ func (l *Login) currentSpace(r *http.Request, a account.Account) (string, error)
 	return c.Value, nil
 }
 
-func (l *Login) createSpace(w http.ResponseWriter, r *http.Request, a account.Account) {
-	sp, err := l.accounts.CreateSpace(r.Context(), a.ID, r.PostFormValue("label"))
-	if err != nil {
-		l.accountError(w, r, a, err)
-		return
-	}
-	// Set the schema up now. When that fails, the first use tries again.
-	if l.Provision != nil {
-		if err := l.Provision(r.Context(), sp.Name); err != nil {
-			log.Printf("account: set up memoryspace %s: %v", sp.Name, err)
-		}
-	}
-	http.Redirect(w, r, "/ui/account", http.StatusSeeOther)
-}
-
-func (l *Login) openSpace(w http.ResponseWriter, r *http.Request, a account.Account) {
-	space := r.PostFormValue("space")
-	owns, err := l.accounts.Owns(r.Context(), a.ID, space)
-	if err == nil && !owns {
-		err = account.ErrNotYours
-	}
-	if err != nil {
-		l.accountError(w, r, a, err)
-		return
-	}
-	l.setCookie(w, spaceCookie, space, int(account.SessionLifetime.Seconds()))
-	http.Redirect(w, r, "/ui", http.StatusSeeOther)
-}
-
 // createToken answers with the page itself instead of redirecting: the secret is
 // shown this once and is stored nowhere.
 func (l *Login) createToken(w http.ResponseWriter, r *http.Request, a account.Account) {
@@ -166,13 +140,8 @@ func (l *Login) accountError(w http.ResponseWriter, r *http.Request, a account.A
 	switch {
 	case errors.Is(err, account.ErrName):
 		message = "A name has 1 to 40 characters."
-	case errors.Is(err, account.ErrLabelTaken):
-		message = "You already have a memoryspace with this name."
 	case errors.Is(err, account.ErrTooMany):
 		message = "You are at the maximum. Revoke a token you no longer use."
-		if r.URL.Path == "/ui/account/spaces" {
-			message = "You are at the maximum number of memoryspaces."
-		}
 	case errors.Is(err, account.ErrNotYours):
 		status, message = http.StatusNotFound, "That memoryspace does not exist."
 	case errors.Is(err, auth.ErrTokenNotFound):
@@ -194,13 +163,8 @@ type accountPage struct {
 
 	Spaces        []accountSpace
 	Tokens        []accountToken
-	CanAddSpace   bool
 	CanAddToken   bool
-	MaxSpaces     int
 	MaxTokenCount int
-	Usage         account.Usage
-	MaxMemories   int
-	MaxLLMCalls   int
 }
 
 type accountSpace struct {
@@ -224,9 +188,6 @@ func (l *Login) renderAccount(w http.ResponseWriter, r *http.Request, a account.
 	if err == nil {
 		current, err = l.currentSpace(r, a)
 	}
-	if err == nil {
-		p.Usage, err = l.accounts.Usage(r.Context(), a.ID)
-	}
 	if err != nil {
 		log.Printf("account %d: %v", a.ID, err)
 		http.Error(w, "your account cannot be shown right now", http.StatusServiceUnavailable)
@@ -244,9 +205,7 @@ func (l *Login) renderAccount(w http.ResponseWriter, r *http.Request, a account.
 		})
 	}
 	p.Email = a.Email
-	p.MaxSpaces, p.MaxTokenCount = account.MaxMemoryspaces, account.MaxTokens
-	p.MaxMemories, p.MaxLLMCalls = account.MaxMemories, account.MaxLLMCallsPerDay
-	p.CanAddSpace = len(spaces) < account.MaxMemoryspaces
+	p.MaxTokenCount = account.MaxTokens
 	p.CanAddToken = len(tokens) < account.MaxTokens
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -292,6 +251,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; backgrou
 <header>
 <div><h1>Your account</h1><div>{{.Email}}</div></div>
 <div class="row">
+<a href="/ui/spaces">Your memoryspaces</a>
 <a href="/ui">Open the dashboard</a>
 <form method="post" action="/ui/logout"><button class="quiet">Sign out</button></form>
 </div>
@@ -310,12 +270,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; backgrou
 <pre>{{.Config}}</pre>
 </section>
 {{end}}
-
-<h2>Usage</h2>
-<ul>
-<li><span>Memories</span><span>{{.Usage.Memories}} of {{.MaxMemories}}</span></li>
-<li><span>AI calls today<small>resets at midnight UTC</small></span><span>{{.Usage.LLMCallsToday}} of {{.MaxLLMCalls}}</span></li>
-</ul>
 
 <h2>Connect an AI app</h2>
 <p>Each app gets its own token. Revoke one and only that app loses access.</p>
@@ -338,25 +292,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; backgrou
 </form>
 {{else}}
 <p>You have {{.MaxTokenCount}} tokens, the maximum.</p>
-{{end}}
-
-<h2>Memoryspaces</h2>
-<p>Memoryspaces are fully separate: what is stored in one is invisible in another.</p>
-<ul>
-{{range .Spaces}}
-<li>
-<span>{{.Label}}{{if .Open}}<small>open in the dashboard</small>{{end}}</span>
-<form method="post" action="/ui/account/open"><input type="hidden" name="space" value="{{.Name}}"><button class="quiet" aria-label="Open {{.Label}} in the dashboard">Open</button></form>
-</li>
-{{end}}
-</ul>
-{{if .CanAddSpace}}
-<form method="post" action="/ui/account/spaces" class="row">
-<div><label for="space-label">New memoryspace</label><input id="space-label" name="label" type="text" maxlength="40" required></div>
-<button>Create</button>
-</form>
-{{else}}
-<p>You have {{.MaxSpaces}} memoryspaces, the maximum.</p>
 {{end}}
 
 <h2>Delete account</h2>

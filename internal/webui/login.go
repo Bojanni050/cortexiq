@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Bojanni050/cortexiq/internal/account"
+	"github.com/Bojanni050/cortexiq/internal/brain"
 	"github.com/Bojanni050/cortexiq/internal/scope"
 )
 
@@ -38,6 +39,8 @@ type Login struct {
 	csrf      *http.CrossOriginProtection
 	// Provision sets up a memoryspace an account has just created.
 	Provision func(ctx context.Context, memoryspace string) error
+	// Brain opens a memoryspace, for the overview of its newest facts.
+	Brain func(ctx context.Context, memoryspace string) (*brain.Brain, error)
 	// Forget drops what the server holds open for a deleted memoryspace.
 	Forget func(memoryspace string)
 	// SignupOpen lets anyone with an e-mail address make an account.
@@ -335,15 +338,15 @@ button { border: 0; background: #2f4fd1; color: #fff; cursor: pointer; }
 {{end}}
 {{if .Account}}
 <p>You are signed in as {{.Account}}.</p>
-<p><a href="/ui">Open the dashboard</a></p>
-<p><a href="/ui/account">Your tokens and memoryspaces</a></p>
+<p><a href="/ui/spaces">Your memoryspaces</a></p>
+<p><a href="/ui/account">Account and tokens</a></p>
 <form method="post" action="/ui/logout"><button>Sign out</button></form>
 {{end}}
 {{if .Enter}}
-<p><a href="/ui">Open the dashboard</a></p>
+<p><a href="/ui/spaces">Your memoryspaces</a></p>
 <script>
 try { localStorage.removeItem('cortexiq_token'); localStorage.setItem('cq.account', '1'); } catch (e) {}
-location.replace('/ui');
+location.replace('/ui/spaces');
 </script>
 {{end}}
 </main>

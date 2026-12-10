@@ -16,6 +16,7 @@ import (
 	"github.com/Bojanni050/cortexiq/internal/auth"
 	"github.com/Bojanni050/cortexiq/internal/memoryspace"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const (
@@ -203,4 +204,70 @@ func (s *Store) RevokeToken(ctx context.Context, accountID, tokenID int64) error
 		return auth.ErrTokenNotFound
 	}
 	return nil
+}
+
+// ErrLastSpace means this is the only memoryspace the account has.
+var ErrLastSpace = errors.New("this is your only memoryspace")
+
+// RenameSpace changes what the account calls one of its memoryspaces.
+func (s *Store) RenameSpace(ctx context.Context, accountID int64, space, label string) error {
+	label, err := cleanName(label)
+	if err != nil {
+		return err
+	}
+	tag, err := s.pool.Exec(ctx,
+		"UPDATE account_memoryspaces SET label = $3 WHERE account_id = $1 AND memoryspace = $2",
+		accountID, space, label)
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23505" {
+		return ErrLabelTaken
+	}
+	if err != nil {
+		return fmt.Errorf("rename memoryspace: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotYours
+	}
+	return nil
+}
+
+// DeleteSpace removes one memoryspace of the account, with everything stored in
+// it and the tokens that reach it. It cannot be undone. The last one stays: an
+// account without a memoryspace has nothing to sign in to.
+func (s *Store) DeleteSpace(ctx context.Context, accountID int64, space string) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// With the account locked, two deletions cannot both leave "one other".
+		var first string
+		if err := tx.QueryRow(ctx, "SELECT memoryspace FROM accounts WHERE id = $1 FOR UPDATE", accountID).Scan(&first); err != nil {
+			return fmt.Errorf("lock account: %w", err)
+		}
+		tag, err := tx.Exec(ctx, "DELETE FROM account_memoryspaces WHERE account_id = $1 AND memoryspace = $2", accountID, space)
+		if err != nil {
+			return fmt.Errorf("delete memoryspace: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotYours
+		}
+		var next string
+		err = tx.QueryRow(ctx,
+			"SELECT memoryspace FROM account_memoryspaces WHERE account_id = $1 ORDER BY created_at, memoryspace LIMIT 1", accountID,
+		).Scan(&next)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrLastSpace
+		}
+		if err != nil {
+			return fmt.Errorf("find another memoryspace: %w", err)
+		}
+		// A sign-in opens accounts.memoryspace, so it has to name one that exists.
+		if first == space {
+			if _, err := tx.Exec(ctx, "UPDATE accounts SET memoryspace = $2 WHERE id = $1", accountID, next); err != nil {
+				return fmt.Errorf("choose another memoryspace: %w", err)
+			}
+		}
+		if _, err := tx.Exec(ctx, "DELETE FROM api_tokens WHERE account_id = $1 AND $2 = ANY (memoryspaces)", accountID, space); err != nil {
+			return fmt.Errorf("delete tokens: %w", err)
+		}
+		// Last, so a failure rolls the rest back and it can be tried again.
+		return memoryspace.NewStore(s.pool).Delete(ctx, space)
+	})
 }

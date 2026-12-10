@@ -407,3 +407,10 @@
 - Niets geïnstalleerd. Eén run via systemd gestart: geslaagd, hoofddatabase en memoryspace allebei in de back-up (`cortexiq-20261210T133754Z`).
 - Verwijderde gegevens verdwijnen daarmee na ongeveer 8 dagen uit de back-ups. `docs/design-signup.md` aangepast.
 - Open: de oude `pre-*.dump`-bestanden van 8 en 9 november (783 MB) vallen buiten het opruimpatroon en blijven staan. Ze zijn van vóór de accounts.
+
+## 2026-12-10 — Overzichtspagina na het inloggen
+- Na inloggen komt de klant op `/ui/spaces`: verbruik (herinneringen, AI-aanroepen vandaag, ruimtes, tokens) en per memoryspace de vijf nieuwste geldige feiten. "Open" gaat naar het bestaande dashboard van die ruimte.
+- Op dezelfde pagina ruimtes aanmaken, hernoemen en verwijderen. Verwijderen vraagt de naam in te typen en neemt de database en de tokens van die ruimte mee. De laatste ruimte kan niet weg; was het de ruimte die bij inloggen opent, dan neemt een andere die plaats in.
+- `/ui/account` houdt alleen tokens en account verwijderen. De zijbalk van het dashboard linkt als "Spaces" naar het overzicht.
+- De memoryspace `default` van de beheerder staat er niet op.
+- Getest: alle tests tegen een tijdelijke Postgres geslaagd; lokaal in de browser ingelogd, een ruimte aangemaakt en verwijderd, een ruimte geopend. Niet uitgerold.
