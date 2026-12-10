@@ -1,7 +1,7 @@
 # Ontwerp: klanten melden zichzelf aan
 
-Status: stap 1 uitgerold (v0.1.123), stap 2 uitgerold (v0.1.124) en openbaar op https://cortexiq.higaia.nl/ui/login, stap 3 uitgerold (v0.1.125), stap 4 uitgerold (v0.1.126), stap 5 uitgerold (v0.1.127) met de schakelaar uit, stap 7 gebouwd maar niet uitgerold, de rest
-niet (2026-12-10).
+Status: stap 1 uitgerold (v0.1.123), stap 2 uitgerold (v0.1.124) en openbaar op https://cortexiq.higaia.nl/ui/login, stap 3 uitgerold (v0.1.125), stap 4 uitgerold (v0.1.126), stap 5 uitgerold (v0.1.127) met de schakelaar uit, stap 7 uitgerold (v0.1.128), stap 6
+niet gebouwd (2026-12-10).
 
 Stap 2, zolang aanmelden dicht staat:
 

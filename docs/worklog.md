@@ -397,3 +397,7 @@
 - Achtergrondprocessen stoppen voor een verwijderde memoryspace (binnen 30 s in het andere proces).
 - Getest: alle tests tegen een tijdelijke Postgres geslaagd; lokaal in de browser een testaccount verwijderd. Niet uitgerold.
 - Open: back-ups bevatten verwijderde gegevens tot ze opgeruimd worden, en back-ups ontstaan nu alleen bij een uitrol.
+
+## 2026-12-10 — v0.1.128 uitgerold: account verwijderen
+- Release op `df9ea3d` na groene CI, daarna `cortexiq-deploy 0.1.128` (back-up `cortexiq-20261210T121924Z.dump` geverifieerd).
+- Gecontroleerd: beide containers op 0.1.128, schema 72, account en memoryspace nog aanwezig, geen fouten in de logs, verwijderen zonder inloggen wordt geweigerd. Op productie is niets verwijderd.
