@@ -44,8 +44,9 @@ Stap 7: de klant verwijdert zelf het account op `/ui/account` (eigen e-mailadres
 intypen); de beheerder met `cortexiq account delete --yes <e-mail>`. De databases
 van de memoryspaces worden gedropt en alle rijen van het account verwijderd.
 Back-ups houden de gegevens vast tot ze opgeruimd worden: `backup-prod.sh` wist
-bestanden ouder dan 7 dagen, maar alleen op het moment dat er een nieuwe back-up
-wordt gemaakt (nu bij een uitrol).
+`cortexiq-*`-bestanden ouder dan 7 dagen bij elke back-up. Op de server draait die
+dagelijks (`cortexiq-backup.timer`, 03:30) en daarnaast bij elke uitrol, dus
+verwijderde gegevens zijn na ongeveer 8 dagen ook uit de back-ups verdwenen.
 
 Tokens uit stap 1, voor de beheerder:
 

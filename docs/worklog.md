@@ -401,3 +401,9 @@
 ## 2026-12-10 — v0.1.128 uitgerold: account verwijderen
 - Release op `df9ea3d` na groene CI, daarna `cortexiq-deploy 0.1.128` (back-up `cortexiq-20261210T121924Z.dump` geverifieerd).
 - Gecontroleerd: beide containers op 0.1.128, schema 72, account en memoryspace nog aanwezig, geen fouten in de logs, verwijderen zonder inloggen wordt geweigerd. Op productie is niets verwijderd.
+
+## 2026-12-10 — Dagelijkse back-up bleek al te bestaan
+- Correctie op de vorige twee items: back-ups ontstaan niet alleen bij een uitrol. Op de server draait `cortexiq-backup.timer` dagelijks om 03:30 (ingeschakeld, laatste nachtelijke runs geslaagd).
+- Niets geïnstalleerd. Eén run via systemd gestart: geslaagd, hoofddatabase en memoryspace allebei in de back-up (`cortexiq-20261210T133754Z`).
+- Verwijderde gegevens verdwijnen daarmee na ongeveer 8 dagen uit de back-ups. `docs/design-signup.md` aangepast.
+- Open: de oude `pre-*.dump`-bestanden van 8 en 9 november (783 MB) vallen buiten het opruimpatroon en blijven staan. Ze zijn van vóór de accounts.
