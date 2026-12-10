@@ -45,6 +45,16 @@ type Context struct {
 
 	// embedder is the raw (uncached) embedder, kept for the start-up warm-up.
 	embedder embedder.Embedder
+	// reasoner and queries are shared by the brains of every memoryspace.
+	reasoner reasoner.Reasoner
+	queries  *queries.Queries
+
+	// Memoryspace names the memoryspace this context serves; "" is the default
+	// one, which is also the only context that holds the others.
+	Memoryspace string
+	spacesMu    sync.Mutex
+	spaces      map[string]*openSpace
+
 	// warmOnce makes sure the warm-up runs at most once per process, however
 	// many servers call it.
 	warmOnce sync.Once
@@ -148,20 +158,6 @@ func New(ctx context.Context) (*Context, error) {
 		return nil, fmt.Errorf("load queries: %w", err)
 	}
 
-	window, err := time.ParseDuration(cfg.ConsolidationWindow)
-	if err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("parse consolidation window: %w", err)
-	}
-
-	protectedTags, err := brain.NormalizeTags(cfg.DecayProtectedTags)
-	if err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("CORTEXIQ_DECAY_PROTECTED_TAGS: %w", err)
-	}
-
-	rerank := reranker.NewHTTP(cfg.RerankerBaseURL, cfg.RerankerAPIKey, cfg.RerankerModel)
-
 	// Custom write-ignore patterns are a process-wide setting (not per-namespace
 	// yet); they are compiled once here and installed before the brain serves
 	// any write.
@@ -178,6 +174,60 @@ func New(ctx context.Context) (*Context, error) {
 			brain.SetWriteIgnorePatterns(patterns)
 		}
 	}
+
+	br, err := newBrain(ctx, cfg, logger, pool, cachedEmb, reas, q)
+	if err != nil {
+		pool.Close()
+		return nil, err
+	}
+
+	// A model chosen in the dashboard is a row, and a row has to be read again
+	// after a restart or it lasts only as long as the process that accepted it.
+	// The database therefore wins over the environment at startup, exactly as it
+	// does when the change is made live.
+	bindingsSig, _, err := applyModelBindings(ctx, registry, br, cfg, "")
+	if err != nil {
+		pool.Close()
+		return nil, err
+	}
+
+	return &Context{
+		bindingsSig: bindingsSig,
+		Config:      cfg,
+		Brain:       br,
+		Pool:        pool,
+		Logger:      logger,
+		Auth:        tokenSet,
+		Registry:    registry,
+		// Prices is the refresher this process already runs, handed to the
+		// dashboard so a saved rate is republished here without a restart.
+		Prices: prices,
+		OAuth: oauth.NewServer(oauth.Config{
+			Issuer:        cfg.OAuthIssuer,
+			Resource:      cfg.OAuthResource,
+			AdminPassword: cfg.OAuthAdminPassword,
+			SessionSecret: cfg.OAuthSessionSecret,
+			Logger:        logger,
+		}, pool),
+		embedder: emb,
+		reasoner: reas,
+		queries:  q,
+	}, nil
+}
+
+// newBrain builds the brain of one memoryspace on its own database.
+func newBrain(ctx context.Context, cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, cachedEmb embedder.Embedder, reas reasoner.Reasoner, q *queries.Queries) (*brain.Brain, error) {
+	window, err := time.ParseDuration(cfg.ConsolidationWindow)
+	if err != nil {
+		return nil, fmt.Errorf("parse consolidation window: %w", err)
+	}
+
+	protectedTags, err := brain.NormalizeTags(cfg.DecayProtectedTags)
+	if err != nil {
+		return nil, fmt.Errorf("CORTEXIQ_DECAY_PROTECTED_TAGS: %w", err)
+	}
+
+	rerank := reranker.NewHTTP(cfg.RerankerBaseURL, cfg.RerankerAPIKey, cfg.RerankerModel)
 
 	br, err := brain.New(pool, cachedEmb, reas, q, brain.Config{
 		BatchSize:                      cfg.ConsolidationBatchSize,
@@ -225,7 +275,6 @@ func New(ctx context.Context) (*Context, error) {
 		WriteFilterRedactSecrets:       cfg.WriteFilterRedactSecrets,
 	})
 	if err != nil {
-		pool.Close()
 		return nil, fmt.Errorf("build brain: %w", err)
 	}
 
@@ -247,7 +296,6 @@ func New(ctx context.Context) (*Context, error) {
 	if cfg.TriageModel != "" {
 		triage, err := reasoner.NewOpenAI(cfg.OpenAIBaseURL, cfg.OpenAIAPIKey, cfg.TriageModel, triageTokens(cfg), true)
 		if err != nil {
-			pool.Close()
 			return nil, fmt.Errorf("build triage reasoner: %w", err)
 		}
 		br.SetTriage(triage.WithLimitEnv(triageLimitEnv))
@@ -267,7 +315,6 @@ func New(ctx context.Context) (*Context, error) {
 		}
 		critic, err := reasoner.NewOpenAI(baseURL, apiKey, cfg.CriticModel, cfg.ReasonerMaxTokens, cfg.ReasonerJSONMode)
 		if err != nil {
-			pool.Close()
 			return nil, fmt.Errorf("build critic reasoner: %w", err)
 		}
 		br.SetCritic(critic, cfg.CriticModel)
@@ -276,36 +323,7 @@ func New(ctx context.Context) (*Context, error) {
 		logger.Warn("no critic model configured: counter-hypotheses are written by the reasoner itself, which is not independent")
 	}
 
-	// A model chosen in the dashboard is a row, and a row has to be read again
-	// after a restart or it lasts only as long as the process that accepted it.
-	// The database therefore wins over the environment at startup, exactly as it
-	// does when the change is made live.
-	bindingsSig, _, err := applyModelBindings(ctx, registry, br, cfg, "")
-	if err != nil {
-		pool.Close()
-		return nil, err
-	}
-
-	return &Context{
-		bindingsSig: bindingsSig,
-		Config:      cfg,
-		Brain:       br,
-		Pool:        pool,
-		Logger:      logger,
-		Auth:        tokenSet,
-		Registry:    registry,
-		// Prices is the refresher this process already runs, handed to the
-		// dashboard so a saved rate is republished here without a restart.
-		Prices: prices,
-		OAuth: oauth.NewServer(oauth.Config{
-			Issuer:        cfg.OAuthIssuer,
-			Resource:      cfg.OAuthResource,
-			AdminPassword: cfg.OAuthAdminPassword,
-			SessionSecret: cfg.OAuthSessionSecret,
-			Logger:        logger,
-		}, pool),
-		embedder: emb,
-	}, nil
+	return br, nil
 }
 
 // embedWarmupText is embedded once at start-up; only the call matters, not the
@@ -344,6 +362,7 @@ func (c *Context) WarmEmbedder(ctx context.Context) {
 // Close releases all resources.
 func (c *Context) Close() error {
 	var errs []string
+	c.closeMemoryspaces()
 	if c.Brain != nil {
 		c.Brain.Close()
 	}

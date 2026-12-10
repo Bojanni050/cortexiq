@@ -13,7 +13,6 @@ import (
 
 	"github.com/Bojanni050/cortexiq/internal/auth"
 	"github.com/Bojanni050/cortexiq/internal/bootstrap"
-	"github.com/Bojanni050/cortexiq/internal/brain"
 	"github.com/Bojanni050/cortexiq/internal/llmreg"
 	"github.com/Bojanni050/cortexiq/internal/webui"
 	"github.com/prometheus/client_golang/prometheus"
@@ -74,8 +73,13 @@ func newHTTPMux(bc *bootstrap.Context) *http.ServeMux {
 		}
 		ui.MetricsSource = bc.Config.MetricsSource
 	}
+	ui.Route = func(own http.Handler) http.Handler {
+		return byMemoryspace(bc, own, func(child *bootstrap.Context) http.Handler {
+			return memoryspaceAPI(*ui, child)
+		})
+	}
 	ui.Register(mux)
-	mux.Handle("/metrics", auth.Require(bc.Auth, promhttp.Handler()))
+	mux.Handle("/metrics", auth.Require(bc.Auth, defaultMemoryspaceOnly(promhttp.Handler())))
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if bc.Brain != nil {
 			if err := bc.Brain.Health(r.Context()); err != nil {
@@ -132,9 +136,7 @@ func serveHTTP(ctx context.Context, cmd *cli.Command) error {
 	// drained by a process that is actually alive. This one is close to the
 	// client; the MCP process may run a second worker safely.
 	if bc.Config.WriteWorker {
-		go bc.Brain.RunWriteWorker(ctx, brain.WriteWorkerConfig{
-			Retention: bc.Config.WriteWorkerRetention,
-		})
+		go runWriteWorkers(ctx, bc)
 	} else {
 		log.Println("write worker disabled: async remember jobs will stay queued")
 	}

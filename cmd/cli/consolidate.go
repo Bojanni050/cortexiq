@@ -71,11 +71,33 @@ func consolidateServeCmd(ctx context.Context, cmd *cli.Command) error {
 	return runSchedule(ctx, bc, interval, namespaces)
 }
 
-// runSchedule is the background consolidator shared by `serve` and
+// runSchedule consolidates every memoryspace, each on its own schedule. The
+// namespaces flag names paths in the default one; the others are consolidated
+// whole.
+func runSchedule(ctx context.Context, bc *bootstrap.Context, interval time.Duration, namespaces []string) error {
+	// Cancelled before waiting, so the others also stop when the default
+	// memoryspace's scheduler returns on its own.
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		forEachMemoryspace(ctx, bc, func(ctx context.Context, child *bootstrap.Context) {
+			if err := runMemoryspaceSchedule(ctx, child, interval, nil); err != nil {
+				log.Printf("Consolidation stopped for memoryspace %s: %v", child.Memoryspace, err)
+			}
+		})
+	}()
+	err := runMemoryspaceSchedule(ctx, bc, interval, namespaces)
+	cancel()
+	<-done
+	return err
+}
+
+// runMemoryspaceSchedule is the background consolidator shared by `serve` and
 // `mcp serve --with-consolidation`. The mode and interval come from the
 // settings table (the dashboard writes them there); the flag only seeds the
 // first start and is the fallback when the table cannot be read.
-func runSchedule(ctx context.Context, bc *bootstrap.Context, interval time.Duration, namespaces []string) error {
+func runMemoryspaceSchedule(ctx context.Context, bc *bootstrap.Context, interval time.Duration, namespaces []string) error {
 	if len(namespaces) == 0 {
 		namespaces = []string{"/"}
 	}
@@ -144,8 +166,12 @@ func runSchedule(ctx context.Context, bc *bootstrap.Context, interval time.Durat
 		// schedule is a day.
 		Pending:    bc.Brain.NamespacesWithPendingWork,
 		RetryDelay: 2 * time.Minute,
-		Status:     observability.RecordScheduleStatus,
 		Logf:       log.Printf,
+	}
+	// The status gauges describe one scheduler; a second one would overwrite
+	// them with its own.
+	if bc.Memoryspace == "" {
+		sched.Status = observability.RecordScheduleStatus
 	}
 	return sched.Run(ctx)
 }

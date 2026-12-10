@@ -298,3 +298,10 @@
 
 ## 2026-12-10 — Naamgeving: bank heet memoryspace
 - `docs/design-banks.md`: "bank" vervangen door `memoryspace` (code) en "ruimte" (scherm). Reden: duidelijk te onderscheiden van `namespace`; "bank" doet aan geld denken.
+
+## 2026-12-10 — Memoryspaces, stap 1 en 2 gebouwd (branch feat/memoryspaces)
+- `cortexiq memoryspace create|list`: elke memoryspace is een eigen database; een token hoort bij precies één (`"memoryspace"` in CORTEXIQ_API_TOKENS, `token new --memoryspace`).
+- MCP en REST kiezen op het token een eigen server met een eigen Brain. Onbekende memoryspace: 403, nooit terugvallen op `default`. Providers, modellen, prijzen en metrics alleen voor `default`.
+- Wachtrij en consolidatie lopen per memoryspace; een nieuwe wordt binnen 30 s opgepakt zonder herstart.
+- Migratie 00067. Alle tests groen tegen Postgres, inclusief een nieuwe scheidingstest (REST en MCP); aanmaken en een uitgestelde write ook met de echte binary geprobeerd.
+- Open: back-upscript dekt alleen de hoofddatabase; `delete` en dashboardkeuze nog niet gebouwd. Niet uitgerold.

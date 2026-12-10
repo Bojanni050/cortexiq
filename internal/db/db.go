@@ -27,6 +27,13 @@ var embedMigrations embed.FS
 // Open creates a pgxpool, runs goose migrations, and validates the embedding model setting.
 // Returns the pool for application use. The caller is responsible for calling pool.Close().
 func Open(ctx context.Context, dsn string, expectedModel string, vectorDim int) (*pgxpool.Pool, error) {
+	return OpenDatabase(ctx, dsn, "", expectedModel, vectorDim)
+}
+
+// OpenDatabase is Open for another database on the same server, reached with the
+// same credentials: that is where a memoryspace lives. An empty name means the
+// database in the DSN.
+func OpenDatabase(ctx context.Context, dsn, database, expectedModel string, vectorDim int) (*pgxpool.Pool, error) {
 	config, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("pgxpool.ParseConfig: %w", err)
@@ -34,6 +41,13 @@ func Open(ctx context.Context, dsn string, expectedModel string, vectorDim int) 
 
 	config.MaxConns = 25
 	config.MinConns = 5
+	if database != "" {
+		config.ConnConfig.Database = database
+		// Every memoryspace has a pool of its own, and together they share the
+		// server's connection limit.
+		config.MaxConns = 10
+		config.MinConns = 0
+	}
 	config.MaxConnLifetime = 30 * time.Minute
 	config.MaxConnIdleTime = 5 * time.Minute
 	config.HealthCheckPeriod = 30 * time.Second

@@ -353,7 +353,8 @@ func mcpServeCmd(ctx context.Context, cmd *cli.Command) error {
 	if bc.OAuth.Enabled() {
 		insufficient = bc.OAuth.InsufficientScopeChallenge()
 	}
-	httpSrv.Handler = bc.OAuth.RequireMCP(bc.Auth, readOnlyMCP(insufficient, mcpHandler(sseServer, streamableServer, bc.OAuth)))
+	transports := byMemoryspace(bc, mcpHandler(sseServer, streamableServer, bc.OAuth), memoryspaceMCP)
+	httpSrv.Handler = bc.OAuth.RequireMCP(bc.Auth, readOnlyMCP(insufficient, transports))
 	if !bc.Auth.Enabled() && !bc.OAuth.Enabled() {
 		log.Println("WARNING: no API token and no OAuth issuer configured; the MCP server is unauthenticated")
 	}
@@ -402,9 +403,7 @@ func mcpServeCmd(ctx context.Context, cmd *cli.Command) error {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			bc.Brain.RunWriteWorker(ctx, brain.WriteWorkerConfig{
-				Retention: bc.Config.WriteWorkerRetention,
-			})
+			runWriteWorkers(ctx, bc)
 		}()
 	} else {
 		log.Println("write worker disabled: async remember jobs will stay queued")

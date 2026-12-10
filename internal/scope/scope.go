@@ -1,5 +1,5 @@
 // Package scope carries the authenticated principal (the token's read/write
-// scope) through a request context so the brain can enforce it uniformly for the
+// scope and memoryspace) through a request context so the brain can enforce it uniformly for the
 // dashboard API and the MCP server.
 package scope
 
@@ -11,6 +11,9 @@ import (
 type Principal struct {
 	Name     string
 	ReadOnly bool
+	// Memoryspace is the one memoryspace this caller can reach; "" is the
+	// default one. It comes from the token, never from the request.
+	Memoryspace string
 }
 
 type ctxKey struct{}

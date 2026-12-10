@@ -90,6 +90,23 @@ func main() {
 				},
 			},
 			{
+				Name:  "memoryspace",
+				Usage: "Manage memoryspaces: strictly separated memories, each in its own database",
+				Commands: []*cli.Command{
+					{
+						Name:      "create",
+						Usage:     "Create a memoryspace",
+						ArgsUsage: "<name>",
+						Action:    memoryspaceCreateCmd,
+					},
+					{
+						Name:   "list",
+						Usage:  "List memoryspaces",
+						Action: memoryspaceListCmd,
+					},
+				},
+			},
+			{
 				Name:  "namespace",
 				Usage: "Manage namespaces",
 				Commands: []*cli.Command{
@@ -824,6 +841,7 @@ func main() {
 							// discovers a flag that only refuses.
 							&cli.StringFlag{Name: "namespace", Hidden: true, Usage: "Removed: a token is per app, a namespace is per project"},
 							&cli.StringFlag{Name: "scope", Value: "rw", Usage: "rw (read-write) or ro (read-only)"},
+							&cli.StringFlag{Name: "memoryspace", Usage: "Memoryspace the token belongs to (default: the default one)"},
 						},
 						Action: tokenNewCmd,
 					},

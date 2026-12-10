@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Bojanni050/cortexiq/internal/memoryspace"
 	"github.com/Bojanni050/cortexiq/internal/scope"
 )
 
@@ -20,6 +21,9 @@ type Token struct {
 	Name   string `json:"name"`
 	Secret string `json:"token"`
 	Scope  string `json:"scope"` // "rw" (default) or "ro"
+	// Memoryspace is the memoryspace the token belongs to. Empty is the default
+	// one.
+	Memoryspace string `json:"memoryspace,omitempty"`
 	// LegacyNamespaces parses the removed namespace allowlist, which is no
 	// longer enforced. It is kept so start-up can point at a config that still
 	// carries it instead of dropping the restriction silently. Omitted from
@@ -70,6 +74,11 @@ func ParseSet(spec, fallback string) (*Set, error) {
 		default:
 			return nil, fmt.Errorf("token %d (%q) has invalid scope %q (want rw or ro)", i, t.Name, t.Scope)
 		}
+		space, err := memoryspace.Normalize(t.Memoryspace)
+		if err != nil {
+			return nil, fmt.Errorf("token %d (%q): %w", i, t.Name, err)
+		}
+		tokens[i].Memoryspace = space
 		if len(t.LegacyNamespaces) > 0 {
 			name := t.Name
 			if name == "" {
@@ -84,15 +93,25 @@ func ParseSet(spec, fallback string) (*Set, error) {
 // Enabled reports whether any token is configured.
 func (s *Set) Enabled() bool { return s != nil && len(s.tokens) > 0 }
 
-// Secret returns one configured token secret and true when a token is set. It
-// exists for in-process callers that must authenticate to another CortexIQ
+// Principal is the caller a request with this token acts as.
+func (t Token) Principal() scope.Principal {
+	return scope.Principal{Name: t.Name, ReadOnly: t.Scope == "ro", Memoryspace: t.Memoryspace}
+}
+
+// Secret returns one configured token secret and true when a token is set,
+// preferring a token of the default memoryspace. It exists for in-process callers that must authenticate to another CortexIQ
 // process — the dashboard scraping the MCP process's /metrics — not for request
 // handling, which always goes through Require.
 func (s *Set) Secret() (string, bool) {
-	if s == nil || len(s.tokens) == 0 {
+	if s == nil {
 		return "", false
 	}
-	return s.tokens[0].Secret, true
+	for _, t := range s.tokens {
+		if t.Memoryspace == "" {
+			return t.Secret, true
+		}
+	}
+	return "", false
 }
 
 // LegacyNamespaces lists the tokens whose definition still carries the removed
@@ -140,10 +159,7 @@ func Require(set *Set, next http.Handler) http.Handler {
 			unauthorized(w)
 			return
 		}
-		ctx := scope.With(r.Context(), scope.Principal{
-			Name:     token.Name,
-			ReadOnly: token.Scope == "ro",
-		})
+		ctx := scope.With(r.Context(), token.Principal())
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

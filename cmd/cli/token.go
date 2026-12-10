@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Bojanni050/cortexiq/internal/auth"
+	"github.com/Bojanni050/cortexiq/internal/memoryspace"
 	"github.com/urfave/cli/v3"
 )
 
@@ -38,12 +39,17 @@ func tokenNewCmd(_ context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("--scope %q: want rw or ro", scope)
 	}
 
+	space, err := memoryspace.Normalize(strings.TrimSpace(cmd.String("memoryspace")))
+	if err != nil {
+		return err
+	}
+
 	secret, err := newTokenSecret()
 	if err != nil {
 		return err
 	}
 
-	entry := auth.Token{Name: name, Secret: secret, Scope: scope}
+	entry := auth.Token{Name: name, Secret: secret, Scope: scope, Memoryspace: space}
 	line, err := json.Marshal(entry)
 	if err != nil {
 		return err

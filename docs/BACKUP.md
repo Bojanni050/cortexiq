@@ -15,6 +15,10 @@ disaster recovery: it excludes embeddings and operational tables.
 > [`docs/MIGRATION.md`](MIGRATION.md) for the move off the old `/opt/stash`
 > layout, database and systemd units.
 
+> **Memoryspaces are not covered yet.** Each memoryspace besides the default one
+> is a database of its own (`cortexiq_ms_<name>`), and the scripts below dump the
+> main database only. Dump the others by hand with `pg_dump -Fc` until they do.
+
 ## Daily backup
 
 On the VPS, from `/opt/cortexiq`:

@@ -1,6 +1,23 @@
 # Ontwerp: memoryspaces (ruimtes) met namespaces erin
 
-Status: voorstel, 2026-12-10. Niets gebouwd.
+Status: stap 1 en 2 gebouwd (2026-12-10), nog niet uitgerold. Stap 3 en 4 niet.
+
+Gebruik:
+
+```bash
+cortexiq memoryspace create prive
+cortexiq token new --name telefoon --memoryspace prive   # regel in CORTEXIQ_API_TOKENS zetten, herstarten
+cortexiq memoryspace list
+```
+
+Afwijkingen en grenzen van wat nu gebouwd is:
+
+- De registerdatabase is geen aparte database: de lijst staat in een tabel in de
+  hoofddatabase (die van `default`). Providers en prijzen stonden daar al.
+- OAuth-verbindingen komen altijd in `default`. Een andere memoryspace bereik je
+  alleen met een vast token.
+- CLI-opdrachten zoals `recall` en `export` werken op `default`.
+- **Het back-upscript neemt alleen de hoofddatabase mee** (stap 3).
 
 ## Aanleiding
 

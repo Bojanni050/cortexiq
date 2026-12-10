@@ -195,10 +195,7 @@ func (s *Server) RequireMCP(static *auth.Set, next http.Handler) http.Handler {
 		if ok {
 			if staticOn {
 				if tok, found := static.Authenticate(secret); found {
-					ctx := scope.With(r.Context(), scope.Principal{
-						Name:     tok.Name,
-						ReadOnly: tok.Scope == "ro",
-					})
+					ctx := scope.With(r.Context(), tok.Principal())
 					next.ServeHTTP(w, r.WithContext(ctx))
 					return
 				}

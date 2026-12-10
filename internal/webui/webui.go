@@ -53,6 +53,9 @@ type Handler struct {
 	// refresh. When nil, the rate is stored and only a refresher that reads the
 	// table (one per process, every minute) will apply it.
 	Prices *modelprice.Refresher
+	// Route, when set, wraps the API after authentication and may answer from
+	// another memoryspace than this handler's.
+	Route func(own http.Handler) http.Handler
 }
 
 // Register mounts the UI and API routes on the given mux.
@@ -65,6 +68,16 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("/ui/app.js", securityHeaders(h.serveStatic("static/app.js", "text/javascript; charset=utf-8")))
 	mux.Handle("/ui/vendor/", securityHeaders(http.HandlerFunc(h.serveVendor)))
 	mux.Handle("/ui/brand/", securityHeaders(http.HandlerFunc(h.serveBrand)))
+	api := h.API()
+	if h.Route != nil {
+		api = h.Route(api)
+	}
+	mux.Handle("/api/v1/", securityHeaders(auth.Require(h.Auth, api)))
+}
+
+// API is the /api/v1 handler on this handler's brain, without authentication:
+// the caller is expected to have put a principal on the request already.
+func (h *Handler) API() http.Handler {
 	api := http.NewServeMux()
 	api.HandleFunc("/api/v1/recall", h.recall)
 	api.HandleFunc("/api/v1/reflect", h.reflect)
@@ -120,7 +133,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	api.HandleFunc("/api/v1/models/", h.modelItem)
 	api.HandleFunc("/api/v1/prices", h.prices)
 	api.HandleFunc("/api/v1/prices/", h.priceItem)
-	mux.Handle("/api/v1/", securityHeaders(auth.Require(h.Auth, readOnlyWeb(h.namespacePaths(api)))))
+	return readOnlyWeb(h.namespacePaths(api))
 }
 
 func securityHeaders(next http.Handler) http.Handler {
