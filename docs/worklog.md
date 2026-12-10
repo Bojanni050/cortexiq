@@ -348,3 +348,10 @@
 - `CORTEXIQ_PUBLIC_URL` is `https://strato.taile3931a.ts.net:8445`: het dashboard is alleen via het tailnet bereikbaar. Klanten buiten het tailnet kunnen dus nog niet inloggen; openbaar maken is nog niet besloten.
 - Gecontroleerd: beide containers op 0.1.124, schema 69, `/ui/login` 200, API zonder inlog 401, publieke `/mcp` 401 zoals voorheen.
 - Testaccount `cortex@studiovanderheide.nl` aangemaakt en een link aangevraagd: opgeslagen, geen verzendfout in de logs. Bo bevestigde dat de mail is aangekomen.
+
+## 2026-12-10 — Dashboard openbaar op cortexiq.higaia.nl
+- Op verzoek van Bo, zodat klanten buiten het tailnet kunnen inloggen.
+- `vhost_nginx.conf` van het domein stuurt nu ook `/ui` en `/api/v1/` naar poort 18101 (back-up van het oude bestand ernaast). `/ui/login/verify` staat niet in het access log, omdat de inloglink in de querystring zit.
+- `CORTEXIQ_PUBLIC_URL=https://cortexiq.higaia.nl`; alleen `cortexiq-ui` herstart. Het tailnet-adres blijft werken.
+- Van buitenaf gecontroleerd: inlogpagina en bestanden 200; API zonder inlog, met fout token of verzonnen cookie 401; `/metrics`, `/healthz`, `/readyz` 404; cross-site POST 403; `/mcp` en OAuth-metadata als voorheen.
+- Vooraf gecontroleerd: alle API-tokens uit `.env` zijn 43 tekens of langer.
