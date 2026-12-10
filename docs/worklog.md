@@ -414,3 +414,7 @@
 - `/ui/account` houdt alleen tokens en account verwijderen. De zijbalk van het dashboard linkt als "Spaces" naar het overzicht.
 - De memoryspace `default` van de beheerder staat er niet op.
 - Getest: alle tests tegen een tijdelijke Postgres geslaagd; lokaal in de browser ingelogd, een ruimte aangemaakt en verwijderd, een ruimte geopend. Niet uitgerold.
+
+## 2026-12-10 — v0.1.129 uitgerold: overzichtspagina
+- Release op `32008a9` na groene CI, daarna `cortexiq-deploy 0.1.129` (back-up `cortexiq-20261210T135628Z.dump` geverifieerd).
+- Gecontroleerd: beide containers op 0.1.129, healthz 200, account en memoryspace nog aanwezig, geen fouten in de logs, `/ui/spaces` en ruimte verwijderen zonder inloggen sturen door naar inloggen.
