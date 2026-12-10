@@ -149,18 +149,24 @@ func (c *memoryspaceChooser) transports(child *bootstrap.Context) http.Handler {
 
 // memoryspacePoll is how soon a running server picks up a memoryspace that was
 // created next to it.
-const memoryspacePoll = 30 * time.Second
+var memoryspacePoll = 30 * time.Second
 
 // forEachMemoryspace runs fn for every memoryspace except the default one,
 // including ones created later, until ctx ends. One that cannot be opened is
-// tried again and does not hold up the others.
+// tried again and does not hold up the others. The context of fn ends when its
+// memoryspace is deleted.
 func forEachMemoryspace(ctx context.Context, bc *bootstrap.Context, fn func(context.Context, *bootstrap.Context)) {
 	if bc.Pool == nil {
 		return
 	}
 	var wg sync.WaitGroup
 	defer wg.Wait()
-	started := map[string]bool{}
+	running := map[string]context.CancelFunc{}
+	defer func() {
+		for _, stop := range running {
+			stop()
+		}
+	}()
 	t := time.NewTicker(memoryspacePoll)
 	defer t.Stop()
 	for {
@@ -168,8 +174,10 @@ func forEachMemoryspace(ctx context.Context, bc *bootstrap.Context, fn func(cont
 		if err != nil && ctx.Err() == nil {
 			log.Printf("memoryspaces: %v", err)
 		}
+		exists := map[string]bool{}
 		for _, m := range list {
-			if started[m.Name] {
+			exists[m.Name] = true
+			if running[m.Name] != nil {
 				continue
 			}
 			child, err := bc.ForMemoryspace(ctx, m.Name)
@@ -177,12 +185,24 @@ func forEachMemoryspace(ctx context.Context, bc *bootstrap.Context, fn func(cont
 				log.Printf("memoryspaces: %v", err)
 				continue
 			}
-			started[m.Name] = true
+			own, stop := context.WithCancel(ctx)
+			running[m.Name] = stop
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				fn(ctx, child)
+				fn(own, child)
 			}()
+		}
+		// A list that could not be read says nothing about what was deleted.
+		if err == nil {
+			for name, stop := range running {
+				if !exists[name] {
+					stop()
+					delete(running, name)
+					// Closing waits for connections in use, so not on this loop.
+					go bc.ForgetMemoryspace(name)
+				}
+			}
 		}
 		select {
 		case <-ctx.Done():

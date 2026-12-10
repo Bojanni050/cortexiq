@@ -38,6 +38,8 @@ type Login struct {
 	csrf      *http.CrossOriginProtection
 	// Provision sets up a memoryspace an account has just created.
 	Provision func(ctx context.Context, memoryspace string) error
+	// Forget drops what the server holds open for a deleted memoryspace.
+	Forget func(memoryspace string)
 	// SignupOpen lets anyone with an e-mail address make an account.
 	SignupOpen bool
 

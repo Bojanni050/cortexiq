@@ -1,6 +1,6 @@
 # Ontwerp: klanten melden zichzelf aan
 
-Status: stap 1 uitgerold (v0.1.123), stap 2 uitgerold (v0.1.124) en openbaar op https://cortexiq.higaia.nl/ui/login, stap 3 uitgerold (v0.1.125), stap 4 uitgerold (v0.1.126), stap 5 uitgerold (v0.1.127) met de schakelaar uit, de rest
+Status: stap 1 uitgerold (v0.1.123), stap 2 uitgerold (v0.1.124) en openbaar op https://cortexiq.higaia.nl/ui/login, stap 3 uitgerold (v0.1.125), stap 4 uitgerold (v0.1.126), stap 5 uitgerold (v0.1.127) met de schakelaar uit, stap 7 gebouwd maar niet uitgerold, de rest
 niet (2026-12-10).
 
 Stap 2, zolang aanmelden dicht staat:
@@ -39,6 +39,13 @@ Stap 5: met `CORTEXIQ_SIGNUP_OPEN=true` meldt iedereen zichzelf aan via
 `/ui/login`. Standaard staat dat uit. Het account en de database ontstaan pas als
 de link uit de mail wordt gebruikt. Per adres maximaal 3 links en per IP 10
 aanvragen per kwartier. Er is geen grens op het totaal aantal accounts.
+
+Stap 7: de klant verwijdert zelf het account op `/ui/account` (eigen e-mailadres
+intypen); de beheerder met `cortexiq account delete --yes <e-mail>`. De databases
+van de memoryspaces worden gedropt en alle rijen van het account verwijderd.
+Back-ups houden de gegevens vast tot ze opgeruimd worden: `backup-prod.sh` wist
+bestanden ouder dan 7 dagen, maar alleen op het moment dat er een nieuwe back-up
+wordt gemaakt (nu bij een uitrol).
 
 Tokens uit stap 1, voor de beheerder:
 

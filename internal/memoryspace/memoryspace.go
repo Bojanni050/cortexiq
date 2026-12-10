@@ -125,3 +125,32 @@ func (s *Store) List(ctx context.Context) ([]Memoryspace, error) {
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Memoryspace])
 }
+
+// Delete drops the database of a memoryspace and takes it off the list:
+// everything stored in it is gone for good. Deleting one that is already gone is
+// not an error. The default memoryspace cannot be deleted.
+func (s *Store) Delete(ctx context.Context, name string) error {
+	normalized, err := Normalize(name)
+	if err != nil {
+		return err
+	}
+	if normalized == "" {
+		return fmt.Errorf("%q cannot be deleted: %w", Default, ErrInvalidName)
+	}
+	m, err := s.Get(ctx, normalized)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	// The database goes first: when that fails the row is still there to try
+	// again. FORCE closes the connections a running server holds.
+	if _, err := s.pool.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{m.Database}.Sanitize()+" WITH (FORCE)"); err != nil {
+		return fmt.Errorf("drop database %s: %w", m.Database, err)
+	}
+	if _, err := s.pool.Exec(ctx, "DELETE FROM memoryspaces WHERE name = $1", normalized); err != nil {
+		return fmt.Errorf("unregister memoryspace %q: %w", normalized, err)
+	}
+	return nil
+}

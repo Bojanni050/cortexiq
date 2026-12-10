@@ -390,3 +390,10 @@
 - Release op `a09a693` na groene CI, daarna `cortexiq-deploy 0.1.127` (back-up `cortexiq-20261210T115842Z.dump` geverifieerd).
 - Gecontroleerd: beide containers op 0.1.127, schema 72, geen fouten in de logs, inlogpagina zonder aanmeldtekst, toegangscontrole als voorheen. `CORTEXIQ_SIGNUP_OPEN` staat niet in de configuratie van de server.
 - Aanzetten vraagt de variabele in `/opt/cortexiq/.env` én een regel in de compose-file op de server.
+
+## 2026-12-10 — Zelf aanmelden, stap 7: account verwijderen
+- Klant: knop op `/ui/account`, bevestigen met het eigen e-mailadres. Beheerder: `cortexiq account delete --yes <e-mail>`.
+- Eerst wordt het account uitgeschakeld, dan worden de databases gedropt en de rijen verwijderd. Mislukt het halverwege, dan maakt de beheerdersopdracht het af.
+- Achtergrondprocessen stoppen voor een verwijderde memoryspace (binnen 30 s in het andere proces).
+- Getest: alle tests tegen een tijdelijke Postgres geslaagd; lokaal in de browser een testaccount verwijderd. Niet uitgerold.
+- Open: back-ups bevatten verwijderde gegevens tot ze opgeruimd worden, en back-ups ontstaan nu alleen bij een uitrol.

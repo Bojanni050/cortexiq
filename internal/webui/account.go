@@ -4,12 +4,14 @@ package webui
 // tokens. It takes a session only: an API token cannot make more tokens.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"html/template"
 	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/Bojanni050/cortexiq/internal/account"
 	"github.com/Bojanni050/cortexiq/internal/auth"
@@ -43,6 +45,34 @@ func (l *Login) registerAccount(mux *http.ServeMux) {
 	signedIn("POST /ui/account/open", l.openSpace)
 	signedIn("POST /ui/account/tokens", l.createToken)
 	signedIn("POST /ui/account/tokens/revoke", l.revokeToken)
+	signedIn("POST /ui/account/delete", l.deleteAccount)
+}
+
+// deleteAccount removes the account and everything in it, once the person has
+// typed their own address.
+func (l *Login) deleteAccount(w http.ResponseWriter, r *http.Request, a account.Account) {
+	if typed, err := account.NormalizeEmail(r.PostFormValue("confirm")); err != nil || typed != a.Email {
+		l.renderAccount(w, r, a, http.StatusBadRequest, accountPage{Message: "Nothing was deleted. Type your e-mail address exactly to confirm."})
+		return
+	}
+	// Someone closing the page must not leave the account half deleted.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Minute)
+	defer cancel()
+	gone, err := l.accounts.Delete(ctx, a.Email)
+	if l.Forget != nil {
+		for _, space := range gone {
+			l.Forget(space)
+		}
+	}
+	l.setCookie(w, sessionCookie, "", -1)
+	l.setCookie(w, spaceCookie, "", -1)
+	if err != nil {
+		log.Printf("account %d: delete: %v", a.ID, err)
+		render(w, http.StatusServiceUnavailable, loginPage{Title: "Account closed",
+			Message: "Your account is closed, but not everything could be removed. Ask the administrator to finish deleting it."})
+		return
+	}
+	render(w, http.StatusOK, loginPage{Title: "Account deleted", Message: "Your account and all its memories are deleted."})
 }
 
 // currentSpace is the memoryspace this request's dashboard works on: the one
@@ -249,6 +279,8 @@ input[type=text], select, button { font: inherit; box-sizing: border-box; paddin
 input[type=text], select { border: 1px solid GrayText; }
 button { border: 0; background: #2f4fd1; color: #fff; cursor: pointer; }
 button.quiet { background: transparent; color: inherit; border: 1px solid GrayText; }
+button.danger { background: #b3261e; }
+summary { cursor: pointer; min-height: 2.75rem; }
 .row { align-items: flex-end; }
 .check { display: flex; gap: .5rem; align-items: center; min-height: 2.75rem; }
 .notice { border: 1px solid GrayText; border-radius: .5rem; padding: 1rem; margin-top: 1.5rem; }
@@ -326,6 +358,16 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; backgrou
 {{else}}
 <p>You have {{.MaxSpaces}} memoryspaces, the maximum.</p>
 {{end}}
+
+<h2>Delete account</h2>
+<details>
+<summary>Delete my account and everything in it</summary>
+<p>This removes your account, all memoryspaces with their memories, and all tokens. It cannot be undone. Copies in server backups disappear later.</p>
+<form method="post" action="/ui/account/delete" class="row">
+<div><label for="confirm">Type {{.Email}} to confirm</label><input id="confirm" name="confirm" type="text" autocomplete="off" required></div>
+<button class="danger">Delete account</button>
+</form>
+</details>
 </main>
 </body>
 </html>

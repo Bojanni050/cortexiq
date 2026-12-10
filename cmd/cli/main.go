@@ -890,6 +890,13 @@ func main() {
 						ArgsUsage: "<e-mail>",
 						Action:    accountDisableCmd,
 					},
+					{
+						Name:      "delete",
+						Usage:     "Remove an account and all its memories for good",
+						ArgsUsage: "<e-mail>",
+						Flags:     []cli.Flag{&cli.BoolFlag{Name: "yes", Usage: "confirm that nothing has to be kept"}},
+						Action:    accountDeleteCmd,
+					},
 				},
 			},
 			{

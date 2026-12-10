@@ -43,6 +43,7 @@ func dashboardLogin(bc *bootstrap.Context) *webui.Login {
 		return nil
 	}
 	login.SignupOpen = c.SignupOpen
+	login.Forget = bc.ForgetMemoryspace
 	login.Provision = func(ctx context.Context, name string) error {
 		_, err := bc.ForMemoryspace(ctx, name)
 		return err
@@ -101,6 +102,20 @@ func accountDisableCmd(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 	fmt.Println("Account disabled and signed out. Its memories are kept.")
+	return nil
+}
+
+func accountDeleteCmd(ctx context.Context, cmd *cli.Command) error {
+	email := strings.TrimSpace(cmd.Args().First())
+	if email == "" || !cmd.Bool("yes") {
+		return errors.New("usage: cortexiq account delete --yes <e-mail>\nThis removes the account and all its memories for good")
+	}
+	gone, err := account.NewStore(getBootstrap(cmd).Pool).Delete(ctx, email)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Account deleted, with %d memoryspace(s): %s\n", len(gone), strings.Join(gone, ", "))
+	fmt.Println("Backups made earlier still hold its memories until they are removed.")
 	return nil
 }
 

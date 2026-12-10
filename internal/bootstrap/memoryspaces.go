@@ -129,3 +129,21 @@ func (c *Context) closeMemoryspaces() {
 		entry.mu.Unlock()
 	}
 }
+
+// ForgetMemoryspace closes what this process holds open for a memoryspace that
+// was deleted.
+func (c *Context) ForgetMemoryspace(name string) {
+	c.spacesMu.Lock()
+	entry := c.spaces[name]
+	delete(c.spaces, name)
+	c.spacesMu.Unlock()
+	if entry == nil {
+		return
+	}
+	entry.mu.Lock()
+	defer entry.mu.Unlock()
+	if entry.ctx != nil {
+		entry.ctx.Brain.Close()
+		entry.ctx = nil
+	}
+}

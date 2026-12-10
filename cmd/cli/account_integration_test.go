@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -547,5 +548,114 @@ func TestAccountSignInIntegration(t *testing.T) {
 	ask("bram@example.com")
 	if m, ok := nextMail(); ok {
 		t.Errorf("mail to a disabled account: %+v", m)
+	}
+
+	// Deleting an account leaves nothing of it behind, and touches nobody else.
+	nieuw := signIn("nieuw@example.com")
+	if rec := post(nieuw, "/ui/account/spaces", "same-origin", url.Values{"label": {"werk"}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("second memoryspace: %d %s", rec.Code, rec.Body)
+	}
+	var nieuwID int64
+	if err := bc.Pool.QueryRow(ctx, "SELECT id FROM accounts WHERE email = 'nieuw@example.com'").Scan(&nieuwID); err != nil {
+		t.Fatalf("find account: %v", err)
+	}
+	owned, err := accounts.Spaces(ctx, nieuwID)
+	if err != nil || len(owned) != 2 {
+		t.Fatalf("memoryspaces: %v %v, want 2", owned, err)
+	}
+	nieuwToken := newToken(nieuw, owned[1].Name, nil)
+	if rec := withToken(nieuwToken, http.MethodGet, "/api/v1/stats", ""); rec.Code != http.StatusOK {
+		t.Fatalf("token before deleting: %d %s", rec.Code, rec.Body)
+	}
+	databases := func() (n int) {
+		t.Helper()
+		var names []string
+		for _, s := range owned {
+			names = append(names, main+"_ms_"+strings.ReplaceAll(s.Name, "-", "_"))
+		}
+		if err := admin.QueryRow(ctx, "SELECT count(*) FROM pg_database WHERE datname = ANY($1)", names).Scan(&n); err != nil {
+			t.Fatalf("count databases: %v", err)
+		}
+		return n
+	}
+	if n := databases(); n != 2 {
+		t.Fatalf("databases before deleting: %d, want 2", n)
+	}
+
+	// A background loop, as the write worker has, stops for a deleted one.
+	oldPoll := memoryspacePoll
+	memoryspacePoll = 50 * time.Millisecond
+	loopCtx, stopLoop := context.WithCancel(ctx)
+	started, stopped := make(chan string, 20), make(chan string, 20)
+	loopDone := make(chan struct{})
+	go func() {
+		defer close(loopDone)
+		forEachMemoryspace(loopCtx, bc, func(ctx context.Context, c *bootstrap.Context) {
+			started <- c.Memoryspace
+			<-ctx.Done()
+			stopped <- c.Memoryspace
+		})
+	}()
+	t.Cleanup(func() { stopLoop(); <-loopDone; memoryspacePoll = oldPoll })
+	waitFor := func(ch chan string, what string) {
+		t.Helper()
+		want := map[string]bool{owned[0].Name: true, owned[1].Name: true}
+		deadline := time.After(10 * time.Second)
+		for len(want) > 0 {
+			select {
+			case name := <-ch:
+				delete(want, name)
+			case <-deadline:
+				t.Fatalf("loop not %s for %v", what, want)
+			}
+		}
+	}
+	waitFor(started, "started")
+
+	for _, typed := range []string{"", "anna@example.com"} {
+		if rec := post(nieuw, "/ui/account/delete", "same-origin", url.Values{"confirm": {typed}}); rec.Code != http.StatusBadRequest {
+			t.Errorf("delete confirmed with %q: %d, want 400", typed, rec.Code)
+		}
+	}
+	confirm := url.Values{"confirm": {"nieuw@example.com"}}
+	if rec := post(nieuw, "/ui/account/delete", "cross-site", confirm); rec.Code != http.StatusForbidden {
+		t.Errorf("delete from another site: %d, want 403", rec.Code)
+	}
+	before = count()
+	if rec := post(nieuw, "/ui/account/delete", "same-origin", confirm); rec.Code != http.StatusOK {
+		t.Fatalf("delete: %d %s", rec.Code, rec.Body)
+	}
+	waitFor(stopped, "stopped")
+	if n := databases(); n != 0 || count() != before-1 {
+		t.Errorf("after deleting: %d databases left, %d accounts", n, count())
+	}
+	var left int
+	if err := bc.Pool.QueryRow(ctx, `
+		SELECT (SELECT count(*) FROM memoryspaces WHERE name = ANY($1))
+		     + (SELECT count(*) FROM api_tokens WHERE account_id = $2)
+		     + (SELECT count(*) FROM sessions WHERE account_id = $2)`,
+		[]string{owned[0].Name, owned[1].Name}, nieuwID,
+	).Scan(&left); err != nil || left != 0 {
+		t.Errorf("rows left behind: %d, %v", left, err)
+	}
+	if rec := call(nieuw, http.MethodGet, "/api/v1/stats", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("session after deleting: %d, want 401", rec.Code)
+	}
+	if rec := withToken(nieuwToken, http.MethodGet, "/api/v1/stats", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("token after deleting: %d, want 401", rec.Code)
+	}
+	if rec := withToken("admin-secret", http.MethodGet, "/api/v1/stats", ""); rec.Code != http.StatusOK {
+		t.Errorf("the administrator after a deletion: %d", rec.Code)
+	}
+
+	// The administrator can delete too, a disabled account included.
+	if gone, err := accounts.Delete(ctx, "bram@example.com"); err != nil || len(gone) == 0 {
+		t.Errorf("delete a disabled account: %v %v", gone, err)
+	}
+	if _, err := accounts.Delete(ctx, "bram@example.com"); !errors.Is(err, account.ErrNotFound) {
+		t.Errorf("deleting twice: %v, want ErrNotFound", err)
+	}
+	if _, err := bc.ForMemoryspace(ctx, spaces[1]); err != nil {
+		t.Errorf("anna's memoryspace after the deletions: %v", err)
 	}
 }
