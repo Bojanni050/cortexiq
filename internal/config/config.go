@@ -117,9 +117,12 @@ type Config struct {
 	SMTPUsername string `env:"CORTEXIQ_SMTP_USERNAME" envDefault:""` // empty uses SMTPFrom
 	SMTPPassword string `env:"CORTEXIQ_SMTP_PASSWORD" envDefault:""`
 	SMTPFrom     string `env:"CORTEXIQ_SMTP_FROM" envDefault:""`
-	HTTPAddr     string `env:"CORTEXIQ_HTTP_ADDR,required"`
-	LogLevel     string `env:"CORTEXIQ_LOG_LEVEL,required"`
-	LogFormat    string `env:"CORTEXIQ_LOG_FORMAT,required"`
+	// SignupOpen lets anyone with an e-mail address make an account. It needs
+	// the sign-in by e-mail above.
+	SignupOpen bool   `env:"CORTEXIQ_SIGNUP_OPEN" envDefault:"false"`
+	HTTPAddr   string `env:"CORTEXIQ_HTTP_ADDR,required"`
+	LogLevel   string `env:"CORTEXIQ_LOG_LEVEL,required"`
+	LogFormat  string `env:"CORTEXIQ_LOG_FORMAT,required"`
 
 	// Consolidation
 	ConsolidationBatchSize           int     `env:"CORTEXIQ_CONSOLIDATION_BATCH_SIZE" envDefault:"100"`

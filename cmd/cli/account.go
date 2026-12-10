@@ -42,6 +42,7 @@ func dashboardLogin(bc *bootstrap.Context) *webui.Login {
 		log.Printf("WARNING: sign-in by e-mail is off: CORTEXIQ_PUBLIC_URL: %v", err)
 		return nil
 	}
+	login.SignupOpen = c.SignupOpen
 	login.Provision = func(ctx context.Context, name string) error {
 		_, err := bc.ForMemoryspace(ctx, name)
 		return err

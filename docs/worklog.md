@@ -379,3 +379,9 @@
 ## 2026-12-10 — v0.1.126 uitgerold: limieten per account
 - Release op `5d1c4d5` na groene CI, daarna `cortexiq-deploy 0.1.126` (back-up `cortexiq-20261210T104056Z.dump` geverifieerd).
 - Gecontroleerd: beide containers op 0.1.126, schema 71, de memoryspace van het bestaande account opent zonder fouten, publieke pagina's en toegangscontrole als voorheen.
+
+## 2026-12-10 — Zelf aanmelden, stap 5: aanmelden achter een schakelaar
+- Nieuwe instelling `CORTEXIQ_SIGNUP_OPEN` (standaard `false`), migratie 72 (`signup_links`).
+- Staat hij aan, dan stuurt het inlogformulier een onbekend adres een aanmeldlink. Account en database ontstaan pas bij gebruik van die link. Een uitgeschakeld account kan zich niet opnieuw aanmelden.
+- Getest: alle tests tegen een tijdelijke Postgres geslaagd, ook dat een aanmeldlink niets doet als de schakelaar weer uit staat. Lokaal in de browser aangemeld; de accountpagina met verbruiksblok klopt. Niet uitgerold; op de server blijft de schakelaar uit.
+- Open: geen grens op het totaal aantal accounts; voorwaarden en privacyverklaring ontbreken nog.

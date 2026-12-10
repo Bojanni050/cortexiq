@@ -38,6 +38,8 @@ type Login struct {
 	csrf      *http.CrossOriginProtection
 	// Provision sets up a memoryspace an account has just created.
 	Provision func(ctx context.Context, memoryspace string) error
+	// SignupOpen lets anyone with an e-mail address make an account.
+	SignupOpen bool
 
 	mu     sync.Mutex
 	counts map[string]int
@@ -118,11 +120,11 @@ func (l *Login) login(w http.ResponseWriter, r *http.Request) {
 			render(w, http.StatusOK, loginPage{Title: "Signed in", Account: a.Email})
 			return
 		}
-		render(w, http.StatusOK, loginPage{Title: "Sign in", Form: true})
+		render(w, http.StatusOK, loginPage{Title: "Sign in", Form: true, Signup: l.SignupOpen})
 	case http.MethodPost:
 		email, err := account.NormalizeEmail(r.PostFormValue("email"))
 		if err != nil {
-			render(w, http.StatusBadRequest, loginPage{Title: "Sign in", Form: true, Message: "That is not an e-mail address."})
+			render(w, http.StatusBadRequest, loginPage{Title: "Sign in", Form: true, Signup: l.SignupOpen, Message: "That is not an e-mail address."})
 			return
 		}
 		if !l.allow(clientAddress(r), time.Now()) {
@@ -132,8 +134,11 @@ func (l *Login) login(w http.ResponseWriter, r *http.Request) {
 		// Looked up and sent after answering, so neither the answer nor its
 		// timing says whether the address has an account.
 		go l.send(context.WithoutCancel(r.Context()), email)
-		render(w, http.StatusOK, loginPage{Title: "Check your mail",
-			Message: "If " + email + " has an account, a login link is on its way. It works once, for 15 minutes."})
+		message := "If " + email + " has an account, a login link is on its way. It works once, for 15 minutes."
+		if l.SignupOpen {
+			message = "A link is on its way to " + email + ". It works once, for 15 minutes."
+		}
+		render(w, http.StatusOK, loginPage{Title: "Check your mail", Message: message})
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
@@ -147,15 +152,49 @@ func (l *Login) send(ctx context.Context, email string) {
 		log.Printf("login: %v", err)
 		return
 	}
+	subject, intro := "Your CortexIQ login link", "Sign in to CortexIQ:"
 	if !ok {
-		return
+		if !l.SignupOpen {
+			return
+		}
+		secret, ok, err = l.accounts.NewSignupLink(ctx, email)
+		if err != nil {
+			log.Printf("signup: %v", err)
+			return
+		}
+		if !ok {
+			return
+		}
+		subject, intro = "Create your CortexIQ account", "Create your CortexIQ account:"
 	}
-	body := "Sign in to CortexIQ:\n\n" +
+	body := intro + "\n\n" +
 		l.publicURL + "/ui/login/verify?link=" + secret + "\n\n" +
 		"The link works once, for 15 minutes. Did you not ask for it? Then you can ignore this mail.\n"
-	if err := l.mail.Send(ctx, email, "Your CortexIQ login link", body); err != nil {
+	if err := l.mail.Send(ctx, email, subject, body); err != nil {
 		log.Printf("login: %v", err)
 	}
+}
+
+// signUp uses a signup link. While signing up is closed there are none to use,
+// also not one that was sent before it closed.
+func (l *Login) signUp(ctx context.Context, link string) (string, error) {
+	if !l.SignupOpen {
+		return "", account.ErrLinkInvalid
+	}
+	// Someone closing the page must not leave the account half made.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	defer cancel()
+	session, a, err := l.accounts.SignUp(ctx, link)
+	if err != nil {
+		return "", err
+	}
+	// A failure here is not final: the memoryspace is set up at first use.
+	if l.Provision != nil {
+		if err := l.Provision(ctx, a.Memoryspace); err != nil {
+			log.Printf("signup: set up memoryspace %s: %v", a.Memoryspace, err)
+		}
+	}
+	return session, nil
 }
 
 // verify only signs in on a POST: mail scanners open every link in a message,
@@ -165,9 +204,13 @@ func (l *Login) verify(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet, http.MethodHead:
 		render(w, http.StatusOK, loginPage{Title: "Sign in", Link: r.URL.Query().Get("link")})
 	case http.MethodPost:
-		session, _, err := l.accounts.Redeem(r.Context(), r.PostFormValue("link"))
+		link := r.PostFormValue("link")
+		session, _, err := l.accounts.Redeem(r.Context(), link)
 		if errors.Is(err, account.ErrLinkInvalid) {
-			render(w, http.StatusForbidden, loginPage{Title: "Sign in", Form: true, Message: "This login link is used or expired. Ask for a new one."})
+			session, err = l.signUp(r.Context(), link)
+		}
+		if errors.Is(err, account.ErrLinkInvalid) {
+			render(w, http.StatusForbidden, loginPage{Title: "Sign in", Form: true, Signup: l.SignupOpen, Message: "This login link is used or expired. Ask for a new one."})
 			return
 		}
 		if err != nil {
@@ -239,6 +282,8 @@ type loginPage struct {
 	Message string
 	// Form shows the field asking for an address.
 	Form bool
+	// Signup says that the form also makes new accounts.
+	Signup bool
 	// Link is a login link waiting for the button to be pressed.
 	Link string
 	// Account is who is signed in.
@@ -272,6 +317,7 @@ button { border: 0; background: #2f4fd1; color: #fff; cursor: pointer; }
 <h1>{{.Title}}</h1>
 {{with .Message}}<p role="status">{{.}}</p>{{end}}
 {{if .Form}}
+{{if .Signup}}<p>New here? Enter your e-mail address and the link creates your account.</p>{{end}}
 <form method="post" action="/ui/login">
 <label for="email">E-mail address</label>
 <input id="email" name="email" type="email" autocomplete="email" required autofocus>

@@ -494,4 +494,58 @@ func TestAccountSignInIntegration(t *testing.T) {
 	if last != http.StatusTooManyRequests {
 		t.Errorf("after many requests: %d, want 429", last)
 	}
+
+	// Signing up. Closed unless switched on: the unknown address above was sent
+	// nothing.
+	if m, ok := nextMail(); ok {
+		t.Errorf("mail to someone without an account while signing up is closed: %+v", m)
+	}
+	signup := func(open bool) {
+		bc.Config.SignupOpen = open
+		h = newHTTPMux(bc)
+	}
+	count := func() (n int) {
+		t.Helper()
+		if err := bc.Pool.QueryRow(ctx, "SELECT count(*) FROM accounts").Scan(&n); err != nil {
+			t.Fatalf("count accounts: %v", err)
+		}
+		return n
+	}
+
+	signup(true)
+	before := count()
+	first, second := link("nieuw@example.com"), link("nieuw@example.com")
+	if rec := do(httptest.NewRequest(http.MethodGet, "/ui/login/verify?link="+first, nil)); rec.Code != http.StatusOK {
+		t.Errorf("opening a signup link: %d", rec.Code)
+	}
+	if n := count(); n != before {
+		t.Errorf("an account was made before the link was used: %d, want %d", n, before)
+	}
+
+	signup(false)
+	if rec := form("/ui/login/verify", url.Values{"link": {first}}, "same-origin"); rec.Code != http.StatusForbidden || count() != before {
+		t.Errorf("signup link after signing up closed: %d, want 403 and no account", rec.Code)
+	}
+
+	signup(true)
+	made2 := form("/ui/login/verify", url.Values{"link": {first}}, "same-origin")
+	if made2.Code != http.StatusOK || len(made2.Result().Cookies()) != 1 || count() != before+1 {
+		t.Fatalf("sign up: %d %s", made2.Code, made2.Body)
+	}
+	newcomer := made2.Result().Cookies()[0]
+	if rec := call(newcomer, http.MethodGet, "/api/v1/episodes", ""); rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "verf") {
+		t.Errorf("the new account's memories: %d %s, want an empty memoryspace of its own", rec.Code, rec.Body)
+	}
+	for _, used := range []string{first, second} {
+		if rec := form("/ui/login/verify", url.Values{"link": {used}}, "same-origin"); rec.Code != http.StatusForbidden {
+			t.Errorf("a signup link after the account was made: %d, want 403", rec.Code)
+		}
+	}
+	// From now on the same form sends a login link.
+	signIn("nieuw@example.com")
+	// A disabled account cannot be made anew.
+	ask("bram@example.com")
+	if m, ok := nextMail(); ok {
+		t.Errorf("mail to a disabled account: %+v", m)
+	}
 }

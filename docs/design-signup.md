@@ -1,6 +1,6 @@
 # Ontwerp: klanten melden zichzelf aan
 
-Status: stap 1 uitgerold (v0.1.123), stap 2 uitgerold (v0.1.124) en openbaar op https://cortexiq.higaia.nl/ui/login, stap 3 uitgerold (v0.1.125), stap 4 uitgerold (v0.1.126), de rest
+Status: stap 1 uitgerold (v0.1.123), stap 2 uitgerold (v0.1.124) en openbaar op https://cortexiq.higaia.nl/ui/login, stap 3 uitgerold (v0.1.125), stap 4 uitgerold (v0.1.126), stap 5 gebouwd maar niet uitgerold, de rest
 niet (2026-12-10).
 
 Stap 2, zolang aanmelden dicht staat:
@@ -34,6 +34,11 @@ Stap 4: per account maximaal 1000 herinneringen (alle memoryspaces samen) en 200
 LLM-aanroepen per dag (UTC). Daarboven volgt een weigering met uitleg (429). De
 beheerder en eigen memoryspaces zonder account hebben geen limiet. De aantallen
 staan in `internal/account/limits.go`. Embeddings en reranking tellen niet mee.
+
+Stap 5: met `CORTEXIQ_SIGNUP_OPEN=true` meldt iedereen zichzelf aan via
+`/ui/login`. Standaard staat dat uit. Het account en de database ontstaan pas als
+de link uit de mail wordt gebruikt. Per adres maximaal 3 links en per IP 10
+aanvragen per kwartier. Er is geen grens op het totaal aantal accounts.
 
 Tokens uit stap 1, voor de beheerder:
 
@@ -77,7 +82,7 @@ Elke stap is los uit te rollen. Aanmelden staat dicht tot en met stap 4.
 | 2 | Accounts, inloggen per mail, sessie in het dashboard | account A ziet niets van account B |
 | 3 | Zelf memoryspaces en tokens maken in het dashboard | de vier stappen hierboven werken zonder beheerder |
 | 4 | Limieten per account | een account over de limiet krijgt een duidelijke weigering, de rest merkt niets |
-| 5 | Aanmelden open, achter een schakelaar die standaard uit staat | |
+| 5 | Aanmelden open, achter een schakelaar die standaard uit staat | met de schakelaar uit verandert er niets; aan ontstaat een account pas na de bevestigde mail |
 | 6 | OAuth per account (nodig voor connectors die geen vast token kennen) | |
 | 7 | Account verwijderen, inclusief de memoryspaces | er staat nergens meer inhoud van die klant |
 
