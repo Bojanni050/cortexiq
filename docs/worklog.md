@@ -295,3 +295,6 @@
 
 ## 2026-12-10 — Banken: gebruiker maakt er zelf meerdere aan
 - `docs/design-banks.md`: eis toegevoegd dat een gebruiker zelf strikt gescheiden banken aanmaakt (werk, prive), via het dashboard.
+
+## 2026-12-10 — Naamgeving: bank heet memoryspace
+- `docs/design-banks.md`: "bank" vervangen door `memoryspace` (code) en "ruimte" (scherm). Reden: duidelijk te onderscheiden van `namespace`; "bank" doet aan geld denken.
