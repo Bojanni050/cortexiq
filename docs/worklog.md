@@ -375,3 +375,7 @@
 - Elke LLM-aanroep van een klant-memoryspace gaat langs één controle in `reasoner.OpenAI`; elke nieuwe herinnering langs `brain.SetWriteGate`. Een geweigerde consolidatie wordt later opnieuw geprobeerd.
 - De accountpagina toont het verbruik.
 - Getest: alle tests tegen een tijdelijke Postgres geslaagd (A over de limiet krijgt 429, B en de beheerder niet). Het verbruiksblok is niet in een browser bekeken. Niet uitgerold.
+
+## 2026-12-10 — v0.1.126 uitgerold: limieten per account
+- Release op `5d1c4d5` na groene CI, daarna `cortexiq-deploy 0.1.126` (back-up `cortexiq-20261210T104056Z.dump` geverifieerd).
+- Gecontroleerd: beide containers op 0.1.126, schema 71, de memoryspace van het bestaande account opent zonder fouten, publieke pagina's en toegangscontrole als voorheen.
