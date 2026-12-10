@@ -1,6 +1,6 @@
 # Ontwerp: klanten melden zichzelf aan
 
-Status: stap 1 uitgerold (v0.1.123), stap 2 uitgerold (v0.1.124) en openbaar op https://cortexiq.higaia.nl/ui/login, de rest
+Status: stap 1 uitgerold (v0.1.123), stap 2 uitgerold (v0.1.124) en openbaar op https://cortexiq.higaia.nl/ui/login, stap 3 gebouwd maar niet uitgerold, de rest
 niet (2026-12-10).
 
 Stap 2, zolang aanmelden dicht staat:
@@ -25,7 +25,12 @@ Besluit van Bo (2026-12-10): klanten melden zich zelf aan. Zij krijgen geen
 docker-opdrachten en Bo hoeft niets met de hand te doen. Inloggen gaat met een
 link per e-mail.
 
-Tokens uit stap 1, tot er een dashboard voor is:
+Stap 3: op `/ui/account` maakt de klant zelf tokens (maximaal 10) en memoryspaces
+(maximaal 3), met de MCP-configuratie om te plakken. Een token van een account
+bereikt alleen een eigen memoryspace en stopt als het account wordt uitgeschakeld.
+Het MCP-adres is `CORTEXIQ_PUBLIC_URL` + `/mcp`.
+
+Tokens uit stap 1, voor de beheerder:
 
 ```bash
 cortexiq token create --name klant --memoryspace klant-x   # werkt direct

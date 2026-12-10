@@ -36,7 +36,7 @@ try { if (localStorage.getItem('cq.ctx') === 'closed') document.documentElement.
     </div>
     <div class="rail-foot">
       <button class="theme-pill" id="theme-toggle" onclick="toggleTheme()" title="Switch between light and dark" aria-label="Switch theme"></button>
-      <a class="rail-kbd" id="account-link" href="/ui/login" hidden>Account</a>
+      <a class="rail-kbd" id="account-link" href="/ui/account" hidden>Account</a>
       <script>try { document.getElementById('account-link').hidden = !localStorage.getItem('cq.account'); } catch (e) {}</script>
       <span class="rail-kbd"><kbd>/</kbd> filter</span>
     </div>

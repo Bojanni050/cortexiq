@@ -356,3 +356,10 @@
 - Van buitenaf gecontroleerd: inlogpagina en bestanden 200; API zonder inlog, met fout token of verzonnen cookie 401; `/metrics`, `/healthz`, `/readyz` 404; cross-site POST 403; `/mcp` en OAuth-metadata als voorheen.
 - Vooraf gecontroleerd: alle API-tokens uit `.env` zijn 43 tekens of langer.
 - Bo bevestigde dat inloggen met een e-maillink via https://cortexiq.higaia.nl werkt.
+
+## 2026-12-10 — Zelf aanmelden, stap 3: eigen tokens en memoryspaces
+- Nieuwe pagina `/ui/account` (alleen met een inlogsessie, niet met een token): tokens maken en intrekken, memoryspaces maken en in het dashboard openen. Na het maken staan het token, het `claude mcp add`-commando en de MCP-JSON eenmalig op het scherm.
+- Migratie 70: tabel `account_memoryspaces` en kolom `api_tokens.account_id`. De database weigert een account-token voor `default`.
+- Vaste grenzen: 3 memoryspaces en 10 actieve tokens per account. Limieten op LLM-verbruik zijn stap 4.
+- `account disable` trekt nu ook de tokens van het account in.
+- Getest: alle tests tegen een tijdelijke Postgres geslaagd (A kan niet bij memoryspaces of tokens van B), de pagina in de browser (ook mobiel formaat) en een MCP-verbinding met een account-token. Niet uitgerold.

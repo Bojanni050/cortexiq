@@ -36,6 +36,8 @@ type Login struct {
 	// built from it, never from the request, which anyone can forge.
 	publicURL string
 	csrf      *http.CrossOriginProtection
+	// Provision sets up a memoryspace an account has just created.
+	Provision func(ctx context.Context, memoryspace string) error
 
 	mu     sync.Mutex
 	counts map[string]int
@@ -61,6 +63,7 @@ func (l *Login) register(mux *http.ServeMux) {
 	mux.Handle("/ui/login", page(l.login))
 	mux.Handle("/ui/login/verify", page(l.verify))
 	mux.Handle("/ui/logout", page(l.logout))
+	l.registerAccount(mux)
 }
 
 // sessionOr answers a request that carries a session cookie from api, as the
@@ -75,12 +78,19 @@ func (l *Login) sessionOr(token, api http.Handler) http.Handler {
 				writeErr(w, http.StatusServiceUnavailable, err)
 				return
 			}
-			// An account without a memoryspace of its own would land in the
-			// default one, which is the administrator's.
-			if ok && a.Memoryspace != "" && a.Memoryspace != "default" {
-				p := scope.Principal{Name: a.Email, Memoryspace: a.Memoryspace, Memoryspaces: []string{a.Memoryspace}}
-				signedIn.ServeHTTP(w, r.WithContext(scope.With(r.Context(), p)))
-				return
+			if ok {
+				space, err := l.currentSpace(r, a)
+				if err != nil {
+					writeErr(w, http.StatusServiceUnavailable, err)
+					return
+				}
+				// An account without a memoryspace of its own would land in
+				// the default one, which is the administrator's.
+				if space != "" && space != "default" {
+					p := scope.Principal{Name: a.Email, Memoryspace: space, Memoryspaces: []string{space}}
+					signedIn.ServeHTTP(w, r.WithContext(scope.With(r.Context(), p)))
+					return
+				}
 			}
 		}
 		// Tells the dashboard that there is a sign-in page to send people to.
@@ -165,7 +175,7 @@ func (l *Login) verify(w http.ResponseWriter, r *http.Request) {
 			render(w, http.StatusServiceUnavailable, loginPage{Title: "Sign in", Message: "Signing in does not work right now. Try the link again later."})
 			return
 		}
-		l.setCookie(w, session, int(account.SessionLifetime.Seconds()))
+		l.setCookie(w, sessionCookie, session, int(account.SessionLifetime.Seconds()))
 		render(w, http.StatusOK, loginPage{Title: "Signed in", Enter: true})
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -184,13 +194,13 @@ func (l *Login) logout(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	l.setCookie(w, "", -1)
+	l.setCookie(w, sessionCookie, "", -1)
 	http.Redirect(w, r, "/ui/login", http.StatusSeeOther)
 }
 
-func (l *Login) setCookie(w http.ResponseWriter, value string, maxAge int) {
+func (l *Login) setCookie(w http.ResponseWriter, name, value string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
-		Name: sessionCookie, Value: value, Path: "/", MaxAge: maxAge,
+		Name: name, Value: value, Path: "/", MaxAge: maxAge,
 		HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Secure: strings.HasPrefix(l.publicURL, "https://"),
 	})
@@ -278,6 +288,7 @@ button { border: 0; background: #2f4fd1; color: #fff; cursor: pointer; }
 {{if .Account}}
 <p>You are signed in as {{.Account}}.</p>
 <p><a href="/ui">Open the dashboard</a></p>
+<p><a href="/ui/account">Your tokens and memoryspaces</a></p>
 <form method="post" action="/ui/logout"><button>Sign out</button></form>
 {{end}}
 {{if .Enter}}

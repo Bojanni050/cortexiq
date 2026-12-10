@@ -71,20 +71,29 @@ func (s *Store) Create(ctx context.Context, name, scope string, memoryspaces []s
 		names[i] = space
 	}
 
-	buf := make([]byte, 32)
-	if _, err := rand.Read(buf); err != nil {
-		return "", StoredToken{}, fmt.Errorf("generate token: %w", err)
+	secret, hashed, err := NewSecret()
+	if err != nil {
+		return "", StoredToken{}, err
 	}
-	secret := storedPrefix + base64.RawURLEncoding.EncodeToString(buf)
 
 	created := StoredToken{Name: name, Scope: scope, Memoryspaces: names}
 	if err := s.pool.QueryRow(ctx,
 		"INSERT INTO api_tokens (name, hash, scope, memoryspaces) VALUES ($1, $2, $3, $4) RETURNING id, created_at",
-		name, hashSecret(secret), scope, names,
+		name, hashed, scope, names,
 	).Scan(&created.ID, &created.CreatedAt); err != nil {
 		return "", StoredToken{}, fmt.Errorf("store token: %w", err)
 	}
 	return secret, created, nil
+}
+
+// NewSecret makes the secret of a database token, and the hash to store.
+func NewSecret() (secret string, hashed []byte, err error) {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return "", nil, fmt.Errorf("generate token: %w", err)
+	}
+	secret = storedPrefix + base64.RawURLEncoding.EncodeToString(buf)
+	return secret, hashSecret(secret), nil
 }
 
 // List returns every token, revoked ones included, oldest first.
@@ -120,7 +129,10 @@ func (s *Store) lookup(ctx context.Context, secret string) (Token, bool, error) 
 	var t Token
 	var names []string
 	err := s.pool.QueryRow(ctx,
-		"SELECT name, scope, memoryspaces FROM api_tokens WHERE hash = $1 AND revoked_at IS NULL",
+		// The token of a disabled account stops working with it.
+		`SELECT t.name, t.scope, t.memoryspaces FROM api_tokens t
+		 LEFT JOIN accounts a ON a.id = t.account_id
+		 WHERE t.hash = $1 AND t.revoked_at IS NULL AND a.disabled_at IS NULL`,
 		hashSecret(secret),
 	).Scan(&t.Name, &t.Scope, &names)
 	if errors.Is(err, pgx.ErrNoRows) {

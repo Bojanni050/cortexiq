@@ -264,6 +264,141 @@ func TestAccountSignInIntegration(t *testing.T) {
 		t.Errorf("mail to an address without an account: %+v", m)
 	}
 
+	// Self-service: tokens and memoryspaces from the account page.
+	post := func(session *http.Cookie, path, site string, values url.Values) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(values.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Sec-Fetch-Site", site)
+		if session != nil {
+			req.AddCookie(session)
+		}
+		return do(req)
+	}
+	withToken := func(secret, method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+secret)
+		return do(req)
+	}
+	secretPattern := regexp.MustCompile(`cxq_pat_[\w-]+`)
+	newToken := func(session *http.Cookie, space string, extra url.Values) string {
+		t.Helper()
+		values := url.Values{"name": {"laptop"}, "space": {space}}
+		for k, v := range extra {
+			values[k] = v
+		}
+		rec := post(session, "/ui/account/tokens", "same-origin", values)
+		secret := secretPattern.FindString(rec.Body.String())
+		if rec.Code != http.StatusOK || secret == "" || !strings.Contains(rec.Body.String(), "https://memory.example.com/mcp") {
+			t.Fatalf("make a token: %d %s", rec.Code, rec.Body)
+		}
+		return secret
+	}
+	annaSpace, bramSpace := spaces[1], spaces[2]
+
+	if rec := do(httptest.NewRequest(http.MethodGet, "/ui/account", nil)); rec.Code != http.StatusSeeOther {
+		t.Errorf("account page without a session: %d, want 303", rec.Code)
+	}
+	if rec := call(anna, http.MethodGet, "/ui/account", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "anna@example.com") {
+		t.Errorf("account page: %d %s", rec.Code, rec.Body)
+	}
+
+	annaToken := newToken(anna, annaSpace, nil)
+	got := withToken(annaToken, http.MethodGet, "/api/v1/episodes?namespaces=/", "")
+	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "appeltaart") ||
+		strings.Contains(got.Body.String(), "boomhut") || strings.Contains(got.Body.String(), "domeinnaam") {
+		t.Errorf("anna's token: %d %s", got.Code, got.Body)
+	}
+	if rec := withToken(annaToken, http.MethodGet, "/api/v1/providers", ""); rec.Code != http.StatusForbidden {
+		t.Errorf("anna's token asking providers: %d, want 403", rec.Code)
+	}
+	// A token cannot make more tokens.
+	viaToken := httptest.NewRequest(http.MethodPost, "/ui/account/tokens", strings.NewReader("name=x&space="+annaSpace))
+	viaToken.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	viaToken.Header.Set("Authorization", "Bearer "+annaToken)
+	if rec := do(viaToken); rec.Code != http.StatusSeeOther || secretPattern.MatchString(rec.Body.String()) {
+		t.Errorf("token making a token: %d %s", rec.Code, rec.Body)
+	}
+	for _, space := range []string{bramSpace, "default", ""} {
+		rec := post(anna, "/ui/account/tokens", "same-origin", url.Values{"name": {"x"}, "space": {space}})
+		if rec.Code != http.StatusNotFound || secretPattern.MatchString(rec.Body.String()) {
+			t.Errorf("anna making a token for %q: %d, want 404", space, rec.Code)
+		}
+	}
+	if rec := post(anna, "/ui/account/tokens", "cross-site", url.Values{"name": {"x"}, "space": {annaSpace}}); rec.Code != http.StatusForbidden {
+		t.Errorf("another site making a token: %d, want 403", rec.Code)
+	}
+	readOnly := newToken(anna, annaSpace, url.Values{"readonly": {"1"}})
+	if rec := withToken(readOnly, http.MethodPost, "/api/v1/remember", `{"content":"x","namespace":"/zelfde/pad"}`); rec.Code != http.StatusForbidden {
+		t.Errorf("writing with a read-only token: %d, want 403", rec.Code)
+	}
+
+	if rec := post(anna, "/ui/account/spaces", "same-origin", url.Values{"label": {"werk"}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("create memoryspace: %d %s", rec.Code, rec.Body)
+	}
+	own, err := accounts.Spaces(ctx, 1)
+	if err != nil || len(own) != 2 || own[1].Label != "werk" {
+		t.Fatalf("anna's memoryspaces: %+v, %v", own, err)
+	}
+	work := own[1].Name
+	opened := post(anna, "/ui/account/open", "same-origin", url.Values{"space": {work}})
+	if opened.Code != http.StatusSeeOther || len(opened.Result().Cookies()) != 1 {
+		t.Fatalf("open memoryspace: %d %s", opened.Code, opened.Body)
+	}
+	sees := func(space *http.Cookie) string {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/episodes?namespaces=/", nil)
+		req.AddCookie(anna)
+		req.AddCookie(space)
+		rec := do(req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("episodes: %d %s", rec.Code, rec.Body)
+		}
+		return rec.Body.String()
+	}
+	chosen := opened.Result().Cookies()[0]
+	if got := sees(chosen); strings.Contains(got, "appeltaart") {
+		t.Errorf("a new memoryspace is not empty: %s", got)
+	}
+	// The cookie is only a wish: someone else's memoryspace is never opened.
+	for _, name := range []string{bramSpace, "default"} {
+		got := sees(&http.Cookie{Name: chosen.Name, Value: name})
+		if !strings.Contains(got, "appeltaart") || strings.Contains(got, "boomhut") || strings.Contains(got, "domeinnaam") {
+			t.Errorf("cookie naming %q: %s", name, got)
+		}
+	}
+	if rec := post(anna, "/ui/account/open", "same-origin", url.Values{"space": {bramSpace}}); rec.Code != http.StatusNotFound {
+		t.Errorf("opening someone else's memoryspace: %d, want 404", rec.Code)
+	}
+	if rec := post(anna, "/ui/account/spaces", "same-origin", url.Values{"label": {"werk"}}); rec.Code != http.StatusBadRequest {
+		t.Errorf("a label used twice: %d, want 400", rec.Code)
+	}
+	post(anna, "/ui/account/spaces", "same-origin", url.Values{"label": {"derde"}})
+	if rec := post(anna, "/ui/account/spaces", "same-origin", url.Values{"label": {"vierde"}}); rec.Code != http.StatusBadRequest {
+		t.Errorf("a fourth memoryspace: %d, want 400", rec.Code)
+	}
+
+	tokens, err := accounts.Tokens(ctx, 1)
+	if err != nil || len(tokens) != 2 {
+		t.Fatalf("anna's tokens: %+v, %v", tokens, err)
+	}
+	id := url.Values{"id": {fmt.Sprint(tokens[0].ID)}}
+	if rec := post(bram, "/ui/account/tokens/revoke", "same-origin", id); rec.Code != http.StatusNotFound {
+		t.Errorf("revoking someone else's token: %d, want 404", rec.Code)
+	}
+	if rec := post(anna, "/ui/account/tokens/revoke", "same-origin", id); rec.Code != http.StatusSeeOther {
+		t.Errorf("revoke: %d %s", rec.Code, rec.Body)
+	}
+	if rec := withToken(annaToken, http.MethodGet, "/api/v1/stats", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("revoked token: %d, want 401", rec.Code)
+	}
+	for range account.MaxTokens - 1 {
+		newToken(anna, work, nil)
+	}
+	if rec := post(anna, "/ui/account/tokens", "same-origin", url.Values{"name": {"x"}, "space": {work}}); rec.Code != http.StatusBadRequest {
+		t.Errorf("one token too many: %d, want 400", rec.Code)
+	}
+	bramToken := newToken(bram, bramSpace, nil)
+
 	if rec := form("/ui/logout", nil, "same-origin"); rec.Code != http.StatusSeeOther {
 		t.Errorf("logout without a session: %d", rec.Code)
 	}
@@ -281,6 +416,9 @@ func TestAccountSignInIntegration(t *testing.T) {
 	}
 	if rec := call(bram, http.MethodGet, "/api/v1/stats", ""); rec.Code != http.StatusUnauthorized {
 		t.Errorf("disabled account: %d, want 401", rec.Code)
+	}
+	if rec := withToken(bramToken, http.MethodGet, "/api/v1/stats", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("token of a disabled account: %d, want 401", rec.Code)
 	}
 	if rec := form("/ui/login/verify", url.Values{"link": {pending}}, "same-origin"); rec.Code != http.StatusForbidden {
 		t.Errorf("link of a disabled account: %d, want 403", rec.Code)

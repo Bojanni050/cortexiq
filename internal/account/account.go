@@ -80,25 +80,41 @@ func (s *Store) Create(ctx context.Context, email string) (Account, error) {
 		return Account{}, ErrExists
 	}
 
-	// The name says nothing about the person: it ends up in a database name and
-	// in logs.
-	buf := make([]byte, 8)
-	if _, err := rand.Read(buf); err != nil {
-		return Account{}, fmt.Errorf("generate memoryspace name: %w", err)
+	name, err := newSpaceName()
+	if err != nil {
+		return Account{}, err
 	}
-	space, err := memoryspace.NewStore(s.pool).Create(ctx, "a-"+hex.EncodeToString(buf))
+	space, err := memoryspace.NewStore(s.pool).Create(ctx, name)
 	if err != nil {
 		return Account{}, err
 	}
 
 	a := Account{Email: email, Memoryspace: space.Name}
-	if err := s.pool.QueryRow(ctx,
-		"INSERT INTO accounts (email, memoryspace) VALUES ($1, $2) RETURNING id, created_at",
-		a.Email, a.Memoryspace,
-	).Scan(&a.ID, &a.CreatedAt); err != nil {
+	if err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx,
+			"INSERT INTO accounts (email, memoryspace) VALUES ($1, $2) RETURNING id, created_at",
+			a.Email, a.Memoryspace,
+		).Scan(&a.ID, &a.CreatedAt); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx,
+			"INSERT INTO account_memoryspaces (memoryspace, account_id, label) VALUES ($1, $2, 'main')",
+			a.Memoryspace, a.ID)
+		return err
+	}); err != nil {
 		return Account{}, fmt.Errorf("store account (memoryspace %s was created and is unused): %w", space.Name, err)
 	}
 	return a, nil
+}
+
+// newSpaceName says nothing about the person: it ends up in a database name and
+// in logs.
+func newSpaceName() (string, error) {
+	buf := make([]byte, 8)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("generate memoryspace name: %w", err)
+	}
+	return "a-" + hex.EncodeToString(buf), nil
 }
 
 // List returns every account, disabled ones included, oldest first.
@@ -110,8 +126,8 @@ func (s *Store) List(ctx context.Context) ([]Account, error) {
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Account])
 }
 
-// Disable signs the account out everywhere and stops new sign-ins. Its memories
-// stay.
+// Disable signs the account out everywhere, revokes its tokens and stops new
+// sign-ins. Its memories stay.
 func (s *Store) Disable(ctx context.Context, email string) error {
 	email, err := NormalizeEmail(email)
 	if err != nil {
@@ -131,6 +147,7 @@ func (s *Store) Disable(ctx context.Context, email string) error {
 		for _, q := range []string{
 			"DELETE FROM sessions WHERE account_id = $1",
 			"DELETE FROM login_links WHERE account_id = $1",
+			"UPDATE api_tokens SET revoked_at = now() WHERE account_id = $1 AND revoked_at IS NULL",
 		} {
 			if _, err := tx.Exec(ctx, q, id); err != nil {
 				return fmt.Errorf("disable account: %w", err)
