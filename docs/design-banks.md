@@ -29,7 +29,9 @@ Afwijkingen en grenzen van wat nu gebouwd is:
 - OAuth-verbindingen komen altijd in `default`. Een andere memoryspace bereik je
   alleen met een vast token.
 - CLI-opdrachten zoals `recall` en `export` werken op `default`.
-- **Het back-upscript neemt alleen de hoofddatabase mee** (stap 3).
+- Back-up en herstel nemen elke memoryspace mee (`scripts/backup-prod.sh`,
+  `scripts/restore-prod.sh`, zie `docs/BACKUP.md`). Bij het uitrollen moeten die
+  twee scripts ook op de server vervangen worden.
 
 ## Aanleiding
 

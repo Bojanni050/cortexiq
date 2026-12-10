@@ -310,3 +310,8 @@
 - Token met `"memoryspaces": [...]` (of `token new --memoryspace a --memoryspace b`); elke MCP-tool krijgt dan het veld `memoryspace`. Reden: bij Hindsight kies je de bank binnen één verbinding.
 - Schrijven zonder keuze wordt geweigerd; een memoryspace buiten de lijst ook. Eén aanroep raakt precies één memoryspace.
 - Alle tests groen tegen Postgres, inclusief lezen, schrijven en weigeren met zo'n token.
+
+## 2026-12-10 — Back-up en herstel voor memoryspaces
+- `backup-prod.sh` maakt naast de hoofddump één bestand per memoryspace (`...memoryspace-<naam>.dump`). `restore-prod.sh` zet ze samen terug, of één memoryspace als je dat bestand noemt.
+- Uitgeprobeerd op een tijdelijke Postgres: back-up zonder memoryspaces; met twee; volledig herstel na het verwijderen van een database; herstel van één memoryspace terwijl de rest bleef staan.
+- Nog niet op de server: de twee scripts moeten daar bij het uitrollen vervangen worden.

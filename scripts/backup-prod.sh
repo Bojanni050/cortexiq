@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Full logical backup of the production Postgres database.
+# Full logical backup of the production Postgres database, and of every
+# memoryspace (each is a database of its own).
 # Run on the VPS from the deployment directory, or set CORTEXIQ_DIR.
 #
 # Env:
@@ -24,35 +25,58 @@ mkdir -p "$BACKUP_DIR"
 
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 backup="$BACKUP_DIR/cortexiq-$timestamp.dump"
-verify="/tmp/cortexiq-verify-$$.dump"
-
-echo "Creating $backup"
-docker compose -f "$COMPOSE_FILE" exec -T postgres \
-  pg_dump -U "$DB_USER" -d "$DB_NAME" -Fc > "$backup" </dev/null
 
 # Every docker compose call reads /dev/null: exec -T reads stdin and would
 # swallow the rest of a script that is being piped into the shell.
+query() {
+  docker compose -f "$COMPOSE_FILE" exec -T postgres \
+    psql -U "$DB_USER" -d "$DB_NAME" -At -v ON_ERROR_STOP=1 -c "$1" </dev/null
+}
 
-# A dump that pg_dump could not finish would be empty or unreadable; fail loudly.
-test -s "$backup"
+# dump_database <database> <file> writes the dump, its contents listing and its
+# checksum, and copies them off the box.
+dump_database() {
+  local database="$1" file="$2" verify="/tmp/cortexiq-verify-$$.dump"
+  echo "Creating $file"
+  docker compose -f "$COMPOSE_FILE" exec -T postgres \
+    pg_dump -U "$DB_USER" -d "$database" -Fc > "$file" </dev/null
 
-# Verify by reading the dump inside the container. Piping it in via stdin is
-# avoided on purpose: cat then receives SIGPIPE and pipefail aborts the script.
-docker compose -f "$COMPOSE_FILE" cp "$backup" "postgres:$verify" >/dev/null </dev/null
-docker compose -f "$COMPOSE_FILE" exec -T postgres pg_restore --list "$verify" > "$backup.toc" </dev/null
-docker compose -f "$COMPOSE_FILE" exec -T postgres rm -f "$verify" </dev/null
-sha256sum "$backup" > "$backup.sha256"
+  # A dump that pg_dump could not finish would be empty or unreadable; fail loudly.
+  test -s "$file"
 
-# Off-box copy is optional but strongly recommended: a backup on the same disk
-# does not survive disk loss. rsync must be installed for this to work.
-if [[ -n "${BACKUP_REMOTE:-}" ]]; then
-  if command -v rsync >/dev/null 2>&1; then
-    rsync -az --partial "$backup" "$backup.toc" "$backup.sha256" "$BACKUP_REMOTE"
-    echo "Copied to $BACKUP_REMOTE"
-  else
-    echo "WARNING: BACKUP_REMOTE is set but rsync is not installed; off-box copy skipped" >&2
+  # Verify by reading the dump inside the container. Piping it in via stdin is
+  # avoided on purpose: cat then receives SIGPIPE and pipefail aborts the script.
+  docker compose -f "$COMPOSE_FILE" cp "$file" "postgres:$verify" >/dev/null </dev/null
+  docker compose -f "$COMPOSE_FILE" exec -T postgres pg_restore --list "$verify" > "$file.toc" </dev/null
+  docker compose -f "$COMPOSE_FILE" exec -T postgres rm -f "$verify" </dev/null
+  sha256sum "$file" > "$file.sha256"
+
+  # Off-box copy is optional but strongly recommended: a backup on the same disk
+  # does not survive disk loss. rsync must be installed for this to work.
+  if [[ -n "${BACKUP_REMOTE:-}" ]]; then
+    if command -v rsync >/dev/null 2>&1; then
+      rsync -az --partial "$file" "$file.toc" "$file.sha256" "$BACKUP_REMOTE"
+      echo "Copied to $BACKUP_REMOTE"
+    else
+      echo "WARNING: BACKUP_REMOTE is set but rsync is not installed; off-box copy skipped" >&2
+    fi
   fi
+}
+
+dump_database "$DB_NAME" "$backup"
+
+# The memoryspaces, one "name|database" per line. A deployment from before they
+# existed has no table, which is not an error.
+spaces=""
+if [[ "$(query "SELECT to_regclass('public.memoryspaces') IS NOT NULL")" == "t" ]]; then
+  spaces="$(query "SELECT name, database FROM memoryspaces ORDER BY name")"
 fi
+while IFS='|' read -r name database; do
+  [[ -n "$name" ]] || continue
+  file="$BACKUP_DIR/cortexiq-$timestamp.memoryspace-$name.dump"
+  dump_database "$database" "$file"
+  echo "Memoryspace $name backed up: $file"
+done <<<"$spaces"
 
 # Retention: drop local dumps (and their sidecars) older than RETENTION_DAYS.
 if [[ "$RETENTION_DAYS" -gt 0 ]]; then

@@ -15,10 +15,6 @@ disaster recovery: it excludes embeddings and operational tables.
 > [`docs/MIGRATION.md`](MIGRATION.md) for the move off the old `/opt/stash`
 > layout, database and systemd units.
 
-> **Memoryspaces are not covered yet.** Each memoryspace besides the default one
-> is a database of its own (`cortexiq_ms_<name>`), and the scripts below dump the
-> main database only. Dump the others by hand with `pg_dump -Fc` until they do.
-
 ## Daily backup
 
 On the VPS, from `/opt/cortexiq`:
@@ -30,6 +26,9 @@ On the VPS, from `/opt/cortexiq`:
 It writes `cortexiq-<timestamp>.dump` (Postgres custom format), plus a `.toc`
 contents listing and a `.sha256` checksum, into `/opt/cortexiq/backups`. It fails
 if the dump is empty, which catches a `pg_dump` that died mid-run.
+
+Each memoryspace is a database of its own and gets its own file next to the main
+one, with the same timestamp: `cortexiq-<timestamp>.memoryspace-<name>.dump`.
 
 ### Retention
 
@@ -66,10 +65,17 @@ journalctl -u cortexiq-backup.service -n 50  # last run output
 ## Restore
 
 Restore is destructive and asks for confirmation. It stops the app, restores
-into the existing database, and starts the app again:
+into the existing database, and starts the app again. Given the main dump it also
+restores every memoryspace dumped with it, creating a database that is gone:
 
 ```bash
 /opt/cortexiq/scripts/restore-prod.sh /opt/cortexiq/backups/cortexiq-<timestamp>.dump --confirm
+```
+
+To put back one memoryspace and leave everything else as it is, name its dump:
+
+```bash
+/opt/cortexiq/scripts/restore-prod.sh /opt/cortexiq/backups/cortexiq-<timestamp>.memoryspace-<name>.dump --confirm
 ```
 
 Afterwards, verify before trusting it:
