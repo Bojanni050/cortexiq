@@ -425,3 +425,7 @@
 
 ## 2026-12-10 — Websiteteksten in het Engels
 - `docs/website-copy.en.md`: Engelse versie van `docs/website-copy.md`, met dezelfde claims.
+
+## 2026-12-11 — Notitie: lessen uit memhole
+- `docs/note-memhole-lessons.md`: onderzoeksnotitie na lezen van README, REFERENCE en BENCHMARKS van nanafy/memhole (broncode niet gelezen). Hybride zoeken, RRF en reranker staan al in CortexIQ; de echte gaten zijn `depth: deep` bij recall, een `zoom`-tool en een exacte-id-opzoeking.
+- Niets besloten, geen code gewijzigd. Licentie van memhole is PolyForm Noncommercial: alleen ideeën, geen code overnemen.
