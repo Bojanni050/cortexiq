@@ -17,7 +17,7 @@ func TestIntegrationZoomEpisodeNeighboursAndNamespace(t *testing.T) {
 	var ids []int64
 	for i := 0; i < 7; i++ {
 		at := base.Add(time.Duration(i) * time.Minute)
-		id, err := e.b.RememberWith(e.ctx, e.ns, fmt.Sprintf("Episode number %d about the deployment pipeline of the billing service.", i), RememberOptions{OccurredAt: &at})
+		id, err := e.b.RememberWith(e.ctx, e.ns, fmt.Sprintf("Zoomprobe note %d on the invoicing cron of the ledgerx service.", i), RememberOptions{OccurredAt: &at})
 		if err != nil {
 			t.Fatalf("remember %d: %v", i, err)
 		}
@@ -74,15 +74,15 @@ func TestIntegrationZoomFactSourcesAndDeleted(t *testing.T) {
 	e := newEnv(t, nil)
 	at1 := time.Now().Add(-2 * time.Hour).UTC()
 	at2 := time.Now().Add(-time.Hour).UTC()
-	ep1, err := e.b.RememberWith(e.ctx, e.ns, "We decided to move the queue from rabbit to kafka for throughput.", RememberOptions{OccurredAt: &at1})
+	ep1, err := e.b.RememberWith(e.ctx, e.ns, "Zoomprobe decided to move the ledgerx store from sqlite to postgres.", RememberOptions{OccurredAt: &at1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ep2, err := e.b.RememberWith(e.ctx, e.ns, "The kafka migration finished and rabbit was switched off.", RememberOptions{OccurredAt: &at2})
+	ep2, err := e.b.RememberWith(e.ctx, e.ns, "Zoomprobe finished the ledgerx move and switched sqlite off.", RememberOptions{OccurredAt: &at2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fact := e.insertFact(t, "the queue is kafka", nil)
+	fact := e.insertFact(t, "the ledgerx store is postgres", nil)
 	for _, ep := range []int64{ep2, ep1} {
 		if _, err := e.b.pool.Exec(e.ctx, `INSERT INTO fact_sources (fact_id, episode_id) VALUES ($1, $2)`, fact, ep); err != nil {
 			t.Fatalf("link: %v", err)

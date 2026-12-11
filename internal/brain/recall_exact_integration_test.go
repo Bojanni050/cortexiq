@@ -23,13 +23,13 @@ func TestIntegrationExactRecallMatchesLiterallyNewestFirst(t *testing.T) {
 		return id
 	}
 
-	old := remember("The crash came from src/api/file.ts:127 in the billing handler.", 0, "bugfix")
-	decoy := remember("We moved the file to the ts folder and counted 127 users on the dashboard.", 1)
-	newest := remember("Fixed SRC/API/FILE.TS:127 by guarding the null case.", 2)
-	pct := remember("The discount was 50% off, applied as a literal 50% string.", 2)
+	old := remember("The crash came from src/api/file.ts:127 in the ledgerx handler.", 0, "bugfix")
+	decoy := remember("Exactprobe moved the file to the ts folder and counted 127 users on the board.", 1)
+	newest := remember("Exactprobe fixed SRC/API/FILE.TS:127 by guarding the null case.", 2)
+	pct := remember("Exactprobe discount was 50% off, applied as a literal 50% string.", 2)
 
 	// A fact must be found too, and sorted into the same timeline.
-	fact := e.insertFact(t, "src/api/file.ts:127 is the billing handler entry", nil)
+	fact := e.insertFact(t, "src/api/file.ts:127 is the ledgerx handler entry", nil)
 
 	res, err := e.b.RecallWith(e.ctx, []string{e.ns}, "src/api/file.ts:127", 10, RecallOptions{Exact: true})
 	if err != nil {
@@ -98,7 +98,7 @@ func TestIntegrationExactRecallMatchesLiterallyNewestFirst(t *testing.T) {
 
 func TestIntegrationExactRecallRefusesWhatItCannotDo(t *testing.T) {
 	e := newEnv(t, nil)
-	if _, err := e.b.RememberWith(e.ctx, e.ns, "Ticket CIQ-4412 was closed after the migration.", RememberOptions{}); err != nil {
+	if _, err := e.b.RememberWith(e.ctx, e.ns, "Exactprobe ticket CIQ-4412 was closed after the ledgerx change.", RememberOptions{}); err != nil {
 		t.Fatal(err)
 	}
 
