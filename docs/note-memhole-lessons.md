@@ -37,7 +37,7 @@ $1M revenue). **Take ideas, not code.**
 
 ## Worth taking, in order
 
-### 1. Read-time follow-up: let the agent keep searching (cheap, test first)
+### 1. Read-time follow-up: let the agent keep searching (built 2026-12-11, not yet measured)
 
 memhole's `memory_search` returns, with the hits, a directive: rephrase toward
 what the evidence says, walk the timeline, collect every candidate before

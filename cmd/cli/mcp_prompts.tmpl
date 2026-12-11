@@ -463,6 +463,19 @@ Optional MMR (Maximal Marginal Relevance) diversity parameter, 0..1. Omit to use
 Use when recall returns several paraphrases of the same fact and you want variety.
 {{end}}
 
+{{define "recall_depth"}}
+Optional: 'normal' (default) or 'deep'. With 'deep' the server fetches a wider set of candidates (3x limit, at most 100) and appends a second text block with instructions for the next round. Use 'deep' for questions that span several sessions or time periods, for "what did we try and drop", and when one search clearly misses part of the answer. Use 'normal' for a single cheap lookup.
+{{end}}
+
+{{define "recall_deep_followup"}}
+DEEP RECALL: do not answer from this one list yet.
+1. Rephrase toward what the hits say: reuse names, ids and exact terms they contain, and search again. Add a from/to range or as_of when the question is about a period.
+2. Collect every candidate from all rounds before you judge which ones qualify. Do not stop at the first plausible hit.
+3. Stop when a round returns nothing new, or after about five rounds.
+4. Answer with receipts: cite the id (fact_id or episode_id), its date (occurred_at, or created_at for facts) and the words it rests on. Where two hits disagree, give the newest first and say that it replaced the older one.
+5. If every round is empty, say "I don't have memory of this yet." Do not fall back on training data.
+{{end}}
+
 {{define "reflect_description"}}
 Answers a question by recalling relevant memories and synthesizing a grounded answer. Use this when the user asks a question that needs an answer, not a list of memories.
 

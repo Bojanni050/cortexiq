@@ -212,8 +212,13 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 		mcp.WithString("tags", mcp.Description(render("recall_tags"))),
 		mcp.WithString("tags_any", mcp.Description(render("recall_tags_any"))),
 		mcp.WithNumber("mmr", mcp.Description(render("recall_mmr"))),
+		mcp.WithString("depth", mcp.Description(render("recall_depth"))),
 	), func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		query := request.GetString("query", "")
+		depth, err := parseRecallDepth(request.GetString("depth", ""))
+		if err != nil {
+			return nil, err
+		}
 		asOf, err := parseAsOf(request.GetString("as_of", ""))
 		if err != nil {
 			return nil, err
@@ -245,6 +250,9 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 		}
 		nsRaw := request.GetString("namespaces", "/")
 		limit := request.GetInt("limit", 10)
+		if depth == recallDepthDeep {
+			limit = deepRecallLimit(limit)
+		}
 
 		var namespaces []string
 		for _, ns := range strings.Split(nsRaw, ",") {
@@ -264,7 +272,12 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 			return nil, err
 		}
 		b, _ := json.Marshal(results)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		content := []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}
+		if depth == recallDepthDeep {
+			// A second block, so the first stays the plain JSON list every caller parses.
+			content = append(content, mcp.TextContent{Type: "text", Text: strings.TrimSpace(render("recall_deep_followup"))})
+		}
+		return &mcp.CallToolResult{Content: content}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("reflect",

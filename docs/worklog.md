@@ -429,3 +429,9 @@
 ## 2026-12-11 — Notitie: lessen uit memhole
 - `docs/note-memhole-lessons.md`: onderzoeksnotitie na lezen van README, REFERENCE en BENCHMARKS van nanafy/memhole (broncode niet gelezen). Hybride zoeken, RRF en reranker staan al in CortexIQ; de echte gaten zijn `depth: deep` bij recall, een `zoom`-tool en een exacte-id-opzoeking.
 - Niets besloten, geen code gewijzigd. Licentie van memhole is PolyForm Noncommercial: alleen ideeën, geen code overnemen.
+
+## 2026-12-11 — recall: depth=deep
+- `recall` kreeg een optionele parameter `depth` (`normal` standaard, `deep`). Bij `deep` haalt de server 3x `limit` kandidaten op (maximaal 100, het plafond in `Brain.recall`) en voegt een tweede tekstblok toe met instructies voor de volgende ronde: herformuleren met termen uit de hits, alle kandidaten verzamelen voor het oordeel, stoppen als een ronde niets nieuws geeft, antwoorden met id, datum en citaat. Het eerste blok blijft de gewone JSON-lijst.
+- Een onbekende waarde (bijvoorbeeld `deeper`) geeft een fout in plaats van een stille terugval, anders lijkt een ondiep antwoord een grondig antwoord.
+- Bestanden: `cmd/cli/mcp_recall_deep.go` (parse en limiet), `cmd/cli/mcp_tools_memory.go` (parameter en tweede blok), `cmd/cli/mcp_prompts.tmpl` (`recall_depth`, `recall_deep_followup`), `cmd/cli/mcp_recall_deep_test.go`. `go test ./cmd/cli ./internal/brain` groen.
+- Nog niet gemeten: of `deep` op LongMemEval (multi-session, temporeel) meer vragen goed beantwoordt dan zonder. Dat is het criterium uit `docs/note-memhole-lessons.md`; zonder winst vervalt het. Niet uitgerold, geen versie gebumpt.
