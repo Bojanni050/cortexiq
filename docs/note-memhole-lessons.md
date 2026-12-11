@@ -55,7 +55,7 @@ weakest in memhole's table too), a run with `depth: deep` answers more
 questions than the same run without it, with the same answer model. If it
 does not, drop it.
 
-### 2. `zoom`: expand a hit into its surroundings
+### 2. `zoom`: expand a hit into its surroundings (built 2026-12-11)
 
 memhole's `memory_zoom` returns the full hit plus the turns around it in the
 same session, in time order. CortexIQ has `recall` and `reflect` but no tool

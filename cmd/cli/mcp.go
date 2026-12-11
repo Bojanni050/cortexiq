@@ -220,6 +220,7 @@ func newMCPServer(bc *bootstrap.Context, choose ...*memoryspaceChooser) *server.
 // read tool, which is exactly the confusion this list exists to avoid.
 var readOnlyTools = map[string]bool{
 	"recall":                 true,
+	"zoom":                   true,
 	"reflect":                true,
 	"query_facts":            true,
 	"query_relationships":    true,

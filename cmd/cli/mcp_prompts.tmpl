@@ -13,6 +13,7 @@ Do not store routine narration, transient actions, obvious public knowledge, or 
 
 ## Tool Decision Tree
 - Raw search across everything → recall
+- Open one recall hit in full, with the episodes around it or the sources behind it → zoom
 - Answer a question (synthesize, summarize, explain) → reflect
 - Verified facts (requires consolidation) → query_facts
 - Connections/dependencies → query_relationships
@@ -463,6 +464,39 @@ Optional MMR (Maximal Marginal Relevance) diversity parameter, 0..1. Omit to use
 Use when recall returns several paraphrases of the same fact and you want variety.
 {{end}}
 
+{{define "zoom_description"}}
+Opens one recall hit in full, with its surroundings. Read-only.
+
+CALL THIS WHEN:
+- A recall hit looks cut off, or is half a thought, and you need the whole text
+- You want to know what was said just before and after an episode
+- You want the source episodes a fact rests on, to check its wording and date
+- You want the facts that were derived from an episode
+
+HOW:
+- Copy the id from the hit: episode_id for a hit with episode_id, fact_id for a hit with fact_id. Give exactly one. The two id sequences overlap, so a bare number is ambiguous.
+- Pass the same namespaces you recalled with. A hit outside them is reported as not found, the same answer as an id that does not exist.
+
+WHAT YOU GET:
+- Episode: the episode in full; "before" and "after" (oldest first, text cut at 1500 characters, window on each side); "facts" that cite it.
+- Fact: the fact in full, with valid_from and valid_until (a superseded fact is still shown); "sources", the episodes it rests on, oldest first.
+- "basis" says how neighbours are chosen: same namespace, ordered by occurred_at. That is not a session. Two writers in one namespace interleave, so do not read before/after as one conversation unless the content shows it.
+
+COST OF NOT CALLING: You answer from a clipped sentence, or cite a fact without checking what it came from.
+{{end}}
+
+{{define "zoom_episode_id"}}
+Id of an episode hit (the episode_id field of a recall result). Give this or fact_id, not both.
+{{end}}
+
+{{define "zoom_fact_id"}}
+Id of a fact hit (the fact_id field of a recall result). Give this or episode_id, not both.
+{{end}}
+
+{{define "zoom_window"}}
+Episodes to return on each side of an episode hit. Default 3, at most 10. Ignored for a fact.
+{{end}}
+
 {{define "recall_depth"}}
 Optional: 'normal' (default) or 'deep'. With 'deep' the server fetches a wider set of candidates (3x limit, at most 100) and appends a second text block with instructions for the next round. Use 'deep' for questions that span several sessions or time periods, for "what did we try and drop", and when one search clearly misses part of the answer. Use 'normal' for a single cheap lookup.
 {{end}}
@@ -470,7 +504,7 @@ Optional: 'normal' (default) or 'deep'. With 'deep' the server fetches a wider s
 {{define "recall_deep_followup"}}
 DEEP RECALL: do not answer from this one list yet.
 1. Rephrase toward what the hits say: reuse names, ids and exact terms they contain, and search again. Add a from/to range or as_of when the question is about a period.
-2. Collect every candidate from all rounds before you judge which ones qualify. Do not stop at the first plausible hit.
+2. Collect every candidate from all rounds before you judge which ones qualify. Do not stop at the first plausible hit. Use zoom (episode_id or fact_id from the hit) when a hit is clipped or you need what came before and after it.
 3. Stop when a round returns nothing new, or after about five rounds.
 4. Answer with receipts: cite the id (fact_id or episode_id), its date (occurred_at, or created_at for facts) and the words it rests on. Where two hits disagree, give the newest first and say that it replaced the older one.
 5. If every round is empty, say "I don't have memory of this yet." Do not fall back on training data.

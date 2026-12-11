@@ -41,3 +41,17 @@ func TestRecallDeepPromptsRender(t *testing.T) {
 		}
 	}
 }
+
+func TestZoomPromptsRender(t *testing.T) {
+	desc := render("zoom_description")
+	for _, want := range []string{"episode_id", "fact_id", "basis", "not a session", "not found"} {
+		if !strings.Contains(desc, want) {
+			t.Fatalf("zoom_description does not mention %q", want)
+		}
+	}
+	for _, name := range []string{"zoom_episode_id", "zoom_fact_id", "zoom_window"} {
+		if strings.TrimSpace(render(name)) == "" {
+			t.Fatalf("%s is empty", name)
+		}
+	}
+}

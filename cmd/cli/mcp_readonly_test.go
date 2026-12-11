@@ -23,6 +23,7 @@ func TestReadOnlyTokenMayReflectButNotWrite(t *testing.T) {
 		why      string
 	}{
 		{"recall", true, http.StatusOK, "a read"},
+		{"zoom", true, http.StatusOK, "a read"},
 		{"reflect", true, http.StatusOK, "a read that costs a model call"},
 		{"query_facts", true, http.StatusOK, "a read"},
 		{"mental_model_list", true, http.StatusOK, "a read"},

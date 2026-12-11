@@ -280,6 +280,41 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 		return &mcp.CallToolResult{Content: content}, nil
 	})
 
+	mcpServer.AddTool(mcp.NewTool("zoom",
+		mcp.WithDescription(render("zoom_description")),
+		mcp.WithNumber("episode_id", mcp.Description(render("zoom_episode_id"))),
+		mcp.WithNumber("fact_id", mcp.Description(render("zoom_fact_id"))),
+		mcp.WithString("namespaces", mcp.Description(render("recall_namespaces"))),
+		mcp.WithNumber("window", mcp.Description(render("zoom_window")), mcp.DefaultNumber(brain.DefaultZoomWindow)),
+	), func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		episodeID, factID := request.GetInt("episode_id", 0), request.GetInt("fact_id", 0)
+		if (episodeID > 0) == (factID > 0) {
+			// Fact ids and episode ids are separate sequences that overlap, so a
+			// bare "id" would be ambiguous. Exactly one of the two says which.
+			return nil, fmt.Errorf("give exactly one of episode_id or fact_id, copied from a recall hit")
+		}
+		var namespaces []string
+		for _, ns := range strings.Split(request.GetString("namespaces", "/"), ",") {
+			if ns = strings.TrimSpace(ns); ns != "" {
+				namespaces = append(namespaces, ns)
+			}
+		}
+		var (
+			res *brain.ZoomResult
+			err error
+		)
+		if episodeID > 0 {
+			res, err = bc.Brain.ZoomEpisode(ctx, namespaces, int64(episodeID), request.GetInt("window", brain.DefaultZoomWindow))
+		} else {
+			res, err = bc.Brain.ZoomFact(ctx, namespaces, int64(factID))
+		}
+		if err != nil {
+			return nil, err
+		}
+		b, _ := json.Marshal(res)
+		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+	})
+
 	mcpServer.AddTool(mcp.NewTool("reflect",
 		mcp.WithDescription(render("reflect_description")),
 		mcp.WithString("query", mcp.Description(render("reflect_query")), mcp.Required()),
