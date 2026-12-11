@@ -35,6 +35,13 @@ type RecallOptions struct {
 	// a family of tags ("gaia:hypothesis", "gaia:decision") when the caller does
 	// not care which one; use Tags when it does.
 	TagsAny []string
+	// Exact switches to a literal lookup: the query is matched as one
+	// case-insensitive substring in facts and episodes, newest first, with no
+	// embedding, fusion, reranking or boosts. Use it for an identifier (a path,
+	// file.ts:127, a ticket or PR number, an error code) that the tokenised
+	// keyword arm would split and match loosely. It cannot be combined with the
+	// failure and goal types, which have no literal arm.
+	Exact bool
 	// Graph overrides the configured graph arm for this call: true forces it on,
 	// false forces it off, nil keeps the configuration. The recall evaluation uses
 	// it to compare the same corpus with and without the arm.

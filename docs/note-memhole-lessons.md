@@ -83,7 +83,7 @@ Done when: an agent can go from any `recall` hit to its full context in one
 call, covered by an integration test that proves a foreign-namespace id is
 refused.
 
-### 3. `about`: look up one identifier across memory
+### 3. `about`: look up one identifier across memory (built 2026-12-11 as `recall` with `match=exact`)
 
 memhole's `memory_about` takes a file, `file.ts:127`, a ticket or a PR and
 returns the turns that discussed it plus git history. The keyword arm already

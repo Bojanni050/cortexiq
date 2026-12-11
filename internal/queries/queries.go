@@ -146,6 +146,26 @@ func (q *Queries) RecallFactsKeywordWindow(namespaceIDs []int64, query string, l
 	return q.tpl.Execute("recall_facts_keyword", args)
 }
 
+// RecallEpisodesExact returns SQL + args for a literal, case-insensitive
+// substring match on episodes, newest first. Rows have the columns of the
+// keyword arm. The query is used as given: no tokenising, no stop words.
+func (q *Queries) RecallEpisodesExact(namespaceIDs []int64, query string, limit int, asOf, from, to *time.Time, known Known, tags TagFilter) (string, []any, error) {
+	args := keywordArgs(namespaceIDs, query, limit, asOf)
+	setTagFilter(args, tags)
+	setWindow(args, from, to)
+	setKnown(args, known)
+	return q.tpl.Execute("recall_episodes_exact", args)
+}
+
+// RecallFactsExact is RecallEpisodesExact for facts, newest first by created_at.
+func (q *Queries) RecallFactsExact(namespaceIDs []int64, query string, limit int, asOf, from, to *time.Time, known Known, tags TagFilter) (string, []any, error) {
+	args := keywordArgs(namespaceIDs, query, limit, asOf)
+	setTagFilter(args, tags)
+	setWindow(args, from, to)
+	setKnown(args, known)
+	return q.tpl.Execute("recall_facts_exact", args)
+}
+
 // RecallFailuresKeyword returns SQL + args for failure full-text search. Rows are
 // id, namespace_id, content, reason, lesson, created_at, score.
 func (q *Queries) RecallFailuresKeyword(namespaceIDs []int64, query string, limit int, asOf *time.Time) (string, []any, error) {

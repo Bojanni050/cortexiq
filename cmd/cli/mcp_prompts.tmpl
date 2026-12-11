@@ -14,6 +14,7 @@ Do not store routine narration, transient actions, obvious public knowledge, or 
 ## Tool Decision Tree
 - Raw search across everything → recall
 - Open one recall hit in full, with the episodes around it or the sources behind it → zoom
+- Every mention of one identifier (path, ticket, PR number, error code) → recall with match=exact
 - Answer a question (synthesize, summarize, explain) → reflect
 - Verified facts (requires consolidation) → query_facts
 - Connections/dependencies → query_relationships
@@ -495,6 +496,12 @@ Id of a fact hit (the fact_id field of a recall result). Give this or episode_id
 
 {{define "zoom_window"}}
 Episodes to return on each side of an episode hit. Default 3, at most 10. Ignored for a fact.
+{{end}}
+
+{{define "recall_match"}}
+Optional: 'semantic' (default) or 'exact'. With 'exact' the whole query is matched as one literal, case-insensitive substring in facts and episodes, newest first. Nothing is tokenised, split on punctuation or dropped as a stop word, and no embedding or reranking runs.
+Use it for an identifier you can quote: a file path, 'file.ts:127', a ticket or PR number, an error code, a commit hash. The normal search splits those into words and matches any of them, so it buries the real occurrences.
+Do not use it for a question or a topic: it finds only text that contains your exact characters. Failures and goals are not searched in this mode. It cannot be combined with depth=deep.
 {{end}}
 
 {{define "recall_depth"}}

@@ -213,11 +213,21 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 		mcp.WithString("tags_any", mcp.Description(render("recall_tags_any"))),
 		mcp.WithNumber("mmr", mcp.Description(render("recall_mmr"))),
 		mcp.WithString("depth", mcp.Description(render("recall_depth"))),
+		mcp.WithString("match", mcp.Description(render("recall_match"))),
 	), func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		query := request.GetString("query", "")
 		depth, err := parseRecallDepth(request.GetString("depth", ""))
 		if err != nil {
 			return nil, err
+		}
+		match, err := parseRecallMatch(request.GetString("match", ""))
+		if err != nil {
+			return nil, err
+		}
+		if match == recallMatchExact && depth == recallDepthDeep {
+			// Deep recall tells the caller to rephrase and search again; an exact
+			// lookup has nothing to rephrase and already returns every occurrence.
+			return nil, fmt.Errorf("match=exact cannot be combined with depth=deep")
 		}
 		asOf, err := parseAsOf(request.GetString("as_of", ""))
 		if err != nil {
@@ -267,7 +277,7 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 			mmr = &v
 		}
 
-		results, err := bc.Brain.RecallWith(ctx, namespaces, query, limit, brain.RecallOptions{AsOf: asOf, From: from, To: to, KnownFrom: knownFrom, KnownTo: knownTo, Types: types, Tags: splitList(request.GetString("tags", "")), TagsAny: splitList(request.GetString("tags_any", "")), MMR: mmr})
+		results, err := bc.Brain.RecallWith(ctx, namespaces, query, limit, brain.RecallOptions{AsOf: asOf, From: from, To: to, KnownFrom: knownFrom, KnownTo: knownTo, Types: types, Tags: splitList(request.GetString("tags", "")), TagsAny: splitList(request.GetString("tags_any", "")), MMR: mmr, Exact: match == recallMatchExact})
 		if err != nil {
 			return nil, err
 		}

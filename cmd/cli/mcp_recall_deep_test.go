@@ -55,3 +55,27 @@ func TestZoomPromptsRender(t *testing.T) {
 		}
 	}
 }
+
+func TestParseRecallMatch(t *testing.T) {
+	for in, want := range map[string]string{
+		"": recallMatchSemantic, "semantic": recallMatchSemantic, " Exact ": recallMatchExact, "EXACT": recallMatchExact,
+	} {
+		got, err := parseRecallMatch(in)
+		if err != nil || got != want {
+			t.Fatalf("parseRecallMatch(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	// A typo must fail loudly, not fall back to the fuzzy search the caller avoids.
+	if _, err := parseRecallMatch("exakt"); err == nil {
+		t.Fatal("unknown match was accepted")
+	}
+}
+
+func TestRecallMatchPromptRenders(t *testing.T) {
+	desc := render("recall_match")
+	for _, want := range []string{"exact", "literal", "substring", "depth=deep"} {
+		if !strings.Contains(desc, want) {
+			t.Fatalf("recall_match does not mention %q", want)
+		}
+	}
+}

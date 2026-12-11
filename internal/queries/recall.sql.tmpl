@@ -342,6 +342,48 @@ LIMIT {{.Bind .Args.limit}}
     AND occurred_at < {{.Bind .Args.to}}
 {{end}}
 {{end}}
+{{/*
+  Exact arms: a literal, case-insensitive substring match on the whole query, for
+  identifiers (a path, file.ts:127, a ticket or PR number, an error code). The BM25
+  arm cannot do this: it strips punctuation and matches ANY of the terms, so
+  "file.ts:127" would match every text with "file", "ts" or "127". Rows come
+  newest first with score 1, the shape of the temporal arms, so runRecall scans
+  them unchanged. strpos, not LIKE, so % and _ in the query need no escaping.
+  ponytail: no index; a pg_trgm GIN index on lower(content) is the fix if a
+  memoryspace grows large enough for the scan to show.
+*/}}
+{{define "recall_episodes_exact"}}
+SELECT id, namespace_id, content, occurred_at, created_at, importance, tags, 1.0::real AS score
+FROM episodes
+WHERE deleted_at IS NULL
+{{template "episode_time_filter" .}}
+    AND strpos(lower(content), lower({{.Bind .Args.query}})) > 0
+{{if .Args.namespace_ids}}
+    AND namespace_id IN ({{range $i, $id := .Args.namespace_ids}}{{if $i}}, {{end}}{{$.Bind $id}}{{end}})
+{{end}}
+{{template "tag_filter" .}}
+ORDER BY occurred_at DESC, id DESC
+LIMIT {{.Bind .Args.limit}}
+{{end}}
+{{define "recall_facts_exact"}}
+SELECT id, namespace_id, content, confidence, created_at, importance, tags, 1.0::real AS score
+FROM facts
+WHERE deleted_at IS NULL
+{{if or .Args.from .Args.to}}
+    AND COALESCE(valid_from, created_at) < {{if .Args.to}}{{.Bind .Args.to}}{{else}}'infinity'::timestamptz{{end}}
+{{end}}
+{{if or .Args.to .Args.from}}
+    AND (valid_until IS NULL OR valid_until > {{if .Args.from}}{{.Bind .Args.from}}{{else}}'-infinity'::timestamptz{{end}})
+{{end}}
+{{template "fact_known_filter" .}}
+    AND strpos(lower(content), lower({{.Bind .Args.query}})) > 0
+{{if .Args.namespace_ids}}
+    AND namespace_id IN ({{range $i, $id := .Args.namespace_ids}}{{if $i}}, {{end}}{{$.Bind $id}}{{end}})
+{{end}}
+{{template "tag_filter" .}}
+ORDER BY created_at DESC, id DESC
+LIMIT {{.Bind .Args.limit}}
+{{end}}
 {{define "recall_episodes_temporal"}}
 SELECT id, namespace_id, content, occurred_at, created_at, importance, tags, 1.0::real AS score
 FROM episodes

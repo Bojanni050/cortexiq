@@ -42,3 +42,23 @@ func deepRecallLimit(limit int) int {
 	}
 	return deepLimitCap
 }
+
+const (
+	recallMatchSemantic = "semantic"
+	recallMatchExact    = "exact"
+)
+
+// parseRecallMatch validates the match argument. An empty value is semantic, so
+// existing callers see no change. An unknown value is an error for the same
+// reason as in parseRecallDepth: a typo must not quietly fall back to the fuzzy
+// search the caller was trying to avoid.
+func parseRecallMatch(raw string) (string, error) {
+	switch m := strings.ToLower(strings.TrimSpace(raw)); m {
+	case "", recallMatchSemantic:
+		return recallMatchSemantic, nil
+	case recallMatchExact:
+		return recallMatchExact, nil
+	default:
+		return "", fmt.Errorf("unknown match %q: use semantic or exact", raw)
+	}
+}

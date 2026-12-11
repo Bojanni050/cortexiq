@@ -134,6 +134,9 @@ func (b *Brain) RecallAsOf(ctx context.Context, namespaces []string, query strin
 // recall is the shared implementation of RecallAsOf and RecallDetailed. A nil
 // trace records nothing.
 func (b *Brain) recall(ctx context.Context, namespaces []string, query string, limit int, opts RecallOptions, tr *RecallTrace) ([]RecallResult, error) {
+	if opts.Exact {
+		return b.recallExact(ctx, namespaces, query, limit, opts, tr)
+	}
 	explicitKnown := opts.AsOf != nil || opts.KnownFrom != nil || opts.KnownTo != nil
 	// Wording like "what did we know in March" is a knowledge-time window; plain
 	// "in March" stays valid time. Explicit bounds always win, and an explicit
@@ -154,14 +157,8 @@ func (b *Brain) recall(ctx context.Context, namespaces []string, query string, l
 			inferred = append(inferred, "to")
 		}
 	}
-	if opts.From != nil && opts.To != nil && !opts.From.Before(*opts.To) {
-		return nil, fmt.Errorf("invalid time window: from must be before to")
-	}
-	if opts.KnownFrom != nil && opts.KnownTo != nil && !opts.KnownFrom.Before(*opts.KnownTo) {
-		return nil, fmt.Errorf("invalid knowledge window: known_from must be before known_to")
-	}
-	if opts.AsOf != nil && (opts.KnownFrom != nil || opts.KnownTo != nil) {
-		return nil, fmt.Errorf("as_of cannot be combined with known_from/known_to: as_of is the point form of the same axis")
+	if err := validateRecallWindows(opts); err != nil {
+		return nil, err
 	}
 	asOf := opts.AsOf
 	known := queries.Known{From: opts.KnownFrom, To: opts.KnownTo}
