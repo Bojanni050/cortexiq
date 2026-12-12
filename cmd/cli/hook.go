@@ -19,7 +19,14 @@ import (
 // process and returns, and it always succeeds, so a memory problem can never
 // block or fail a turn.
 func hookRunCmd(_ context.Context, _ *cli.Command) error {
-	in, ok := capture.ParseHookInput(os.Stdin)
+	in, ok, perr := capture.ReadHookInput(os.Stdin)
+	if perr != nil {
+		// An unreadable payload means this hook never captures: leave a trace.
+		if dir, derr := capture.Dir(); derr == nil {
+			capture.Log(dir, "fout=hook-payload onleesbaar: "+perr.Error())
+		}
+		return nil
+	}
 	if !ok {
 		return nil
 	}

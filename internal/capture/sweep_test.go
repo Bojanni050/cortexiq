@@ -198,6 +198,22 @@ func TestParseHookInput(t *testing.T) {
 	}
 }
 
+func TestReadHookInputSeparatesUnreadableFromSkipped(t *testing.T) {
+	for _, bad := range []string{`kapot`, ``, `{"session_id":"s","transcript_`} {
+		if _, ok, err := ReadHookInput(strings.NewReader(bad)); ok || err == nil {
+			t.Errorf("%q: want unreadable (ok=false, err set), got ok=%v err=%v", bad, ok, err)
+		}
+	}
+	for _, skip := range []string{`{"session_id":"s","transcript_path":"/t","agent_id":"sub"}`, `{"session_id":"s"}`} {
+		if _, ok, err := ReadHookInput(strings.NewReader(skip)); ok || err != nil {
+			t.Errorf("%q: want a quiet skip (ok=false, err nil), got ok=%v err=%v", skip, ok, err)
+		}
+	}
+	if _, ok, err := ReadHookInput(strings.NewReader(`{"session_id":"s","transcript_path":"/t.jsonl"}`)); !ok || err != nil {
+		t.Errorf("valid payload: ok=%v err=%v", ok, err)
+	}
+}
+
 func TestAPISettingsPrecedence(t *testing.T) {
 	t.Setenv("HERMES_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", t.TempDir())

@@ -231,8 +231,18 @@ type HookInput struct {
 // ParseHookInput reads the hook's stdin. Sub-agent runs (agent_id set) and
 // events without a transcript are not captured: ok is false for them.
 func ParseHookInput(r io.Reader) (in HookInput, ok bool) {
+	in, ok, _ = ReadHookInput(r)
+	return in, ok
+}
+
+// ReadHookInput is ParseHookInput that also says why stdin was unreadable. err
+// is set only when the payload could not be decoded (empty, truncated, not
+// JSON): that is a hook that never captures, and the caller should log it. A
+// sub-agent run or an event without a transcript is a normal skip: ok false,
+// err nil. The error never carries the payload text.
+func ReadHookInput(r io.Reader) (in HookInput, ok bool, err error) {
 	if err := json.NewDecoder(io.LimitReader(r, 1<<20)).Decode(&in); err != nil {
-		return in, false
+		return HookInput{}, false, err
 	}
-	return in, in.TranscriptPath != "" && in.AgentID == "" && in.SessionID != ""
+	return in, in.TranscriptPath != "" && in.AgentID == "" && in.SessionID != "", nil
 }

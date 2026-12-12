@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -197,4 +198,41 @@ func countOf(list []string, s string) int {
 		}
 	}
 	return n
+}
+
+func TestHookRunLogsUnreadablePayloadAndStaysQuiet(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CORTEXIQ_ARCHIVE_HOME", dir)
+	run := func(stdin string) {
+		t.Helper()
+		f := filepath.Join(t.TempDir(), "stdin")
+		if err := os.WriteFile(f, []byte(stdin), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		in, err := os.Open(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer in.Close()
+		old := os.Stdin
+		os.Stdin = in
+		defer func() { os.Stdin = old }()
+		if err := hookRunCmd(context.Background(), nil); err != nil {
+			t.Fatalf("a hook must never fail: %v", err)
+		}
+	}
+	logText := func() string {
+		b, _ := os.ReadFile(filepath.Join(dir, "log.txt"))
+		return string(b)
+	}
+
+	run("kapot")
+	if got := logText(); !strings.Contains(got, "fout=hook-payload onleesbaar") {
+		t.Fatalf("unreadable payload left no log line: %q", got)
+	}
+	before := logText()
+	run(`{"session_id":"s","transcript_path":"/t","agent_id":"sub"}`)
+	if got := logText(); got != before {
+		t.Fatalf("a sub-agent skip must stay silent, log grew: %q", got)
+	}
 }
