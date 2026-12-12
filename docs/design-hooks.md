@@ -172,7 +172,8 @@ raw episodes only and facts from capture are switched on deliberately.
    stays at the plugin's `0.5` default (the table's 0.3 is for the new hooks),
    and the key has no `Supersedes`, because the hash makes a changed turn a
    new key rather than a conflict.
-1. **Claude Code.** The sweep is a Go subcommand, `cortexiq hook sweep`, in
+1. **Claude Code.** *Built 2026-12-12 as a port of the node trial, see "Phase 1
+   as built" below; not yet switched on in a real `settings.json`.* The sweep is a Go subcommand, `cortexiq hook sweep`, in
    the binary users already have for `connect`: no Python or node runtime
    (this machine has no working Python, only node), and it shares the
    `external_key` normalisation with the server code. No plugin-marketplace
@@ -187,6 +188,54 @@ raw episodes only and facts from capture are switched on deliberately.
    exact via `external_refs: session:<id>` instead of "same namespace
    by time" (`ZoomBasis`). A `session_key` column is the follow-up only
    if that reads as noise in practice — measure, then migrate.
+
+## Phase 1 as built (2026-12-12): the node trial, ported
+
+From 2026-12-07 a node Stop hook (`~/.claude/hooks/cortexiq-archive.js`) ran
+as a trial and stored ~170 episodes. `cortexiq hook` is its Go port, and it
+keeps the trial's shape on purpose: the same episodes come out byte for byte
+(checked on three real transcripts, 99 episodes, redaction included), so the
+trial's data is replaced in place, not duplicated.
+
+- **Entry:** `cortexiq hook run` reads the hook JSON on stdin, starts
+  `cortexiq hook sweep` detached and returns 0 within milliseconds. Sub-agent
+  runs (`agent_id`) and malformed input are ignored. It skips the server
+  bootstrap (`skipBootstrap`): a hook runs on a laptop with no database.
+- **Sweep:** parse the transcript, build episodes, send those whose
+  `sha1(content)` differs from `state/<session>.json`. The first refusal stops
+  the pass; state only advances for acknowledged episodes. A missing namespace
+  is created once and the write retried.
+- **What is a turn:** one human prompt (not tool results, `isMeta`, sidechains,
+  compaction summaries, command expansions, hook feedback, `origin` other than
+  human) plus the text blocks of every assistant record after it. One episode
+  per turn, so a growing answer re-sends the same key (`supersedes`), which is
+  why this is a sweep and not a per-turn POST.
+- **Shape:** namespace `/archief/claude-code/<project>` (last folder of cwd,
+  slugified), key `cc:<session>:<user-uuid>:<part>`, refs `session:<id>`, tags
+  `sessie,claude-code`, importance 0.3. Content is
+  `Gebruiker: …\n\nAssistent: …`, redacted, cut at 8,800 bytes on a line break
+  (`(deel i/n)`), because the server refuses more than 10,000.
+- **Redaction:** keys, tokens, private keys, passwords, long random runs,
+  e-mail and Dutch phone numbers are blanked **before sending**, independent of
+  the server's write filter. RE2 has no lookaround; the three lookaround rules
+  of the node version are checked in code (`internal/capture/redact.go`).
+- **Scope:** `config.json` (`enabled`, `since`, `allow`, `exclude`,
+  `skipTerms`, optional `apiUrl`) in `~/.claude/cortexiq-archive/`
+  (`CORTEXIQ_ARCHIVE_HOME` overrides). No `allow` entry means nothing is
+  captured. URL and token: `CORTEXIQ_API_URL`/`CORTEXIQ_API_TOKEN`, else
+  `apiUrl`, else a Hermes `.env`. The token is never written by this code.
+- **Install:** `cortexiq hook install claude-code [--allow <dir>] [--dry-run]
+  [--settings <file>]` adds the command to Stop, PreCompact and SessionStart,
+  replaces the `cortexiq-archive.js` entry in place, keeps key order and every
+  other hook, writes `settings.json.bak-cortexiq-hook-<time>`, and is a no-op the
+  second time. `uninstall` removes only its own entries.
+- **Not built:** the `CORTEXIQ_CAPTURE_ASSISTANT` switch and the 4,000-char clip
+  from the decision below (the trial stores the full assistant text, chunked);
+  the server-side filter-mode check; SessionStart timeline injection (phase
+  1b); Codex.
+- **Unreadable lines** are counted and logged (`regels-overgeslagen=N`): the
+  transcript format is the client's, not a contract, and a parser that finds
+  nothing must show up as skipped lines, not as an empty archive.
 
 ## Decision: assistant text is captured by default (2026-12-12)
 
@@ -205,7 +254,7 @@ reverse the default: if assistant text shows up as noise (episodes per day,
 share of new facts citing capture episodes), the fallback is user-only, not
 more filtering.
 
-## Cline (checked 2026-12-12, code phase 0+ built; the plugin probe is not)
+## Cline (checked 2026-12-12; MCP built, plugin probe done the same day)
 
 Cline moved from shell-script hooks (`~/Documents/Cline/Hooks/TaskStart`
 in the VS Code extension) to SDK plugins: `beforeRun`, `afterRun`,
@@ -227,25 +276,52 @@ current docs, so do not build on them. Three layers, in order of certainty:
 2. **Rules — not built, is a paste-in.** `.cline/rules/cortexiq.md` (project)
    or the global rules directory, directing Cline to `recall` before
    answering about past work and to `remember` finished decisions. Rules are
-   soft: the model may ignore them. Deterministic injection depends on what
-   `beforeModel` is allowed to modify; unspecified in the docs, answered by
-   the probe below.
+   soft: the model may ignore them. Deterministic injection via
+   `beforeModel` (`appendContext`) is possible per the docs table but was not
+   exercised by the probe; it stays the open question for the timeline
+   injection, to be answered when capture is built.
 3. **Capture — the sweep survives, the cursor changes.** `afterRun` spawns
-   the sweep detached (the plugin's own try/catch is the fail-open layer,
-   and what a failed hook does to a run must be tested, not assumed).
-   Cline's transcript is a fully rewritten JSON document at
+   the sweep detached. The probe proved the fail-open layer holds on its
+   own: a throwing hook produced a status notice and the run still
+   completed; the plugin's own try/catch remains as the first line, the
+   host's `ignore` mode (3s timeout, degraded after repeated failures) as
+   the second. Cline's transcript is a fully rewritten JSON document at
    `~/.cline/data/sessions/<sessionId>/<sessionId>.messages.json`, not an
    append-only log: the cursor is therefore the last processed message id,
    not a byte offset. Only `type: "text"` blocks; strip the
-   `<user_input mode="…">` wrapper; lead agent only (`parent_agent_id`
-   null), subagents skipped. `external_key` is
-   `cline:<sessionId>:<message.id>`; the namespace derives from
-   `workspaceInfo` in the hook context (`rootPath`, `associatedRemoteUrls`)
-   exactly as for the other clients. `~/.cline/data/logs/hooks.jsonl` is an
-   observability log full of tool payloads — never a transcript source.
+   `<user_input mode="…">` wrapper; lead agent only (`parentAgentId` null in
+   the snapshot), subagents skipped. `external_key` is
+   `cline:<sessionId>:<message.id>`.
 
-**First step is a probe, not the plugin**: a minimal file-based plugin
-logging `beforeRun`/`afterRun` to answer (a) whether this Cline version
-loads file-based plugins without the hub, (b) what exactly is in the hook
-context, (c) what a throwing hook does to the run. Until then, capture for
-Cline stays phase 2 alongside Codex, after Claude Code capture proves out.
+**Probe results (2026-12-12, CLI 3.0.76 / core 0.2.2, local path install):**
+
+- (a) **Loads without hub involvement.** `cline plugin install <local path>`
+  copies into `~/.cline/plugins/_installed/local/<name>-<hash>/` and the
+  plugin fired on the next CLI session. The hub was not required for
+  loading; `cline hub plugins` only reports on a hub that happens to be up.
+- (b) **Context is `snapshot` only**: `agentId`, `agentRole`,
+  `parentAgentId`, `conversationId`, `runId`, `status`, `iteration`,
+  `messages`, `pendingToolCalls`, `usage`, `lastError`, `lastErrorClass`.
+  `afterRun` adds `result` (`outputText`, `messages`, `usage`, `error`, …).
+  No cwd, no workspace, no transcript path — the two id spaces do not meet:
+  `conversationId` (`conv_…`) and `agentId` appear nowhere in the session
+  files on disk, and the session directory is keyed by an unrelated
+  `<epoch>_<rand>` `<sessionId>`. The sweep therefore cannot be pointed at
+  "the current session" from the hook. It must instead, on each `afterRun`,
+  scan the newest session directories under `~/.cline/data/sessions/` and
+  sweep those whose `<id>.json` `ended_at` is set — namespace derivation
+  likewise comes from that file's `cwd`/`workspace_root` (plus its git
+  remote), not from the hook. CLI sessions land at
+  `data/sessions/<id>/` with `source: "cli"`; Desktop sessions keep the
+  `session_<id>/` layout. `beforeModel` carries host-only objects in its
+  payload (the sandbox drops non-serializable values with a warning), so
+  the probe logs only `beforeRun`/`afterRun`; they are clean.
+- (c) **Fail-open confirmed on this version.** An `afterRun` that always
+  threw produced one status notice (`Plugin "<name>" hook:afterRun failed:
+  …The plugin is still active; repeated failures will turn it off.`) and
+  the run ended `completed` with exit 0.
+
+Capture for Cline stays phase 2 alongside Codex, after Claude Code capture
+proves out — now with the mapping proven instead of assumed. The probe
+(`%USERPROFILE%\cline-probe`, installed under its own name) is left in place
+for the next run; the throwing variant was removed.

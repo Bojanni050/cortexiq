@@ -1,0 +1,151 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/Bojanni050/cortexiq/internal/capture"
+	"github.com/urfave/cli/v3"
+)
+
+// hookRunCmd is the entry point Claude Code calls on Stop, PreCompact and
+// SessionStart. It never waits on the server: it starts the sweep as a separate
+// process and returns, and it always succeeds, so a memory problem can never
+// block or fail a turn.
+func hookRunCmd(_ context.Context, _ *cli.Command) error {
+	in, ok := capture.ParseHookInput(os.Stdin)
+	if !ok {
+		return nil
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return nil
+	}
+	child := exec.Command(exe, "hook", "sweep",
+		"--transcript", in.TranscriptPath, "--session", in.SessionID, "--cwd", in.Cwd)
+	child.Stdin, child.Stdout, child.Stderr = nil, nil, nil
+	detach(child)
+	if err := child.Start(); err != nil {
+		if dir, derr := capture.Dir(); derr == nil {
+			capture.Log(dir, "fout=start sweep: "+err.Error())
+		}
+		return nil
+	}
+	return child.Process.Release()
+}
+
+// hookSweepCmd reads one transcript and sends what the server has not seen.
+func hookSweepCmd(ctx context.Context, cmd *cli.Command) error {
+	dir, err := capture.Dir()
+	if err != nil {
+		return err
+	}
+	opts := capture.SweepOptions{
+		Dir:        dir,
+		Transcript: cmd.String("transcript"),
+		Session:    cmd.String("session"),
+		Cwd:        cmd.String("cwd"),
+	}
+	if cmd.Bool("dry-run") {
+		opts.DryRun = os.Stdout
+	} else {
+		cfg, err := capture.LoadConfig(dir)
+		if err != nil {
+			capture.Log(dir, "fout="+err.Error())
+			return nil
+		}
+		// Settings are only needed when there is something to send.
+		if cfg.Enabled && capture.Allowed(opts.Cwd, cfg) {
+			url, token, err := capture.APISettings(cfg)
+			if err != nil {
+				capture.Log(dir, "fout="+err.Error())
+				return nil
+			}
+			opts.Poster = &capture.Client{BaseURL: url, Token: token, HTTP: &http.Client{Timeout: 60 * time.Second}}
+		}
+	}
+	// A sweep is a background job: whatever goes wrong is logged, not returned.
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	if _, err := capture.Sweep(ctx, opts); err != nil {
+		capture.Log(dir, "fout="+err.Error())
+		if cmd.Bool("dry-run") {
+			return err
+		}
+	}
+	return nil
+}
+
+// hookInstallCmd and hookUninstallCmd edit the client's settings file.
+func hookInstallCmd(_ context.Context, cmd *cli.Command) error {
+	client := cmd.Args().First()
+	if client != "claude-code" {
+		return fmt.Errorf("unknown client %q (known: claude-code)", client)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	path, err := claudeSettingsPath(cmd.String("settings"))
+	if err != nil {
+		return err
+	}
+	report, err := installClaudeHooks(path, hookCommand(exe), cmd.Bool("dry-run"))
+	if err != nil {
+		return err
+	}
+	fmt.Println(report)
+	dir, err := capture.Dir()
+	if err != nil {
+		return err
+	}
+	cfg, err := capture.LoadConfig(dir)
+	if err != nil {
+		return err
+	}
+	if !cmd.Bool("dry-run") {
+		changed := false
+		if _, err := os.Stat(filepath.Join(dir, "config.json")); err != nil {
+			cfg = capture.Config{Enabled: true, Since: time.Now().UTC().Format(time.RFC3339)}
+			changed = true
+		}
+		for _, a := range cmd.StringSlice("allow") {
+			if !slices.Contains(cfg.Allow, a) {
+				cfg.Allow = append(cfg.Allow, a)
+				changed = true
+			}
+		}
+		if changed {
+			if err := capture.SaveConfig(dir, cfg); err != nil {
+				return err
+			}
+		}
+	}
+	if len(cfg.Allow) == 0 && len(cmd.StringSlice("allow")) == 0 {
+		fmt.Printf("\nNothing is captured yet: no project is allowed. Add one with --allow <folder>\n"+
+			"or edit %s.\n", filepath.Join(dir, "config.json"))
+	}
+	return nil
+}
+
+func hookUninstallCmd(_ context.Context, cmd *cli.Command) error {
+	if c := cmd.Args().First(); c != "claude-code" {
+		return fmt.Errorf("unknown client %q (known: claude-code)", c)
+	}
+	path, err := claudeSettingsPath(cmd.String("settings"))
+	if err != nil {
+		return err
+	}
+	report, err := uninstallClaudeHooks(path, cmd.Bool("dry-run"))
+	if err != nil {
+		return err
+	}
+	fmt.Println(report)
+	return nil
+}

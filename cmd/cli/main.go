@@ -27,7 +27,7 @@ func main() {
 			// root here), so read the first positional argument instead.
 			// The client-side commands must run on a machine that has no
 			// database and possibly no CortexIQ server at all: `connect` is
-			// what an operator runs on their own laptop, and `token new` is
+			// what an operator runs on their own laptop, `hook` runs inside the agent client
 			// what they run before the server knows the token.
 			if skipBootstrap(firstCommand(os.Args[1:])) || isOfflineTokenCmd(os.Args[1:]) {
 				return ctx, nil
@@ -828,6 +828,50 @@ func main() {
 				Action: disconnectCmd,
 			},
 			{
+				Name:  "hook",
+				Usage: "Capture agent transcripts as episodes (Claude Code hooks)",
+				Commands: []*cli.Command{
+					{
+						Name:   "run",
+						Usage:  "Hook entry point: reads the hook input on stdin and starts a background sweep (always exits 0)",
+						Flags:  []cli.Flag{&cli.StringFlag{Name: "client", Value: "claude-code", Usage: "Client that calls this hook"}},
+						Action: hookRunCmd,
+					},
+					{
+						Name:  "sweep",
+						Usage: "Send the turns of one transcript the server has not stored yet",
+						Flags: []cli.Flag{
+							&cli.StringFlag{Name: "transcript", Required: true, Usage: "Path of the transcript (JSON lines)"},
+							&cli.StringFlag{Name: "session", Required: true, Usage: "Session id"},
+							&cli.StringFlag{Name: "cwd", Required: true, Usage: "Working directory of the session"},
+							&cli.BoolFlag{Name: "dry-run", Usage: "Print the episodes as JSON lines; send and remember nothing"},
+						},
+						Action: hookSweepCmd,
+					},
+					{
+						Name:      "install",
+						Usage:     "Add the capture hooks to a client's settings (replaces the Node trial hook)",
+						ArgsUsage: "claude-code",
+						Flags: []cli.Flag{
+							&cli.StringFlag{Name: "settings", Usage: "Settings file to edit (default: ~/.claude/settings.json)"},
+							&cli.StringSliceFlag{Name: "allow", Usage: "Project folder to capture (repeatable)"},
+							&cli.BoolFlag{Name: "dry-run", Usage: "Report what would change without changing it"},
+						},
+						Action: hookInstallCmd,
+					},
+					{
+						Name:      "uninstall",
+						Usage:     "Remove the capture hooks from a client's settings",
+						ArgsUsage: "claude-code",
+						Flags: []cli.Flag{
+							&cli.StringFlag{Name: "settings", Usage: "Settings file to edit (default: ~/.claude/settings.json)"},
+							&cli.BoolFlag{Name: "dry-run", Usage: "Report what would change without changing it"},
+						},
+						Action: hookUninstallCmd,
+					},
+				},
+			},
+			{
 				Name:  "token",
 				Usage: "API token helpers",
 				Commands: []*cli.Command{
@@ -1015,7 +1059,7 @@ func firstCommand(args []string) string {
 // list is the only thing available: that is what firstCommand exists for.
 func skipBootstrap(command string) bool {
 	switch command {
-	case "version", "connect", "disconnect":
+	case "version", "connect", "disconnect", "hook":
 		return true
 	default:
 		return false
