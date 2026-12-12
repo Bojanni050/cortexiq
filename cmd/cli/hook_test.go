@@ -1,12 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Bojanni050/cortexiq/internal/capture"
 )
 
 const realisticSettings = `{
@@ -234,5 +239,61 @@ func TestHookRunLogsUnreadablePayloadAndStaysQuiet(t *testing.T) {
 	run(`{"session_id":"s","transcript_path":"/t","agent_id":"sub"}`)
 	if got := logText(); got != before {
 		t.Fatalf("a sub-agent skip must stay silent, log grew: %q", got)
+	}
+}
+
+func TestInjectContextAnswersOnlyForAllowedStartupAndCompact(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			http.Error(w, "no", http.StatusUnauthorized)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/v1/facts") {
+			_, _ = w.Write([]byte(`{"items":[{"content":"Een feit over het project."}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	t.Setenv("CORTEXIQ_ARCHIVE_HOME", dir)
+	t.Setenv("CORTEXIQ_API_URL", srv.URL)
+	t.Setenv("CORTEXIQ_API_TOKEN", "tok")
+	t.Setenv("CORTEXIQ_INJECT_CONTEXT", "")
+	if err := capture.SaveConfig(dir, capture.Config{Enabled: true, Allow: []string{"/work/"}}); err != nil {
+		t.Fatal(err)
+	}
+	run := func(in capture.HookInput) string {
+		var b bytes.Buffer
+		injectContext(in, &b)
+		return b.String()
+	}
+
+	out := run(capture.HookInput{HookEventName: "SessionStart", Source: "startup", SessionID: "S", Cwd: "/work/app"})
+	var got struct {
+		Hook struct {
+			Name    string `json:"hookEventName"`
+			Context string `json:"additionalContext"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil || got.Hook.Name != "SessionStart" || !strings.Contains(got.Hook.Context, "Een feit over het project.") {
+		t.Fatalf("startup answer: %q err=%v", out, err)
+	}
+	for name, in := range map[string]capture.HookInput{
+		"resume":      {Source: "resume", SessionID: "S", Cwd: "/work/app"},
+		"not allowed": {Source: "startup", SessionID: "S", Cwd: "/elders/app"},
+	} {
+		if out := run(in); out != "" {
+			t.Errorf("%s must stay silent, got %q", name, out)
+		}
+	}
+	t.Setenv("CORTEXIQ_INJECT_CONTEXT", "false")
+	if out := run(capture.HookInput{Source: "startup", SessionID: "S", Cwd: "/work/app"}); out != "" {
+		t.Errorf("switched off must stay silent, got %q", out)
+	}
+	t.Setenv("CORTEXIQ_INJECT_CONTEXT", "")
+	t.Setenv("CORTEXIQ_API_TOKEN", "fout")
+	if out := run(capture.HookInput{Source: "startup", SessionID: "S", Cwd: "/work/app"}); out != "" {
+		t.Errorf("a refused token must stay silent, got %q", out)
 	}
 }

@@ -254,3 +254,54 @@ func TestAPISettingsPrecedence(t *testing.T) {
 		t.Errorf("env must win: %q %q", u, tok)
 	}
 }
+
+// filterPoster is a fakePoster that also answers the filter-mode question.
+type filterPoster struct {
+	fakePoster
+	mode string
+	err  error
+	asks int
+}
+
+func (f *filterPoster) WriteFilterMode(context.Context) (string, error) {
+	f.asks++
+	return f.mode, f.err
+}
+
+func TestSweepRefusesWhenServerFilterIsOff(t *testing.T) {
+	dir, tr := setup(t, turn("u1", "vraag", "antwoord")...)
+	p := &filterPoster{mode: "off"}
+	res, err := Sweep(context.Background(), opts(dir, tr, p))
+	if err != nil || res.Stored != 0 || len(p.posts) != 0 || !strings.Contains(res.Failed, "write filter") {
+		t.Fatalf("res=%+v err=%v posts=%d", res, err, len(p.posts))
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "log.txt")); !strings.Contains(string(b), "fout=write filter") {
+		t.Errorf("the refusal is not in the log: %q", b)
+	}
+}
+
+func TestSweepSendsWhenFilterIsWarnStrictUnknownOrUnreachable(t *testing.T) {
+	for name, p := range map[string]*filterPoster{
+		"warn":         {mode: "warn"},
+		"strict":       {mode: "strict"},
+		"niet gemeld":  {mode: ""},
+		"onbereikbaar": {err: errors.New("connection refused")},
+	} {
+		dir, tr := setup(t, turn("u1", "vraag", "antwoord")...)
+		res, err := Sweep(context.Background(), opts(dir, tr, p))
+		if err != nil || res.Stored != 1 || len(p.posts) != 1 {
+			t.Errorf("%s: res=%+v err=%v posts=%d", name, res, err, len(p.posts))
+		}
+	}
+}
+
+func TestSweepAsksTheFilterOncePerPassAndOnlyWhenSending(t *testing.T) {
+	dir, tr := setup(t, append(turn("u1", "een", "a"), turn("u2", "twee", "b")...)...)
+	p := &filterPoster{mode: "warn"}
+	if _, err := Sweep(context.Background(), opts(dir, tr, p)); err != nil || len(p.posts) != 2 || p.asks != 1 {
+		t.Fatalf("first pass: posts=%d asks=%d err=%v", len(p.posts), p.asks, err)
+	}
+	if _, err := Sweep(context.Background(), opts(dir, tr, p)); err != nil || p.asks != 1 {
+		t.Fatalf("a pass with nothing to send must not ask: asks=%d err=%v", p.asks, err)
+	}
+}

@@ -124,9 +124,17 @@ func Sweep(ctx context.Context, o SweepOptions) (SweepResult, error) {
 	statePath := filepath.Join(o.Dir, "state", safeName(o.Session)+".json")
 	state := loadState(statePath)
 	res := SweepResult{Skipped: skipped}
+	checked := false // the filter mode is asked once per pass, and only when something is to be sent
 	for _, e := range episodes {
 		if state[e.ExternalKey] == e.Hash() {
 			continue
+		}
+		if !checked {
+			checked = true
+			if refused, note := filterRefuses(ctx, o.Poster); refused {
+				res.Failed = note
+				break
+			}
 		}
 		r, err := o.Poster.Post(ctx, "/api/v1/remember", e)
 		if err != nil {
@@ -227,6 +235,8 @@ type HookInput struct {
 	Cwd            string `json:"cwd"`
 	HookEventName  string `json:"hook_event_name"`
 	AgentID        string `json:"agent_id"`
+	// Source is how a SessionStart began: startup, resume, clear, compact, fork.
+	Source string `json:"source"`
 }
 
 // ParseHookInput reads the hook's stdin. Sub-agent runs (agent_id set) and

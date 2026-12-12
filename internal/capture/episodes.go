@@ -98,11 +98,22 @@ func chunk(text string, maxBytes int) []string {
 	return parts
 }
 
+// clipRunes keeps the first max characters and marks the cut. A text that fits
+// is returned as it is; the cut never splits a character.
+func clipRunes(s string, max int) string {
+	if utf8.RuneCountInString(s) <= max {
+		return s
+	}
+	r := []rune(s)
+	return strings.TrimRight(string(r[:max]), " \n\t") + "\n[…ingekort]"
+}
+
 // BuildEpisodes turns parsed turns into the episodes to store, already redacted.
 // A turn without an answer, without an id, older than cfg.Since, or containing
 // a skip term is left out.
 func BuildEpisodes(turns []Turn, session, cwd string, cfg Config) []Episode {
 	project := Slug(cwd)
+	withAssistant := AssistantEnabled(cfg)
 	skip := make([]string, 0, len(cfg.SkipTerms))
 	for _, t := range cfg.SkipTerms {
 		skip = append(skip, strings.ToLower(t))
@@ -112,8 +123,15 @@ func BuildEpisodes(turns []Turn, session, cwd string, cfg Config) []Episode {
 		if len(turn.Answer) == 0 || turn.ID == "" || turn.At < cfg.Since {
 			continue
 		}
-		body := "Gebruiker: " + turn.User + "\n\nAssistent: " + strings.Join(turn.Answer, "\n\n")
-		lower := strings.ToLower(body)
+		answer := strings.Join(turn.Answer, "\n\n")
+		// Skip terms look at the whole turn, not at what survives the clip or the
+		// switch: a turn about a vetoed client stays out even when its name only
+		// shows up in the part that would have been cut.
+		lower := strings.ToLower("Gebruiker: " + turn.User + "\n\nAssistent: " + answer)
+		body := "Gebruiker: " + turn.User
+		if withAssistant {
+			body += "\n\nAssistent: " + clipRunes(answer, AssistantClipRunes)
+		}
 		skipped := false
 		for _, term := range skip {
 			if term != "" && strings.Contains(lower, term) {

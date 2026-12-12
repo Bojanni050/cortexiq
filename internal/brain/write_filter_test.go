@@ -193,3 +193,22 @@ func TestRedactForStorage(t *testing.T) {
 		t.Errorf("redacted output lost non-secret parts: %q", out)
 	}
 }
+
+func TestWriteFilterSettingsReportsModeAndTreatsUnsetAsOff(t *testing.T) {
+	cases := []struct {
+		cfg    Config
+		mode   string
+		redact bool
+	}{
+		{Config{}, WriteFilterOff, false},
+		{Config{WriteFilter: WriteFilterWarn, WriteFilterRedactSecrets: true}, WriteFilterWarn, true},
+		{Config{WriteFilter: WriteFilterStrict}, WriteFilterStrict, false},
+	}
+	for _, c := range cases {
+		b := &Brain{config: c.cfg}
+		mode, redact := b.WriteFilterSettings()
+		if mode != c.mode || redact != c.redact {
+			t.Errorf("%+v: got %q/%v, want %q/%v", c.cfg, mode, redact, c.mode, c.redact)
+		}
+	}
+}

@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -42,9 +44,50 @@ func hookRunCmd(_ context.Context, _ *cli.Command) error {
 		if dir, derr := capture.Dir(); derr == nil {
 			capture.Log(dir, "fout=start sweep: "+err.Error())
 		}
-		return nil
+	} else {
+		_ = child.Process.Release()
 	}
-	return child.Process.Release()
+	if in.HookEventName == "SessionStart" {
+		injectContext(in, os.Stdout)
+	}
+	return nil
+}
+
+// injectTimeout bounds the one synchronous thing a hook does: asking the server
+// for what to add to a new session. Past it the session starts without.
+const injectTimeout = 4 * time.Second
+
+// injectContext writes the SessionStart answer that adds memory to the session,
+// or nothing. Like the rest of the hook it fails open: a missing config, a
+// project that is not allowed, an unreachable server or an empty memory all end
+// in silence, never in an error or a delay beyond injectTimeout.
+func injectContext(in capture.HookInput, w io.Writer) {
+	if in.Source != "startup" && in.Source != "compact" {
+		return
+	}
+	dir, err := capture.Dir()
+	if err != nil {
+		return
+	}
+	cfg, err := capture.LoadConfig(dir)
+	if err != nil || !cfg.Enabled || !capture.Allowed(in.Cwd, cfg) || !capture.InjectEnabled(cfg) {
+		return
+	}
+	url, token, err := capture.APISettings(cfg)
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), injectTimeout)
+	defer cancel()
+	client := &capture.Client{BaseURL: url, Token: token, HTTP: &http.Client{Timeout: injectTimeout}}
+	text := capture.BuildInjection(ctx, client, capture.InjectInput{Source: in.Source, Session: in.SessionID, Cwd: in.Cwd})
+	if text == "" {
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"hookSpecificOutput": map[string]any{
+		"hookEventName":     "SessionStart",
+		"additionalContext": text,
+	}})
 }
 
 // hookSweepCmd reads one transcript and sends what the server has not seen.

@@ -25,6 +25,12 @@ type statusCheck struct {
 	Error string `json:"error,omitempty"`
 }
 
+// writeFilterStatus is the write filter as /api/v1/status reports it.
+type writeFilterStatus struct {
+	Mode          string `json:"mode"`
+	RedactSecrets bool   `json:"redact_secrets"`
+}
+
 // statusView is what /api/v1/status reports. Every field degrades to an absent
 // value plus an error string rather than failing the whole answer: a server
 // with a broken database must still be able to describe itself, which is when
@@ -42,6 +48,11 @@ type statusView struct {
 
 	// Database is the liveness pulse: a ping, not a workload query.
 	Database statusCheck `json:"database"`
+
+	// WriteFilter is the pre-write gate's mode ("off", "warn", "strict") and
+	// whether warn mode stores the redacted form. Capture hooks read it before
+	// their first write and refuse to run against "off". Absent without a brain.
+	WriteFilter *writeFilterStatus `json:"write_filter,omitempty"`
 
 	// Schedule carries the consolidator's mode and interval; nil plus
 	// ScheduleError when it could not be read.
@@ -99,6 +110,8 @@ func (h *Handler) status(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.Brain != nil {
 		v.Database = check(h.Brain.Health(r.Context()))
+		mode, redact := h.Brain.WriteFilterSettings()
+		v.WriteFilter = &writeFilterStatus{Mode: mode, RedactSecrets: redact}
 		if st, err := h.Brain.ConsolidationStatus(r.Context(), namespacesParam(r)); err == nil {
 			v.Consolidation = st
 		} else {

@@ -229,10 +229,34 @@ trial's data is replaced in place, not duplicated.
   replaces the `cortexiq-archive.js` entry in place, keeps key order and every
   other hook, writes `settings.json.bak-cortexiq-hook-<time>`, and is a no-op the
   second time. `uninstall` removes only its own entries.
-- **Not built:** the `CORTEXIQ_CAPTURE_ASSISTANT` switch and the 4,000-char clip
-  from the decision below (the trial stores the full assistant text, chunked);
-  the server-side filter-mode check; SessionStart timeline injection (phase
-  1b); Codex.
+- **Added later the same day (2026-12-12):**
+  - *Filter check.* `/api/v1/status` now carries `write_filter: {mode, redact_secrets}`.
+    Before sending, the sweep asks once per pass and only when something is to
+    be sent; mode `off` stops it (`fout=write filter van de server staat op off`).
+    A server that does not report a mode (older build) or cannot be asked does
+    **not** stop it: a missing field must not silence a working archive until
+    the server is upgraded.
+  - *Assistant switch.* `CORTEXIQ_CAPTURE_ASSISTANT` (env, beats) or
+    `captureAssistant` in config.json, default on. Off stores the user's text
+    only, under the same keys; a turn still needs an answer to count as finished.
+    The assistant text is clipped at 4,000 characters, head kept, cut marked
+    `[…ingekort]`. Skip terms look at the whole turn, not at what survives the
+    clip or the switch. A session swept again after this change re-sends its
+    long answers clipped (same key, `supersedes`).
+  - *SessionStart injection (phase 1b), reduced.* `hook run` on SessionStart
+    with `source` startup or compact asks the server for the project's newest
+    facts (`/projects/<project>`, up to 8) and the questions of its latest archived
+    turns (`/archief/claude-code/<project>`, up to 5, this session excluded),
+    and prints them as `additionalContext` under a 2,000-character budget,
+    labelled as stored notes, not instructions. Compact adds the last four
+    archived turns of this session. Nothing found, or any error, or no answer
+    within 4 s: it prints nothing. Resume, clear and fork inject nothing.
+    Only for allowed projects; `CORTEXIQ_INJECT_CONTEXT` or `injectContext`
+    switches it off. **Not as designed:** the compact restore does not re-offer the
+    session's recall hits (capture keeps no recall state yet), so it rebuilds from
+    the archive instead; relevance is "recent", not a query.
+- **Not built:** Codex (phase 2, waits for the Claude Code measurement); recall-hit
+  state for a closer compact restore.
 - **Unreadable lines** are counted and logged (`regels-overgeslagen=N`): the
   transcript format is the client's, not a contract, and a parser that finds
   nothing must show up as skipped lines, not as an empty archive.

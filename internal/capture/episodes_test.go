@@ -94,8 +94,9 @@ func TestBuildEpisodes(t *testing.T) {
 }
 
 func TestBuildEpisodesSplitsLongTurns(t *testing.T) {
-	long := strings.Repeat("regel van een lang antwoord\n", 900) // ~25 KB
-	eps := BuildEpisodes([]Turn{{ID: "t", At: "2026-12-12T10:00:00Z", User: "vraag", Answer: []string{long}}}, "s", "/p/x", Config{})
+	// The answer is clipped, so only a long prompt can still need several parts.
+	long := strings.Repeat("regel van een lange vraag\n", 900) // ~23 KB
+	eps := BuildEpisodes([]Turn{{ID: "t", At: "2026-12-12T10:00:00Z", User: long, Answer: []string{"kort"}}}, "s", "/p/x", Config{})
 	if len(eps) < 3 {
 		t.Fatalf("got %d parts", len(eps))
 	}
@@ -106,5 +107,75 @@ func TestBuildEpisodesSplitsLongTurns(t *testing.T) {
 		if !strings.Contains(e.Content, "(deel ") || e.ExternalKey != "cc:s:t:"+string(rune('0'+i)) {
 			t.Errorf("part %d: key %q label missing?", i, e.ExternalKey)
 		}
+	}
+}
+
+func TestAssistantTextIsClippedAndMarked(t *testing.T) {
+	t.Setenv("CORTEXIQ_CAPTURE_ASSISTANT", "")
+	long := strings.Repeat("é", AssistantClipRunes+500)
+	eps := BuildEpisodes([]Turn{{ID: "t", At: "2026-12-12T10:00:00Z", User: "vraag", Answer: []string{long}}}, "s", "/p/x", Config{})
+	if len(eps) != 1 {
+		t.Fatalf("got %d episodes, a clipped answer must fit one", len(eps))
+	}
+	c := eps[0].Content
+	if n := strings.Count(c, "é"); n != AssistantClipRunes {
+		t.Errorf("kept %d characters, want %d", n, AssistantClipRunes)
+	}
+	if !strings.HasSuffix(c, "[…ingekort]") || !utf8.ValidString(c) {
+		t.Errorf("cut not marked or splits a character: %q", c[len(c)-30:])
+	}
+	short := BuildEpisodes([]Turn{{ID: "t", At: "2026-12-12T10:00:00Z", User: "vraag", Answer: []string{"kort antwoord"}}}, "s", "/p/x", Config{})
+	if strings.Contains(short[0].Content, "ingekort") {
+		t.Error("a short answer must not be marked")
+	}
+}
+
+func TestAssistantSwitchEnvBeatsConfigBeatsDefault(t *testing.T) {
+	off, on := false, true
+	for name, tc := range map[string]struct {
+		env  string
+		cfg  Config
+		want bool
+	}{
+		"default is on":        {"", Config{}, true},
+		"config off":           {"", Config{CaptureAssistant: &off}, false},
+		"env off beats config": {"false", Config{CaptureAssistant: &on}, false},
+		"env on beats config":  {"true", Config{CaptureAssistant: &off}, true},
+		"junk env is not set":  {"misschien", Config{CaptureAssistant: &off}, false},
+		"junk env, default":    {"misschien", Config{}, true},
+	} {
+		t.Setenv("CORTEXIQ_CAPTURE_ASSISTANT", tc.env)
+		if got := AssistantEnabled(tc.cfg); got != tc.want {
+			t.Errorf("%s: got %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+func TestUserOnlyCaptureKeepsTheKeyAndDropsTheAnswer(t *testing.T) {
+	t.Setenv("CORTEXIQ_CAPTURE_ASSISTANT", "false")
+	turns := []Turn{{ID: "t", At: "2026-12-12T10:00:00Z", User: "wat kiezen we?", Answer: []string{"geheim antwoord"}}}
+	eps := BuildEpisodes(turns, "s", "/p/x", Config{})
+	if len(eps) != 1 || eps[0].ExternalKey != "cc:s:t:0" {
+		t.Fatalf("got %+v", eps)
+	}
+	if strings.Contains(eps[0].Content, "Assistent") || strings.Contains(eps[0].Content, "geheim") {
+		t.Errorf("the answer leaked into a user-only episode: %q", eps[0].Content)
+	}
+	// An unfinished turn (no answer yet) is still not sent: it is not a turn yet.
+	if got := BuildEpisodes([]Turn{{ID: "u", At: "2026-12-12T10:00:00Z", User: "nog bezig"}}, "s", "/p/x", Config{}); len(got) != 0 {
+		t.Errorf("unfinished turn sent: %+v", got)
+	}
+}
+
+func TestSkipTermsLookBeyondTheClip(t *testing.T) {
+	t.Setenv("CORTEXIQ_CAPTURE_ASSISTANT", "")
+	answer := strings.Repeat("x", AssistantClipRunes+100) + " Vertrouwelijk"
+	cfg := Config{SkipTerms: []string{"vertrouwelijk"}}
+	if got := BuildEpisodes([]Turn{{ID: "t", At: "2026-12-12T10:00:00Z", User: "vraag", Answer: []string{answer}}}, "s", "/p/x", cfg); len(got) != 0 {
+		t.Error("a skip term past the clip must still veto the turn")
+	}
+	t.Setenv("CORTEXIQ_CAPTURE_ASSISTANT", "false")
+	if got := BuildEpisodes([]Turn{{ID: "t", At: "2026-12-12T10:00:00Z", User: "vraag", Answer: []string{"vertrouwelijk"}}}, "s", "/p/x", cfg); len(got) != 0 {
+		t.Error("a skip term in a dropped answer must still veto the turn")
 	}
 }

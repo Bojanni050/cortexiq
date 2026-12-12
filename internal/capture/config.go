@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -22,6 +23,30 @@ type Config struct {
 	SkipTerms []string `json:"skipTerms"`
 	// APIURL is where the REST API listens, when $CORTEXIQ_API_URL is not set.
 	APIURL string `json:"apiUrl,omitempty"`
+	// CaptureAssistant switches the assistant's text on or off; unset means on.
+	// $CORTEXIQ_CAPTURE_ASSISTANT overrides it.
+	CaptureAssistant *bool `json:"captureAssistant,omitempty"`
+	// InjectContext switches the SessionStart memory injection on or off; unset
+	// means on. $CORTEXIQ_INJECT_CONTEXT overrides it.
+	InjectContext *bool `json:"injectContext,omitempty"`
+}
+
+// AssistantClipRunes is how much of an answer is kept. Decisions sit in the
+// assistant's text, but a long answer is mostly tool narration and code, so the
+// head is kept and the cut is marked.
+const AssistantClipRunes = 4000
+
+// AssistantEnabled says whether the assistant's text is captured: the
+// environment variable CORTEXIQ_CAPTURE_ASSISTANT first, then config.json,
+// default on. A value that is not a boolean counts as not set.
+func AssistantEnabled(cfg Config) bool {
+	if v, err := strconv.ParseBool(strings.TrimSpace(os.Getenv("CORTEXIQ_CAPTURE_ASSISTANT"))); err == nil {
+		return v
+	}
+	if cfg.CaptureAssistant != nil {
+		return *cfg.CaptureAssistant
+	}
+	return true
 }
 
 // Dir is where config, state and log live: $CORTEXIQ_ARCHIVE_HOME, else

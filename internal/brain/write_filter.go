@@ -24,6 +24,18 @@ const (
 	WriteFilterStrict = "strict"
 )
 
+// WriteFilterSettings reports the filter mode this server runs ("off", "warn"
+// or "strict"; an unset mode is "off") and whether warn mode stores the
+// redacted form of a secret. Clients that send raw transcripts read it from
+// /api/v1/status before their first write.
+func (b *Brain) WriteFilterSettings() (mode string, redactSecrets bool) {
+	mode = b.config.WriteFilter
+	if mode == "" {
+		mode = WriteFilterOff
+	}
+	return mode, b.config.WriteFilterRedactSecrets
+}
+
 // ErrWriteFiltered means the write filter refused the content. The reason is
 // in the error message; the caller reports it as skipped, not as a failure.
 var ErrWriteFiltered = fmt.Errorf("brain: write refused by filter")
