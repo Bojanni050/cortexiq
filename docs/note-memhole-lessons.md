@@ -3,6 +3,10 @@
 > Status: research note, not a design. Written 2026-12-11 after reading the
 > README, `docs/REFERENCE.md` and `docs/BENCHMARKS.md` of `nanafy/memhole`.
 > Nothing here is decided. The memhole source (`core/`) was not read.
+> Updated 2026-12-12: items 1 to 3 built the same day; the "later" section
+> re-checked against the code (secret blanking and the purge cascade were
+> already covered; `list_patterns` does not cover repeats; passage-level
+> rerank scoring added).
 
 ## What memhole is
 
@@ -34,6 +38,18 @@ $1M revenue). **Take ideas, not code.**
 - **Time-aware recall** (`as_of`, `known_from/to`, `from/to`), which memhole
   lacks.
 - **A way to measure.** `eval recall`, `--rrf-k`, `design-longmemeval.md`.
+- **Secret redaction on write.** `write_filter.go`: `classifyWrite` runs
+  before the embedding call; in warn mode with
+  `CORTEXIQ_WRITE_FILTER_REDACT_SECRETS` the stored form has secrets replaced
+  by `[REDACTED:label]` (`noise.Redact`), in strict mode the write is refused.
+  Default is `off`, so this is config, not behaviour — production runs warn +
+  redact. The earlier "nothing enforces it" line was wrong.
+- **Purge cascade.** `purge.go` deletes an episode together with the facts
+  that only exist because of it, their retractions, the `embedding_cache`
+  rows keyed by their text, and the mental models citing them, in one
+  transaction. Memhole's forget-cascade (follow copies into later chats via a
+  hash trail) has no equivalent need here: CortexIQ episodes are written
+  once by an explicit caller, not copied chat-to-chat by the harness.
 
 ## Worth taking, in order
 
@@ -100,18 +116,39 @@ contains it, ordered by date, without the vector arm diluting it.
 
 ## Worth considering later
 
-- **Session-start and post-compaction hooks.** memhole re-injects the
-  previous session's timeline at start, and after a compaction it hands back
-  the searches the summary dropped. CortexIQ's equivalent is a hook script
-  per client (Bo's own `require-remember.js` already enforces the write side).
-  This is client-side tooling, not server work; do it in `integrations/`,
-  after 1 to 3 prove useful.
+- **Transcript auto-capture via hooks — the largest remaining gap.**
+  Memhole's core is not its search but its ingest: harness hooks index after
+  every reply, including what another agent was told, and tool output is
+  stored but kept out of search. CortexIQ only stores what an agent writes
+  explicitly via `remember` (plus Hermes `sync_turn` in `integrations/`);
+  there is no Claude Code or Codex hook. Client-side tooling, not server
+  work, so it belongs in `integrations/`:
+  - SessionStart: inject the previous session's timeline (`recall` recent,
+    or `zoom` on the last episode).
+  - Stop/PostToolUse: write new turns as episodes, idempotent via
+    `external_key` on session + turn hash. The write filter already
+    redacts secrets and rejects terminal noise on this path.
+  - PreCompact: hand back the searches the summary is about to drop, as
+    memhole does.
+  A `session_key` on episodes (migration) is the natural follow-up: it
+  makes `zoom` neighbours exact instead of "same namespace by time" and
+  gives the hook a stable idempotency key. Cheap version first; measure
+  noise in consolidation before keeping it.
 - **Repeat detection.** Same request in three or more sessions becomes an
-  offer to save a rule. CortexIQ has `list_patterns`; check whether it
-  already covers this before building anything.
-- **Secret blanking on ingest.** memhole blanks known secret formats in tool
-  output. CortexIQ's `remember` guidance says never to store secrets, but
-  nothing enforces it server-side. Worth a small check on `remember` input.
+  offer to save a rule. Correction, checked 2026-12-12: `list_patterns`
+  does **not** cover this. Patterns are consolidated regularities over
+  facts (`storePattern` in `pattern.go`, fed by `source_fact_ids`), not
+  repeated user requests, and their history (2,824 unread rows) warns
+  against building another write-only surface. Worth having only after
+  hook capture provides transcript volume, and only with a reader.
+- **Passage-level rerank scoring.** Memhole cuts long turns into ~1,800
+  character chunks, collapses hits to parent documents, and scores a long
+  turn on the passage that matched the question (`memory_rerank` does this
+  explicitly). CortexIQ has no chunk model on purpose: a needle deep in a
+  long episode drowns in the whole-text average. No schema change needed
+  to try the cheap half — split passages only inside the rerank step and
+  score the best fragment. First measure the episode length distribution;
+  if everything is short, this is a non-issue.
 
 ## Not worth taking
 
@@ -128,3 +165,11 @@ contains it, ordered by date, without the vector arm diluting it.
 An earlier chat summary suggested hybrid search plus reranking as the
 cheapest win. That was wrong for this repo: it already has both. The real
 gaps are the three tools above.
+
+Two more corrections from the 2026-12-12 re-check, same shape: the "secret
+blanking" item assumed nothing enforces it server-side — `write_filter.go`
+already does, gated by config — and the "check whether `list_patterns`
+covers repeats" item left the answer open. It does not: patterns are
+fact-derived regularities, repeats are user requests. When a later note
+says "check whether X already covers Y", the check is the work; do not
+carry the open question forward as if it were still open.
