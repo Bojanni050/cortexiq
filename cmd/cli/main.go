@@ -806,7 +806,7 @@ func main() {
 				Name:  "connect",
 				Usage: "Register CortexIQ as an MCP server in the agent clients on this machine",
 				Flags: []cli.Flag{
-					&cli.StringFlag{Name: "app", Aliases: []string{"a"}, Value: "all", Usage: "Client to configure: cursor, claude, opencode, or all"},
+					&cli.StringFlag{Name: "app", Aliases: []string{"a"}, Value: "all", Usage: "Client to configure: cursor, claude, opencode, cline, or all"},
 					&cli.StringFlag{Name: "url", Aliases: []string{"u"}, Value: defaultConnectURL, Usage: "MCP endpoint (streamable HTTP)"},
 					&cli.StringFlag{Name: "token", Aliases: []string{"t"}, Usage: "API token to send (default: $CORTEXIQ_API_TOKEN)"},
 					&cli.StringFlag{Name: "env-ref", Usage: "Write an environment reference instead of the secret"},
@@ -820,7 +820,7 @@ func main() {
 				Name:  "disconnect",
 				Usage: "Remove CortexIQ from the agent clients on this machine",
 				Flags: []cli.Flag{
-					&cli.StringFlag{Name: "app", Aliases: []string{"a"}, Value: "all", Usage: "Client to change: cursor, claude, opencode, or all"},
+					&cli.StringFlag{Name: "app", Aliases: []string{"a"}, Value: "all", Usage: "Client to change: cursor, claude, opencode, cline, or all"},
 					&cli.StringFlag{Name: "name", Value: "cortexiq", Usage: "Server name to remove"},
 					&cli.BoolFlag{Name: "global", Usage: "Change the machine-wide configuration instead of the project's"},
 					&cli.BoolFlag{Name: "dry-run", Usage: "Report what would change without changing it"},

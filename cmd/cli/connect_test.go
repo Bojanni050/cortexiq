@@ -109,6 +109,79 @@ func TestConnectWritesCursorConfig(t *testing.T) {
 	}
 }
 
+func TestConnectWritesClineConfig(t *testing.T) {
+	home := withFakeHome(t)
+	// Without a cline CLI on PATH, connect edits the CLI settings file.
+	t.Setenv("CLINE_MCP_SETTINGS_PATH", "")
+	connectAction(t, "--app", "cline", "--global", "--token", "abc123", "--url", "http://srv:18100/mcp")
+
+	path := filepath.Join(home, ".cline", "data", "settings", "cline_mcp_settings.json")
+	doc, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("config not written: %v", err)
+	}
+	var parsed struct {
+		MCPServers map[string]struct {
+			Type        string            `json:"type"`
+			URL         string            `json:"url"`
+			Headers     map[string]string `json:"headers"`
+			Disabled    bool              `json:"disabled"`
+			AutoApprove []string          `json:"autoApprove"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(doc, &parsed); err != nil {
+		t.Fatalf("config is not JSON: %v\n%s", err, doc)
+	}
+	entry, ok := parsed.MCPServers["cortexiq"]
+	if !ok {
+		t.Fatalf("no entry written: %s", doc)
+	}
+	if entry.Type != "streamableHttp" {
+		t.Errorf("type = %q, want streamableHttp", entry.Type)
+	}
+	if entry.URL != "http://srv:18100/mcp" {
+		t.Errorf("url = %q", entry.URL)
+	}
+	if entry.Headers["Authorization"] != "Bearer abc123" {
+		t.Errorf("header = %q", entry.Headers["Authorization"])
+	}
+	if entry.Disabled {
+		t.Error("entry must start enabled")
+	}
+	if entry.AutoApprove == nil {
+		t.Error("autoApprove must be present (empty), so tools are not silently auto-approved later")
+	}
+}
+
+func TestClineConfigPathHonoursSettingsOverride(t *testing.T) {
+	home := withFakeHome(t)
+	want := filepath.Join(home, "custom", "cline_mcp_settings.json")
+	t.Setenv("CLINE_MCP_SETTINGS_PATH", want)
+	got, err := clineConfigPath(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Errorf("override: got %q, want %q", got, want)
+	}
+	// No project scope: both flags resolve to the same machine-wide file.
+	t.Setenv("CLINE_MCP_SETTINGS_PATH", "")
+	local, err := clineConfigPath(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	global, err := clineConfigPath(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if local != global {
+		t.Errorf("cline has no project scope: local %q != global %q", local, global)
+	}
+	if !strings.HasSuffix(global, filepath.Join(".cline", "data", "settings", "cline_mcp_settings.json")) {
+		t.Errorf("unexpected default path: %q", global)
+	}
+}
+
 func TestConnectEnvRefWritesNoSecret(t *testing.T) {
 	home := withFakeHome(t)
 	connectAction(t, "--app", "cursor", "--global", "--env-ref", "MY_TOKEN", "--url", "http://srv/mcp")

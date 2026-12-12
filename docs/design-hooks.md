@@ -204,3 +204,48 @@ clients) so it can be switched off per machine. The phase-1 measurement can
 reverse the default: if assistant text shows up as noise (episodes per day,
 share of new facts citing capture episodes), the fallback is user-only, not
 more filtering.
+
+## Cline (checked 2026-12-12, code phase 0+ built; the plugin probe is not)
+
+Cline moved from shell-script hooks (`~/Documents/Cline/Hooks/TaskStart`
+in the VS Code extension) to SDK plugins: `beforeRun`, `afterRun`,
+`beforeModel`, `afterModel`, `beforeTool`, `afterTool`, `onEvent`, loaded
+via `pluginPaths` or the hub. The old script hooks no longer appear in the
+current docs, so do not build on them. Three layers, in order of certainty:
+
+1. **MCP — built.** `cortexiq connect --app cline` (and `disconnect`)
+   exist. `AppCline` in `internal/clients` writes
+   `~/.cline/data/settings/cline_mcp_settings.json` (CLI) with
+   `type: streamableHttp`, or drives `cline mcp add/remove` where the CLI is
+   installed — the CLI knows which settings file the running Cline reads;
+   the IDE extension keeps its own under globalStorage, which the file path
+   cannot reach. `CLINE_MCP_SETTINGS_PATH` overrides the file path.
+   `autoApprove`/`alwaysAllow` are written empty, so tools are never
+   silently auto-approved. Cline's env-expansion syntax in headers is
+   unverified: `HeaderValue` falls back to the Claude `${NAME}` form and a
+   test pins that fallback as a fallback, not as support.
+2. **Rules — not built, is a paste-in.** `.cline/rules/cortexiq.md` (project)
+   or the global rules directory, directing Cline to `recall` before
+   answering about past work and to `remember` finished decisions. Rules are
+   soft: the model may ignore them. Deterministic injection depends on what
+   `beforeModel` is allowed to modify; unspecified in the docs, answered by
+   the probe below.
+3. **Capture — the sweep survives, the cursor changes.** `afterRun` spawns
+   the sweep detached (the plugin's own try/catch is the fail-open layer,
+   and what a failed hook does to a run must be tested, not assumed).
+   Cline's transcript is a fully rewritten JSON document at
+   `~/.cline/data/sessions/<sessionId>/<sessionId>.messages.json`, not an
+   append-only log: the cursor is therefore the last processed message id,
+   not a byte offset. Only `type: "text"` blocks; strip the
+   `<user_input mode="…">` wrapper; lead agent only (`parent_agent_id`
+   null), subagents skipped. `external_key` is
+   `cline:<sessionId>:<message.id>`; the namespace derives from
+   `workspaceInfo` in the hook context (`rootPath`, `associatedRemoteUrls`)
+   exactly as for the other clients. `~/.cline/data/logs/hooks.jsonl` is an
+   observability log full of tool payloads — never a transcript source.
+
+**First step is a probe, not the plugin**: a minimal file-based plugin
+logging `beforeRun`/`afterRun` to answer (a) whether this Cline version
+loads file-based plugins without the hub, (b) what exactly is in the hook
+context, (c) what a throwing hook does to the run. Until then, capture for
+Cline stays phase 2 alongside Codex, after Claude Code capture proves out.

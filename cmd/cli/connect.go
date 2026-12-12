@@ -72,67 +72,95 @@ func connectCmd(ctx context.Context, cmd *cli.Command) error {
 // other two are driven through their own CLI, which keeps whatever else those
 // tools store in their configuration intact.
 func connectApp(ctx context.Context, app clients.App, target clients.Target, global, dryRun bool) error {
-	name := app.String()
-
 	switch app {
 	case clients.AppCursor:
 		path, err := cursorConfigPath(global)
 		if err != nil {
 			return err
 		}
-		doc, err := readConfigFile(path)
-		if err != nil {
-			return err
-		}
-		next, changed, err := clients.MergeServer(app, doc, target.Name, target.Entry(app))
-		if err != nil {
-			return err
-		}
-		if !changed {
-			fmt.Printf("%-9s ok       %s already set\n", name, path)
-			return nil
-		}
-		if dryRun {
-			fmt.Printf("%-9s would write %s\n", name, path)
-			return nil
-		}
-		// The directory may not exist yet: Cursor creates ~/.cursor only once a
-		// server is added, so a machine that has never used MCP has no
-		// .cursor directory to write into.
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return err
-		}
-		// 0600: the file holds an API token when no environment reference is
-		// used, and nothing outside this user needs to read it.
-		if err := os.WriteFile(path, next, 0o600); err != nil {
-			return err
-		}
-		fmt.Printf("%-9s written  %s\n", name, path)
-		return nil
+		return mergeServerFile(app, path, target, dryRun)
 
 	case clients.AppClaude, clients.AppOpenCode:
-		bin, err := exec.LookPath(string(app))
-		if err != nil {
-			return errNotInstalled
+		return runClientAdd(ctx, app, target, global, dryRun)
+
+	case clients.AppCline:
+		// Prefer Cline's own CLI where it is installed: it knows which
+		// settings file the running Cline actually reads (CLI data dir vs
+		// the IDE extension's globalStorage). Without the CLI, fall back to
+		// editing the CLI settings file directly.
+		if _, err := exec.LookPath(string(app)); err == nil {
+			return runClientAdd(ctx, app, target, global, dryRun)
 		}
-		args, err := clients.AddArgs(app, target, global)
+		path, err := clineConfigPath(global)
 		if err != nil {
 			return err
 		}
-		if dryRun {
-			fmt.Printf("%-9s would run %s %s\n", name, bin, strings.Join(redactedArgs(app, args), " "))
-			return nil
-		}
-		out, err := runClient(ctx, bin, args)
-		if err != nil {
-			return fmt.Errorf("%v: %s", err, strings.TrimSpace(out))
-		}
-		fmt.Printf("%-9s added    %s\n", name, strings.TrimSpace(firstLine(out)))
-		return nil
+		return mergeServerFile(app, path, target, dryRun)
 
 	default:
 		return fmt.Errorf("unsupported client %q", app)
 	}
+}
+
+// mergeServerFile merges one MCP server entry into a JSON settings file.
+// Cursor and the Cline CLI settings file share this shape; the file belongs
+// to the user's client, so every other key is carried through untouched.
+func mergeServerFile(app clients.App, path string, target clients.Target, dryRun bool) error {
+	name := app.String()
+	doc, err := readConfigFile(path)
+	if err != nil {
+		return err
+	}
+	next, changed, err := clients.MergeServer(app, doc, target.Name, target.Entry(app))
+	if err != nil {
+		return err
+	}
+	if !changed {
+		fmt.Printf("%-9s ok       %s already set\n", name, path)
+		return nil
+	}
+	if dryRun {
+		fmt.Printf("%-9s would write %s\n", name, path)
+		return nil
+	}
+	// The directory may not exist yet: Cursor creates ~/.cursor only once a
+	// server is added, so a machine that has never used MCP has no
+	// .cursor directory to write into.
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	// 0600: the file holds an API token when no environment reference is
+	// used, and nothing outside this user needs to read it.
+	if err := os.WriteFile(path, next, 0o600); err != nil {
+		return err
+	}
+	fmt.Printf("%-9s written  %s\n", name, path)
+	return nil
+}
+
+// runClientAdd registers the server through the client's own CLI. A missing
+// binary is reported as errNotInstalled so the caller can skip the client
+// instead of failing the whole run.
+func runClientAdd(ctx context.Context, app clients.App, target clients.Target, global, dryRun bool) error {
+	name := app.String()
+	bin, err := exec.LookPath(string(app))
+	if err != nil {
+		return errNotInstalled
+	}
+	args, err := clients.AddArgs(app, target, global)
+	if err != nil {
+		return err
+	}
+	if dryRun {
+		fmt.Printf("%-9s would run %s %s\n", name, bin, strings.Join(redactedArgs(app, args), " "))
+		return nil
+	}
+	out, err := runClient(ctx, bin, args)
+	if err != nil {
+		return fmt.Errorf("%v: %s", err, strings.TrimSpace(out))
+	}
+	fmt.Printf("%-9s added    %s\n", name, strings.TrimSpace(firstLine(out)))
+	return nil
 }
 
 func disconnectCmd(ctx context.Context, cmd *cli.Command) error {
@@ -169,27 +197,28 @@ func disconnectApp(ctx context.Context, app clients.App, name string, global, dr
 		if err != nil {
 			return err
 		}
-		doc, err := readConfigFile(path)
+		return removeServerFile(app, path, name, dryRun)
+
+	case clients.AppCline:
+		if _, err := exec.LookPath(string(app)); err == nil {
+			bin := string(app)
+			args := []string{"mcp", "remove", name}
+			if dryRun {
+				fmt.Printf("%-9s would run %s %s\n", app, bin, strings.Join(args, " "))
+				return nil
+			}
+			out, err := runClient(ctx, bin, args)
+			if err != nil {
+				return fmt.Errorf("%v: %s", err, strings.TrimSpace(out))
+			}
+			fmt.Printf("%-9s removed  %s\n", app, strings.TrimSpace(firstLine(out)))
+			return nil
+		}
+		path, err := clineConfigPath(global)
 		if err != nil {
 			return err
 		}
-		next, removed, err := clients.RemoveServer(app, doc, name)
-		if err != nil {
-			return err
-		}
-		if !removed {
-			fmt.Printf("%-9s ok       %s was not configured\n", app, path)
-			return nil
-		}
-		if dryRun {
-			fmt.Printf("%-9s would remove from %s\n", app, path)
-			return nil
-		}
-		if err := os.WriteFile(path, next, 0o600); err != nil {
-			return err
-		}
-		fmt.Printf("%-9s removed  %s\n", app, path)
-		return nil
+		return removeServerFile(app, path, name, dryRun)
 
 	case clients.AppClaude:
 		bin, err := exec.LookPath(string(app))
@@ -222,6 +251,32 @@ func disconnectApp(ctx context.Context, app clients.App, name string, global, dr
 
 var errNotInstalled = errors.New("client not installed")
 
+// removeServerFile deletes one MCP server entry from a JSON settings file,
+// leaving the document byte-identical when the entry was never there.
+func removeServerFile(app clients.App, path, name string, dryRun bool) error {
+	doc, err := readConfigFile(path)
+	if err != nil {
+		return err
+	}
+	next, removed, err := clients.RemoveServer(app, doc, name)
+	if err != nil {
+		return err
+	}
+	if !removed {
+		fmt.Printf("%-9s ok       %s was not configured\n", app, path)
+		return nil
+	}
+	if dryRun {
+		fmt.Printf("%-9s would remove from %s\n", app, path)
+		return nil
+	}
+	if err := os.WriteFile(path, next, 0o600); err != nil {
+		return err
+	}
+	fmt.Printf("%-9s removed  %s\n", app, path)
+	return nil
+}
+
 // cursorConfigPath is where Cursor reads its MCP servers from. The project file
 // wins over the global one for the projects that have it, which is why connect
 // has to be told which of the two the user wants.
@@ -238,6 +293,23 @@ func cursorConfigPath(global bool) (string, error) {
 		return "", err
 	}
 	return filepath.Join(home, ".cursor", "mcp.json"), nil
+}
+
+// clineConfigPath is where Cline's CLI reads its MCP servers from. Cline has
+// no project scope for MCP settings, so global and project mean the same
+// file; CLINE_MCP_SETTINGS_PATH overrides it (Cline's own override), which
+// keeps an isolated --data-dir install reachable. The IDE extension keeps
+// its copy in a globalStorage directory this path cannot know, which is why
+// connect prefers the cline CLI where one exists.
+func clineConfigPath(global bool) (string, error) {
+	if path := os.Getenv("CLINE_MCP_SETTINGS_PATH"); path != "" {
+		return path, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".cline", "data", "settings", "cline_mcp_settings.json"), nil
 }
 
 // openCodeConfigHint is the file the user has to edit by hand when disconnect

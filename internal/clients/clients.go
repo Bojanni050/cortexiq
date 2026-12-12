@@ -32,10 +32,15 @@ const (
 	// AppOpenCode is configured through its own CLI for the same reason: its
 	// config is JSONC, which a rewrite would strip of comments.
 	AppOpenCode App = "opencode"
+	// AppCline reads cline_mcp_settings.json (~/.cline/data/settings on the
+	// CLI, the extension's globalStorage in the IDE). It is file-edited like
+	// Cursor, but where the cline CLI is present connect drives that instead,
+	// because the CLI owns the settings file in both shapes.
+	AppCline App = "cline"
 )
 
 // All lists the clients in the order reports mention them.
-func All() []App { return []App{AppCursor, AppClaude, AppOpenCode} }
+func All() []App { return []App{AppCursor, AppClaude, AppOpenCode, AppCline} }
 
 // String makes an App printable as the name the command line uses.
 func (a App) String() string { return string(a) }
@@ -58,7 +63,7 @@ func Parse(spec string) ([]App, error) {
 		}
 		app := App(part)
 		if !known(app) {
-			return nil, fmt.Errorf("unknown client %q (known: cursor, claude, opencode)", part)
+			return nil, fmt.Errorf("unknown client %q (known: %s)", part, strings.Join(appNames(All()), ", "))
 		}
 		if seen[app] {
 			continue
@@ -79,6 +84,16 @@ func known(app App) bool {
 		}
 	}
 	return false
+}
+
+// appNames renders the supported clients for error messages, so the list
+// cannot drift from All() when a client is added.
+func appNames(apps []App) []string {
+	names := make([]string, len(apps))
+	for i, app := range apps {
+		names[i] = app.String()
+	}
+	return names
 }
 
 // Target is one MCP server entry as it is about to be written.
@@ -134,9 +149,9 @@ func (t Target) HeaderValue(app App) string {
 	}
 }
 
-// Entry is the server object a JSON-configured client stores. The three shapes
+// Entry is the server object a JSON-configured client stores. The shapes
 // differ in the type field: Cursor infers HTTP from the url, OpenCode wants
-// "remote", Claude Code wants "http".
+// "remote", Cline wants "streamableHttp", Claude Code wants "http".
 func (t Target) Entry(app App) map[string]any {
 	headers := map[string]any{"Authorization": t.HeaderValue(app)}
 	switch app {
@@ -146,6 +161,15 @@ func (t Target) Entry(app App) map[string]any {
 			"url":     t.URL,
 			"oauth":   false,
 			"headers": headers,
+		}
+	case AppCline:
+		return map[string]any{
+			"type":        "streamableHttp",
+			"url":         t.URL,
+			"headers":     headers,
+			"disabled":    false,
+			"autoApprove": []string{},
+			"alwaysAllow": []string{},
 		}
 	default:
 		return map[string]any{"url": t.URL, "headers": headers}
@@ -171,6 +195,15 @@ func AddArgs(app App, t Target, global bool) ([]string, error) {
 			args = append(args, "--global")
 		}
 		return args, nil
+	case AppCline:
+		// cline has no project scope for MCP servers: the settings file is
+		// machine-wide, so --global is accepted and ignored here.
+		return []string{
+			"mcp", "add", t.Name, t.URL,
+			"--transport", "http",
+			"--header", "Authorization: " + t.HeaderValue(app),
+			"--yes",
+		}, nil
 	default:
 		return nil, fmt.Errorf("%s is configured by writing its mcp.json", app)
 	}
@@ -185,6 +218,8 @@ func RemoveArgs(app App, name string, global bool) ([]string, error) {
 		return []string{"mcp", "remove", name, "--scope", scopeArg(global)}, nil
 	case AppOpenCode:
 		return nil, ErrNoRemove
+	case AppCline:
+		return []string{"mcp", "remove", name}, nil
 	default:
 		return nil, fmt.Errorf("%s is configured by writing its mcp.json", app)
 	}

@@ -21,6 +21,8 @@ func TestParse(t *testing.T) {
 		{"cursor,opencode", []App{AppCursor, AppOpenCode}},
 		{" cursor , claude ", []App{AppCursor, AppClaude}},
 		{"claude,claude", []App{AppClaude}},
+		{"cline", []App{AppCline}},
+		{"cline,cursor", []App{AppCline, AppCursor}},
 	}
 	for _, tc := range cases {
 		got, err := Parse(tc.in)
@@ -76,6 +78,11 @@ func TestHeaderValueUsesEachClientsEnvSyntax(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", app, got, want)
 		}
 	}
+	// Cline's env expansion is unverified: HeaderValue falls through to the
+	// Claude syntax, so this pins the fallback rather than claiming support.
+	if got := ref.HeaderValue(AppCline); got != "Bearer ${MY_TOKEN}" {
+		t.Errorf("cline: got %q, want the fallback syntax", got)
+	}
 	literal := Target{Name: "cortexiq", URL: "u", Token: "abc"}
 	if got := literal.HeaderValue(AppCursor); got != "Bearer abc" {
 		t.Errorf("literal token: got %q", got)
@@ -121,6 +128,26 @@ func TestAddArgs(t *testing.T) {
 	if _, err := AddArgs(AppCursor, target, true); err == nil {
 		t.Error("cursor has no CLI and must report that")
 	}
+
+	cl, err := AddArgs(AppCline, target, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCline := []string{"mcp", "add", "cortexiq", "http://h:18100/mcp", "--transport", "http", "--header", "Authorization: Bearer abc", "--yes"}
+	if !reflect.DeepEqual(cl, wantCline) {
+		t.Errorf("cline:\n got %v\nwant %v", cl, wantCline)
+	}
+	// Cline has no project scope: the global flag changes nothing.
+	clLocal, err := AddArgs(AppCline, target, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(clLocal, wantCline) {
+		t.Errorf("cline without --global must produce the same argv: %v", clLocal)
+	}
+	if _, err := AddArgs(AppCline, Target{Name: "cortexiq"}, true); err == nil {
+		t.Error("an incomplete target must not reach the cline CLI")
+	}
 	if _, err := AddArgs(AppClaude, Target{Name: "cortexiq"}, true); err == nil {
 		t.Error("an incomplete target must not reach the client CLI")
 	}
@@ -140,6 +167,13 @@ func TestRemoveArgs(t *testing.T) {
 	}
 	if _, err := RemoveArgs(AppCursor, "cortexiq", true); err == nil {
 		t.Error("cursor remove must report that its file is edited instead")
+	}
+	gotCline, err := RemoveArgs(AppCline, "cortexiq", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"mcp", "remove", "cortexiq"}; !reflect.DeepEqual(gotCline, want) {
+		t.Errorf("cline remove: got %v, want %v", gotCline, want)
 	}
 }
 
@@ -304,6 +338,20 @@ func TestEntryShapePerClient(t *testing.T) {
 	claude := target.Entry(AppClaude)
 	if claude["url"] != "http://h/mcp" {
 		t.Errorf("claude entry: %v", claude)
+	}
+
+	cl := target.Entry(AppCline)
+	if cl["type"] != "streamableHttp" || cl["url"] != "http://h/mcp" {
+		t.Errorf("cline entry: %v", cl)
+	}
+	if cl["disabled"] != false {
+		t.Errorf("cline entry must start enabled: %v", cl)
+	}
+	if got, ok := cl["autoApprove"].([]string); !ok || got == nil {
+		t.Errorf("cline autoApprove must be present and empty: %v", cl)
+	}
+	if got, ok := cl["alwaysAllow"].([]string); !ok || got == nil {
+		t.Errorf("cline alwaysAllow must be present and empty: %v", cl)
 	}
 }
 
