@@ -183,18 +183,19 @@ raw episodes only and facts from capture are switched on deliberately.
    by time" (`ZoomBasis`). A `session_key` column is the follow-up only
    if that reads as noise in practice — measure, then migrate.
 
-## Open question
+## Decision: assistant text is captured by default (2026-12-12)
 
-Assistant text in or out by default? Hermes only captures it behind
-`CORTEXIQ_CAPTURE_ASSISTANT=true` and argues "in" (a question without its
-answer is half a memory). For coding agents most assistant text is
-tool narration, already filtered by block type. Proposal: user always,
-assistant text blocks only, clipped — but it is a product choice, not a
-technical one, and phase 1 should ship with it as a config flag, default
-off, flipping only on the phase-1 measurement.
+Hermes captures assistant text only behind `CORTEXIQ_CAPTURE_ASSISTANT=true`.
+For Claude Code and Codex it is **on by default**: user turns always, plus the
+assistant's text blocks, clipped at 4,000 chars. Tool calls, tool results and
+sidechains stay out (see Invariants), which removes most tool narration.
 
-Counter-argument, for the decision: the global memory rule already allows
-user and assistant turns, and the decisions ("we chose X because Y") live in
-assistant text. A user-only episode keeps the question and loses the answer.
-Recommendation: assistant text blocks on by default, clipped; user-only is
-the fallback if the measurement shows noise. Undecided until the owner says.
+Why: the owner's global memory rule allows exactly "user and assistant turns,
+no tool output", and the decisions ("we chose X because Y") live in assistant
+text; a user-only episode keeps the question and loses the answer.
+
+It stays a config flag (`CORTEXIQ_CAPTURE_ASSISTANT`, default `true` for these
+clients) so it can be switched off per machine. The phase-1 measurement can
+reverse the default: if assistant text shows up as noise (episodes per day,
+share of new facts citing capture episodes), the fallback is user-only, not
+more filtering.
