@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -239,9 +240,16 @@ func ParseHookInput(r io.Reader) (in HookInput, ok bool) {
 // is set only when the payload could not be decoded (empty, truncated, not
 // JSON): that is a hook that never captures, and the caller should log it. A
 // sub-agent run or an event without a transcript is a normal skip: ok false,
-// err nil. The error never carries the payload text.
+// err nil. A leading UTF-8 byte order mark is ignored. The error never carries
+// the payload text.
 func ReadHookInput(r io.Reader) (in HookInput, ok bool, err error) {
-	if err := json.NewDecoder(io.LimitReader(r, 1<<20)).Decode(&in); err != nil {
+	br := bufio.NewReader(io.LimitReader(r, 1<<20))
+	// Windows PowerShell 5.1 puts a UTF-8 BOM before piped text and the JSON
+	// decoder refuses it; Claude Code sends none, so only a hand-run hook has one.
+	if b, _ := br.Peek(3); bytes.Equal(b, []byte{0xEF, 0xBB, 0xBF}) {
+		_, _ = br.Discard(3)
+	}
+	if err := json.NewDecoder(br).Decode(&in); err != nil {
 		return HookInput{}, false, err
 	}
 	return in, in.TranscriptPath != "" && in.AgentID == "" && in.SessionID != "", nil

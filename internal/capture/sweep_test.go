@@ -214,6 +214,20 @@ func TestReadHookInputSeparatesUnreadableFromSkipped(t *testing.T) {
 	}
 }
 
+func TestReadHookInputIgnoresUTF8BOM(t *testing.T) {
+	body := `{"session_id":"s","transcript_path":"/t.jsonl"}`
+	in, ok, err := ReadHookInput(strings.NewReader("\xEF\xBB\xBF" + body))
+	if !ok || err != nil || in.SessionID != "s" {
+		t.Fatalf("with BOM: %+v ok=%v err=%v", in, ok, err)
+	}
+	// A BOM in front of garbage is still unreadable, and a short input must not panic.
+	for _, bad := range []string{"\xEF\xBB\xBFkapot", "\xEF\xBB", "\xEF\xBB\xBF"} {
+		if _, ok, err := ReadHookInput(strings.NewReader(bad)); ok || err == nil {
+			t.Errorf("%q: want unreadable, got ok=%v err=%v", bad, ok, err)
+		}
+	}
+}
+
 func TestAPISettingsPrecedence(t *testing.T) {
 	t.Setenv("HERMES_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", t.TempDir())
