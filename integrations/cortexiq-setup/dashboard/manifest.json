@@ -3,7 +3,7 @@
   "label": "CortexIQ",
   "description": "CortexIQ geheugen-provider: installatiestatus, configuratie en verbindingstest.",
   "icon": "database",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "tab": {
     "path": "/cortexiq",
     "position": "after:config"

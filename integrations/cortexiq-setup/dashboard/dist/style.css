@@ -186,3 +186,113 @@
   color: var(--muted-foreground, #888);
   font-size: 0.82rem;
 }
+
+/* Geheugen-paneel */
+.cortexiq-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.cortexiq-count {
+  display: flex;
+  flex-direction: column;
+  min-width: 96px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--secondary, rgba(0, 0, 0, 0.04));
+}
+
+.cortexiq-count-value {
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cortexiq-count-label {
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground, #888);
+}
+
+.cortexiq-memory-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 0.85rem;
+  color: var(--muted-foreground, #888);
+  margin-bottom: 4px;
+}
+
+.cortexiq-facts-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+.cortexiq-filter-input {
+  flex: 1 1 12em;
+  min-width: 10em;
+}
+
+.cortexiq-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border, rgba(128, 128, 128, 0.25));
+}
+
+.cortexiq-fact-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 0.8rem;
+  color: var(--muted-foreground, #888);
+}
+
+.cortexiq-fact-id {
+  font-family: var(--mono, monospace);
+  font-weight: 600;
+}
+
+.cortexiq-fact-content {
+  font-size: 0.92rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cortexiq-fact-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cortexiq-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  background: var(--secondary, rgba(0, 0, 0, 0.05));
+  color: var(--muted-foreground, #888);
+}
+
+.cortexiq-fact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cortexiq-number-input {
+  width: 6.5em;
+}
+
+.cortexiq-reason-input {
+  flex: 1 1 14em;
+  min-width: 10em;
+}

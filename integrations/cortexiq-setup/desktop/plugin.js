@@ -20,7 +20,7 @@ import {
 } from '@hermes/plugin-sdk'
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime'
 
-const VERSION = '0.1.0'
+const VERSION = '0.2.0'
 const PLUGIN_ID = 'cortexiq-setup'
 const PLUGIN_NAME = 'CortexIQ Setup'
 const PLUGIN_ROUTE = '/cortexiq'
@@ -61,7 +61,15 @@ const bundles = {
     configuredHere: 'Gebruik de dashboard-pagina voor configuratie, token en activering.',
     loading: 'Setup-status laden…',
     failed: 'Kon de setup-status niet laden',
-    healthLabel: 'verbinding'
+    healthLabel: 'verbinding',
+    memory: 'Geheugen',
+    memoryFailed: 'Kon het geheugenoverzicht niet laden',
+    facts: 'feiten',
+    episodes: 'episodes',
+    hypotheses: 'hypotheses',
+    pending: 'wacht op consolidatie',
+    lastRun: 'Laatste consolidatie',
+    latestFacts: 'Nieuwste feiten'
   },
   en: {
     title: 'CortexIQ',
@@ -81,7 +89,15 @@ const bundles = {
     missing: 'Missing',
     allPresent: 'All required namespaces exist',
     tokenMissing: 'API token missing',
-    healthLabel: 'connection'
+    healthLabel: 'connection',
+    memory: 'Memory',
+    memoryFailed: 'Unable to load the memory overview',
+    facts: 'facts',
+    episodes: 'episodes',
+    hypotheses: 'hypotheses',
+    pending: 'waiting for consolidation',
+    lastRun: 'Last consolidation',
+    latestFacts: 'Newest facts'
   }
 }
 
@@ -108,7 +124,8 @@ function KeyValue({ label, value }) {
 
 export function createSetupApi(ctx) {
   return {
-    getStatus: () => ctx.rest(`/api/plugins/${PLUGIN_ID}/status`, { timeoutMs: 30_000 })
+    getStatus: () => ctx.rest(`/api/plugins/${PLUGIN_ID}/status`, { timeoutMs: 30_000 }),
+    getMemory: () => ctx.rest(`/api/plugins/${PLUGIN_ID}/memory?limit=3`, { timeoutMs: 30_000 })
   }
 }
 
@@ -144,6 +161,39 @@ function StatusCard({ status, t }) {
   })
 }
 
+function MemoryCard({ memory, t }) {
+  if (!memory) return null
+  const counts = memory.counts || {}
+  const run = memory.latest_run
+  const consolidation = memory.consolidation
+  const facts = memory.latest_facts || []
+  const lastRun = (run && run.started_at) || (consolidation && consolidation.last_run)
+  return jsx(Card, {
+    className: 'w-full',
+    children: jsx(CardContent, { className: 'p-4', children: jsxs(Fragment, {
+      children: [
+        jsx(CardTitle, { children: t('memory') }),
+        jsxs('div', { className: 'mt-3 flex flex-wrap gap-x-6 gap-y-2', children: [
+          jsx(KeyValue, { label: t('facts'), value: String(counts.facts === undefined ? '–' : counts.facts) }),
+          jsx(KeyValue, { label: t('episodes'), value: String(counts.episodes === undefined ? '–' : counts.episodes) }),
+          jsx(KeyValue, { label: t('hypotheses'), value: String(counts.hypotheses === undefined ? '–' : counts.hypotheses) }),
+          jsx(KeyValue, { label: t('pending'), value: consolidation ? String(consolidation.pending_episodes || 0) : '–' }),
+          jsx(KeyValue, { label: t('lastRun'), value: lastRun ? new Date(lastRun).toLocaleString() : '–' })
+        ] }),
+        facts.length
+          ? jsxs('div', { className: 'mt-3 space-y-1', children: [
+              jsx('div', { className: 'text-xs', style: MUTED, children: t('latestFacts') }),
+              ...facts.map(fact => jsx('div', {
+                className: 'text-sm',
+                children: `#${fact.id} ${fact.namespace ? fact.namespace + ' · ' : ''}${fact.content}`
+              }, fact.id))
+            ] })
+          : null
+      ]
+    }) })
+  })
+}
+
 function SetupPage({ ctx }) {
   const t = usePluginI18n(PLUGIN_ID)
   const api = createSetupApi(ctx)
@@ -152,6 +202,15 @@ function SetupPage({ ctx }) {
     queryFn: () => api.getStatus(),
     staleTime: 10_000
   })
+  const memory = useQuery({
+    queryKey: [PLUGIN_ID, 'memory'],
+    queryFn: () => api.getMemory(),
+    staleTime: 10_000
+  })
+  const refresh = () => {
+    snapshot.refetch()
+    memory.refetch()
+  }
 
   return jsx('div', {
     className: 'h-full min-w-0 w-full',
@@ -170,13 +229,15 @@ function SetupPage({ ctx }) {
             className: 'flex items-center gap-3',
             children: [
               jsx('h2', { className: 'text-xl font-semibold', children: t('title') }),
-              jsx(Button, { onClick: () => snapshot.refetch(), children: t('refresh') })
+              jsx(Button, { onClick: refresh, children: t('refresh') })
             ]
           }),
           jsx('p', { className: 'mt-1 text-sm', style: MUTED, children: t('subtitle') }),
           snapshot.isLoading ? jsx(EmptyState, { title: t('loading') }) : null,
           snapshot.error ? jsx(EmptyState, { title: t('failed') }) : null,
           snapshot.data ? jsx(StatusCard, { status: snapshot.data, t }) : null,
+          memory.error ? jsx(EmptyState, { title: t('memoryFailed') }) : null,
+          memory.data ? jsx(MemoryCard, { memory: memory.data, t }) : null,
           snapshot.data ? jsx(Card, {
             className: 'w-full',
             children: jsx(CardContent, { className: 'p-4', children: jsx('p', { className: 'text-sm', style: MUTED, children: t('configuredHere') }) })

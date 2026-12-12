@@ -124,6 +124,23 @@
     );
   }
 
+  function formatTime(value) {
+    if (!value) return "—";
+    try {
+      const date = new Date(value);
+      return isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+    } catch (err) {
+      return String(value);
+    }
+  }
+
+  function StatBox(props) {
+    return e("div", { className: "cortexiq-count" },
+      e("span", { className: "cortexiq-count-value" }, props.value === null || props.value === undefined ? "–" : String(props.value)),
+      e("span", { className: "cortexiq-count-label" }, props.label),
+    );
+  }
+
   const DEFAULT_FORM = {
     api_url: "http://127.0.0.1:18101",
     base_namespace: "/hermes",
@@ -166,6 +183,14 @@
     const [busy, setBusy] = useState(null); // appelebale bundel: 'status'|'test'|'token'|...
     const [form, setForm] = useState(DEFAULT_FORM);
     const [formLoaded, setFormLoaded] = useState(false);
+    // Geheugen-paneel
+    const [memory, setMemory] = useState(null);
+    const [memoryError, setMemoryError] = useState(null);
+    const [memoryBusy, setMemoryBusy] = useState(null);
+    const [memoryLimit, setMemoryLimit] = useState(10);
+    const [nsFilter, setNsFilter] = useState("");
+    const [factDrafts, setFactDrafts] = useState({});
+    const [factNotes, setFactNotes] = useState({});
 
     function loadStatus() {
       setBusy("status");
@@ -185,7 +210,32 @@
         .finally(function () { setBusy(null); });
     }
 
-    useEffect(function () { loadStatus(); }, []);
+    function loadMemory(limitOverride) {
+      const limit = limitOverride || memoryLimit;
+      setMemoryBusy("memory");
+      setMemoryError(null);
+      let path = API + "/memory?limit=" + encodeURIComponent(limit) + "&offset=0";
+      if (nsFilter.trim()) path += "&namespaces=" + encodeURIComponent(nsFilter.trim());
+      fetchPluginJSON(path)
+        .then(publishFresh(function (payload) {
+          if (payload && payload.ok === false && payload.error) {
+            setMemory(null);
+            setMemoryError(payload.error);
+            return;
+          }
+          setMemory(payload);
+          const errors = (payload && payload.errors) || {};
+          const messages = Object.keys(errors).map(function (key) { return key + ": " + errors[key]; });
+          if (messages.length) setMemoryError(messages.join(" · "));
+        }))
+        .catch(function (exc) {
+          setMemory(null);
+          setMemoryError(messageFromException(exc));
+        })
+        .finally(function () { setMemoryBusy(null); });
+    }
+
+    useEffect(function () { loadStatus(); loadMemory(); }, []);
 
     function setFormField(field, value) {
       setForm(function (prev) { return Object.assign({}, prev, { [field]: value }); });
@@ -258,6 +308,77 @@
           else setManualResult({ ok: false, text: text });
         })
         .finally(function () { setBusy(null); setCreating(null); });
+    }
+
+    function factDraft(id) {
+      return factDrafts[id] || {};
+    }
+
+    function setFactDraft(id, patch) {
+      setFactDrafts(function (prev) {
+        return Object.assign({}, prev, { [id]: Object.assign({}, prev[id] || {}, patch) });
+      });
+    }
+
+    function setFactNote(id, note) {
+      setFactNotes(function (prev) { return Object.assign({}, prev, { [id]: note }); });
+    }
+
+    function saveConfidence(fact) {
+      const draft = factDraft(fact.id);
+      const value = draft.confidence === undefined ? fact.confidence : draft.confidence;
+      const confidence = Number(value);
+      if (!isFinite(confidence) || confidence < 0 || confidence > 1) {
+        setFactNote(fact.id, { ok: false, text: "Confidence moet tussen 0 en 1 liggen." });
+        return;
+      }
+      setMemoryBusy("fact-" + fact.id);
+      post(API + "/facts/" + fact.id + "/confidence", { confidence: confidence })
+        .then(publishFresh(function (payload) {
+          if (payload && payload.ok === false) {
+            setFactNote(fact.id, { ok: false, text: payload.error || "Bijwerken mislukt." });
+            return;
+          }
+          setFactNote(fact.id, { ok: true, text: "Confidence bijgewerkt." });
+          loadMemory();
+        }))
+        .catch(function (exc) { setFactNote(fact.id, { ok: false, text: messageFromException(exc) }); })
+        .finally(function () { setMemoryBusy(null); });
+    }
+
+    function retractFact(fact) {
+      const reason = String(factDraft(fact.id).reason || "").trim();
+      if (!reason) {
+        setFactNote(fact.id, { ok: false, text: "Geef eerst een reden op." });
+        return;
+      }
+      setMemoryBusy("fact-" + fact.id);
+      post(API + "/facts/" + fact.id + "/retract", { reason: reason })
+        .then(publishFresh(function (payload) {
+          if (payload && payload.ok === false) {
+            setFactNote(fact.id, { ok: false, text: payload.error || "Intrekken mislukt." });
+            return;
+          }
+          setFactNote(fact.id, { ok: true, text: "Feit ingetrokken." });
+          loadMemory();
+        }))
+        .catch(function (exc) { setFactNote(fact.id, { ok: false, text: messageFromException(exc) }); })
+        .finally(function () { setMemoryBusy(null); });
+    }
+
+    function runConsolidation() {
+      setMemoryBusy("consolidation");
+      post(API + "/consolidation/run")
+        .then(publishFresh(function (payload) {
+          if (payload && payload.ok === false) {
+            setMemoryError(payload.error || "Consolidatie aanvragen mislukte.");
+            return;
+          }
+          setMemoryError(null);
+          loadMemory();
+        }))
+        .catch(function (exc) { setMemoryError(messageFromException(exc)); })
+        .finally(function () { setMemoryBusy(null); });
     }
 
     const config = status && status.config;
@@ -351,6 +472,93 @@
         manualResult
           ? e("div", { className: "cortexiq-note" + (manualResult.ok ? "" : " cortexiq-note-error") }, manualResult.text)
           : null,
+      ),
+    ));
+
+    // --- Geheugen ------------------------------------------------------------
+    const memoryCounts = (memory && memory.counts) || {};
+    const consolidation = memory && memory.consolidation;
+    const latestRun = memory && memory.latest_run;
+    const latestFacts = (memory && memory.latest_facts) || [];
+    const namespaceOptions = (memory && memory.namespaces) || [];
+
+    kids.push(e(Card, { key: "memory", className: "cortexiq-card" },
+      e(CardHeader, null, e(CardTitle, null, "Geheugen ",
+        e("span", { className: "cortexiq-page-sub" },
+          memory ? (memory.facts_total + " feiten in deze lijst · tellingen over alle namespaces") : "laden…"))),
+      e(CardContent, null,
+        e("div", { className: "cortexiq-counts" },
+          e(StatBox, { key: "facts", label: "facts", value: memoryCounts.facts }),
+          e(StatBox, { key: "episodes", label: "episodes", value: memoryCounts.episodes }),
+          e(StatBox, { key: "hypotheses", label: "hypotheses", value: memoryCounts.hypotheses }),
+          e(StatBox, { key: "namespaces", label: "namespaces", value: memoryCounts.namespaces }),
+        ),
+        e("div", { className: "cortexiq-memory-meta" },
+          e("span", null, "Consolidatie-achterstand: " + (consolidation ? (consolidation.pending_episodes || 0) + " episodes" : "–")),
+          e("span", null, "Laatste consolidatie: " + formatTime((consolidation && consolidation.last_run) || (latestRun && latestRun.started_at))),
+        ),
+        latestRun
+          ? e("div", { className: "cortexiq-memory-meta" },
+              e("span", null, "Run #" + latestRun.id + " · " + (latestRun.namespace_slug || "?")),
+              e("span", null, latestRun.episodes_read + " gelezen · " + latestRun.facts_created + " facts · " + latestRun.relationships_found + " relaties · " + latestRun.errors + " fouten · " + latestRun.duration_ms + " ms"),
+            )
+          : null,
+        e("div", { className: "cortexiq-facts-toolbar" },
+          e("input", {
+            className: "cortexiq-filter-input",
+            placeholder: "namespace-filter, bijv. /hermes (leeg = alles)",
+            list: "cortexiq-ns-options",
+            value: nsFilter,
+            onChange: function (event) { setNsFilter(event.target.value); },
+          }),
+          e("datalist", { id: "cortexiq-ns-options" },
+            namespaceOptions.map(function (slug) { return e("option", { key: slug, value: slug }); })),
+          e(Button, { variant: "outline", disabled: memoryBusy !== null, onClick: function () { loadMemory(); } },
+            memoryBusy === "memory" ? "Laden…" : "Verversen"),
+          e(Button, { variant: "outline", disabled: memoryBusy !== null, onClick: runConsolidation },
+            memoryBusy === "consolidation" ? "Aangevraagd…" : "Nu consolideren"),
+          e(Button, {
+            variant: "outline", disabled: memoryBusy !== null,
+            onClick: function () { const next = memoryLimit + 10; setMemoryLimit(next); loadMemory(next); },
+          }, "Meer feiten"),
+        ),
+        memoryError ? e("div", { className: "cortexiq-note cortexiq-note-error" }, memoryError) : null,
+        latestFacts.length === 0
+          ? e("div", { className: "cortexiq-note" }, memoryBusy === "memory" ? "Feiten laden…" : "Geen feiten gevonden.")
+          : e("div", { className: "cortexiq-facts" }, latestFacts.map(function (fact) {
+              const draft = factDraft(fact.id);
+              const note = factNotes[fact.id];
+              return e("div", { className: "cortexiq-fact", key: fact.id },
+                e("div", { className: "cortexiq-fact-head" },
+                  e("span", { className: "cortexiq-fact-id" }, "#" + fact.id),
+                  e("span", null, fact.namespace || ("namespace " + fact.namespace_id)),
+                  e("span", null, formatTime(fact.created_at)),
+                  e(Badge, { tone: "outline" }, "confidence " + Number(fact.confidence || 0).toFixed(2)),
+                ),
+                e("div", { className: "cortexiq-fact-content" }, fact.content),
+                fact.tags && fact.tags.length
+                  ? e("div", { className: "cortexiq-fact-tags" }, fact.tags.map(function (tag) {
+                      return e("span", { className: "cortexiq-tag", key: tag }, tag);
+                    }))
+                  : null,
+                e("div", { className: "cortexiq-fact-actions" },
+                  e("input", {
+                    className: "cortexiq-number-input", type: "number", step: "0.05", min: "0", max: "1",
+                    value: draft.confidence === undefined ? String(fact.confidence) : draft.confidence,
+                    onChange: function (event) { setFactDraft(fact.id, { confidence: event.target.value }); },
+                  }),
+                  e(Button, { variant: "outline", disabled: memoryBusy !== null, onClick: function () { saveConfidence(fact); } }, "Confidence opslaan"),
+                  e("input", {
+                    className: "cortexiq-reason-input",
+                    placeholder: "reden om in te trekken",
+                    value: draft.reason || "",
+                    onChange: function (event) { setFactDraft(fact.id, { reason: event.target.value }); },
+                  }),
+                  e(Button, { variant: "outline", disabled: memoryBusy !== null, onClick: function () { retractFact(fact); } }, "Intrekken"),
+                ),
+                note ? e("div", { className: "cortexiq-note" + (note.ok ? "" : " cortexiq-note-error") }, note.text) : null,
+              );
+            })),
       ),
     ));
 

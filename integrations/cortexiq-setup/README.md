@@ -3,10 +3,16 @@
 Standalone Hermes-plugin die de CortexIQ geheugen-provider in Hermes installeert en beheert:
 
 - **Status-dashboard**: checklist van de installatiestappen (pip-package, provider-keuze, API-token, live verbinding, namespaces).
+- **Geheugen-paneel**: tellingen (facts, episodes, hypotheses, namespaces), de consolidatie-achterstand, de laatste consolidatie-run en de nieuwste feiten met hun namespace.
+- **Feiten bijstellen**: confidence wijzigen of een feit intrekken met een verplichte reden, filteren op namespace en een consolidatieronde aanvragen.
 - **Configuratie**:ernet bewerken van `cortexiq.json` (api_url, namespaces, recall-opties) met validatie.
 - **Token**: veilig opslaan van `CORTEXIQ_API_TOKEN` in `<home>/.env` (wordt nooit teruggegeven of gelogd).
 - **Activeren**: zet `memory.provider=cortexiq` in `config.yaml` via `hermes config set`.
 - **Namespaces**: ontbrekende namespaces (zoals `/hermes/<profile>`) met één klik aanmaken.
+
+> Bijstellen betekent confidence of intrekken: de *tekst* van een feit is via
+> de API niet te wijzigen. CortexIQ bewaart feiten als historie, dus een
+> intrekking met reden is het eerlijke alternatief voor een stille rewrite.
 
 De setup-wizard bewust read/write beperkt tot installatie + status; voor het
 *lezen* van herinneringen bestaat al het aparte
@@ -33,7 +39,9 @@ Herstart daarna de Hermes-server waar het dashboard draait: backends worden
 
 ## Wat de plugin NIET doet
 
-- Lees-/doorzoek-UI voor herinneringen → gebruik `hermes-memory-ui`.
+- Uitgebreide lees-/doorzoek-UI voor herinneringen → gebruik `hermes-memory-ui`.
+  Het geheugen-paneel hier is bewust klein: tellingen, de nieuwste feiten en
+  bijstellen.
 - Provider-implementatie zelf → die zit in `integrations/hermes`
   (cortexiq-hermes pip-package).
 
@@ -49,3 +57,7 @@ Ge mounted op `/api/plugins/cortexiq-setup/`:
 | POST | `/activate` | `hermes config set memory.provider cortexiq` |
 | POST | `/test` | Verbindingstest naar API (`/api/v1/stats`) |
 | POST | `/namespaces/create` | Namespace aanmaken (400/409 = bestond al) |
+| GET | `/memory` | Tellingen, nieuwste feiten, consolidatiestatus en laatste run |
+| POST | `/facts/{id}/confidence` | Confidence van één feit zetten (0..1) |
+| POST | `/facts/{id}/retract` | Feit intrekken met een verplichte reden |
+| POST | `/consolidation/run` | Nu een consolidatieronde aanvragen |

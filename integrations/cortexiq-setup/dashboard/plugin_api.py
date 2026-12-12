@@ -84,7 +84,7 @@ async def _profile_request_scope(profile: Optional[str] = Query(None)):
 
 router = APIRouter(dependencies=[Depends(_profile_request_scope)])
 
-PLUGIN_VERSION = "0.1.0"
+PLUGIN_VERSION = "0.2.0"
 PROVIDER_ID = "cortexiq"
 PROVIDER_PACKAGE = "cortexiq_hermes"
 PROVIDER_DISTRIBUTION = "cortexiq-hermes"
@@ -92,6 +92,9 @@ PROVIDER_DISTRIBUTION = "cortexiq-hermes"
 CORTEXIQ_DEFAULT_API_URL = "http://127.0.0.1:18101"
 CORTEXIQ_STATS_PATH = "/api/v1/stats"
 CORTEXIQ_NAMESPACES_PATH = "/api/v1/namespaces"
+CORTEXIQ_FACTS_PATH = "/api/v1/facts"
+CORTEXIQ_CONSOLIDATION_PATH = "/api/v1/consolidation"
+CORTEXIQ_RUNS_PATH = "/api/v1/runs"
 CORTEXIQ_FETCH_TIMEOUT = 6.0
 
 CORTEXIQ_ENV_KEYS: Dict[str, str] = {
@@ -474,6 +477,23 @@ def _cortexiq_request(
     return {"ok": True, "error": None, "data": parsed}
 
 
+def _query_path(path: str, **params: Any) -> str:
+    """Pad met alleen de niet-lege query-parameters, netjes ge-encodeerd."""
+    clean = {key: value for key, value in params.items() if value not in (None, "")}
+    return path + ("?" + urllib.parse.urlencode(clean) if clean else "")
+
+
+def _action_result(result: Dict[str, Any]) -> Dict[str, Any]:
+    """Eén mutatie-antwoord: ok plus data, of ok=false plus de API-fout.
+
+    Dezelfde vorm als create_namespace: een API-fout is geen plugin-crash,
+    dus de UI kan hem naast het betrokken item tonen.
+    """
+    if result.get("ok"):
+        return {"ok": True, "data": result.get("data")}
+    return {"ok": False, "error": result.get("error") or "CortexIQ API gaf geen antwoord."}
+
+
 def _steps_package() -> Dict[str, Any]:
     pkg = _provider_package()
     return {
@@ -835,3 +855,173 @@ async def create_namespace(payload: Dict[str, Any] = None) -> Dict[str, Any]:
     if "HTTP 400" in error or "HTTP 409" in error:
         return {"ok": True, "slug": slug, "created": False, "existed": True, "detail": error}
     return {"ok": False, "slug": slug, "error": error}
+
+
+# ---------------------------------------------------------------------------
+# Geheugen-paneel: lezen en bijstellen van wat CortexIQ al heeft
+# ---------------------------------------------------------------------------
+
+@router.get("/memory")
+async def memory_snapshot(
+    limit: int = Query(10),
+    offset: int = Query(0),
+    namespaces: str = Query(""),
+) -> Dict[str, Any]:
+    """Eén rondreis voor het geheugenpaneel.
+
+    Geeft de tellingen uit /stats, de nieuwste feiten (met namespace-slug),
+    de consolidatie-achterstand en de laatste run. Elke bron faalt apart:
+    één onbereikbare sectie laat de rest van het paneel niet leeg vallen.
+    """
+    cfg = _load_cortexiq_config()
+    empty: Dict[str, Any] = {
+        "ok": False,
+        "api_url": cfg["api_url"],
+        "limit": 0,
+        "offset": 0,
+        "counts": {},
+        "facts_total": 0,
+        "latest_facts": [],
+        "consolidation": None,
+        "latest_run": None,
+        "namespaces": [],
+        "errors": {},
+    }
+    if not cfg["token_present"]:
+        empty["error"] = "CORTEXIQ_API_TOKEN ontbreekt; sla eerst het token op."
+        return empty
+
+    page_limit = max(1, min(_as_int(limit, 10), 50))
+    page_offset = max(0, _as_int(offset, 0))
+    ns = (namespaces or "").strip() or None
+
+    def _run() -> Dict[str, Any]:
+        errors: Dict[str, str] = {}
+
+        def call(label: str, method: str, path: str) -> Any:
+            result = _cortexiq_request(method, path, cfg)
+            if not result.get("ok"):
+                errors[label] = str(result.get("error") or "onbekende fout")
+                return None
+            return result.get("data")
+
+        facts = call("facts", "GET", _query_path(
+            CORTEXIQ_FACTS_PATH, limit=page_limit, offset=page_offset, namespaces=ns))
+        stats = call("stats", "GET", CORTEXIQ_STATS_PATH)
+        consolidation = call("consolidation", "GET", _query_path(
+            CORTEXIQ_CONSOLIDATION_PATH, namespaces=ns))
+        runs = call("runs", "GET", _query_path(
+            CORTEXIQ_RUNS_PATH, limit=5, namespaces=ns))
+        ns_list = call("namespaces", "GET", _query_path(
+            CORTEXIQ_NAMESPACES_PATH, limit=1000))
+        return {
+            "facts": facts,
+            "stats": stats,
+            "consolidation": consolidation,
+            "runs": runs,
+            "namespaces": ns_list,
+            "errors": errors,
+        }
+
+    raw = await asyncio.get_running_loop().run_in_executor(None, _run)
+
+    # namespace_id -> slug, zodat een feit zijn plek toont en niet alleen "17".
+    slug_by_id: Dict[int, str] = {}
+    namespace_slugs: List[str] = []
+    ns_list = raw["namespaces"]
+    if isinstance(ns_list, list):
+        for entry in ns_list:
+            if not isinstance(entry, dict):
+                continue
+            slug = str(entry.get("slug") or "")
+            if slug:
+                namespace_slugs.append(slug)
+            if entry.get("id") is not None and slug:
+                slug_by_id[_as_int(entry.get("id"), -1)] = slug
+    namespace_slugs.sort()
+
+    counts: Dict[str, Any] = {}
+    stats = raw["stats"]
+    if isinstance(stats, dict):
+        for table in stats.get("tables") or []:
+            if not isinstance(table, dict):
+                continue
+            if table.get("name") in ("facts", "episodes", "hypotheses", "namespaces"):
+                counts[str(table["name"])] = table.get("rows")
+        counts["entry_count"] = stats.get("entry_count")
+        counts["database_bytes"] = stats.get("database_bytes")
+        counts["oldest"] = stats.get("oldest")
+        counts["newest"] = stats.get("newest")
+
+    latest_facts: List[Dict[str, Any]] = []
+    facts_total = 0
+    facts_data = raw["facts"]
+    if isinstance(facts_data, dict):
+        facts_total = _as_int(facts_data.get("total"), 0)
+        for item in facts_data.get("items") or []:
+            if not isinstance(item, dict):
+                continue
+            row = dict(item)
+            row["namespace"] = slug_by_id.get(_as_int(item.get("namespace_id"), -1), "")
+            latest_facts.append(row)
+    elif isinstance(facts_data, list):
+        facts_total = len(facts_data)
+        latest_facts = [dict(item) for item in facts_data if isinstance(item, dict)]
+
+    runs = raw["runs"]
+    latest_run = runs[0] if isinstance(runs, list) and runs else None
+
+    errors = raw["errors"]
+    return {
+        "ok": "facts" not in errors,
+        "api_url": cfg["api_url"],
+        "limit": page_limit,
+        "offset": page_offset,
+        "counts": counts,
+        "facts_total": facts_total,
+        "latest_facts": latest_facts,
+        "consolidation": raw["consolidation"],
+        "latest_run": latest_run,
+        "namespaces": namespace_slugs,
+        "errors": errors,
+    }
+
+
+@router.post("/facts/{fact_id}/confidence")
+async def save_fact_confidence(fact_id: int, payload: Dict[str, Any] = None) -> Dict[str, Any]:
+    """Zet de confidence van één feit (0..1) via de CortexIQ API."""
+    payload = payload if isinstance(payload, dict) else {}
+    try:
+        confidence = float(payload.get("confidence"))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="confidence moet een getal tussen 0 en 1 zijn.")
+    if not 0.0 <= confidence <= 1.0:
+        raise HTTPException(status_code=400, detail="confidence moet tussen 0 en 1 liggen.")
+    result = _cortexiq_request(
+        "POST", f"{CORTEXIQ_FACTS_PATH}/{int(fact_id)}/confidence",
+        payload={"confidence": confidence},
+    )
+    return _action_result(result)
+
+
+@router.post("/facts/{fact_id}/retract")
+async def retract_fact(fact_id: int, payload: Dict[str, Any] = None) -> Dict[str, Any]:
+    """Trek één feit in met een verplichte reden (de API bewaart de intrekking)."""
+    payload = payload if isinstance(payload, dict) else {}
+    reason = str(payload.get("reason") or "").strip()
+    if not reason:
+        raise HTTPException(status_code=400, detail="Geef een reden op voor het intrekken.")
+    result = _cortexiq_request(
+        "POST", f"{CORTEXIQ_FACTS_PATH}/{int(fact_id)}/retract",
+        payload={"reason": reason, "actor": "hermes-cortexiq-setup"},
+    )
+    return _action_result(result)
+
+
+@router.post("/consolidation/run")
+async def run_consolidation() -> Dict[str, Any]:
+    """Vraag de achtergrond-consolidator om nu een ronde te draaien."""
+    result = _cortexiq_request("POST", f"{CORTEXIQ_CONSOLIDATION_PATH}/run")
+    if result.get("ok"):
+        return {"ok": True, "requested": True, "data": result.get("data")}
+    return _action_result(result)
