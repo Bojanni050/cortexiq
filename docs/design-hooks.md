@@ -163,10 +163,15 @@ raw episodes only and facts from capture are switched on deliberately.
 
 ## Phases
 
-0. **Hermes `_store` to the contract.** Send `external_key`
+0. **Hermes `_store` to the contract.** *Built 2026-12-12 (not yet deployed to
+   the installed plugin copies).* Sends `external_key`
    (`hermes:<session>:<hash>`), `external_refs` (`session:<id>`,
-   `agent:hermes`), `tags: ["capture", "hermes"]`. Small, server-ready,
-   proves idempotency on a running path.
+   `agent:hermes`), `tags: ["capture", "hermes"]`. The server side needed
+   nothing; `internal/brain/hermes_capture_contract_test.go` pins replay,
+   lookup by ref and the changed-content refusal. Left as it was: importance
+   stays at the plugin's `0.5` default (the table's 0.3 is for the new hooks),
+   and the key has no `Supersedes`, because the hash makes a changed turn a
+   new key rather than a conflict.
 1. **Claude Code.** The sweep is a Go subcommand, `cortexiq hook sweep`, in
    the binary users already have for `connect`: no Python or node runtime
    (this machine has no working Python, only node), and it shares the

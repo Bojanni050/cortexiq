@@ -47,6 +47,7 @@ schrijven: capture gaat naar <base>/<profiel>, en recall bepaalt de scope.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -268,6 +269,43 @@ def _trim_to_boundary(chunk: str, *, from_end: bool) -> str:
     if space <= 0:
         return chunk
     return chunk[:space] if not from_end else chunk[space + 1:]
+
+
+_KEY_MAX = 200          # brain.MaxExternalKeyLength / MaxExternalRefLength
+_SESSION_MAX = 80
+
+
+def _token_safe(value: str, limit: int) -> str:
+    """Maak een id bruikbaar in een external_key/ref: geen whitespace of
+    control-tekens (de server weigert die), en begrensd."""
+    return re.sub(r"[\s\x00-\x1f\x7f]+", "-", (value or "").strip())[:limit]
+
+
+def _capture_key(source: str, session_id: str, content: str) -> str:
+    """Idempotentiesleutel van één capture: `hermes:<sessie>:<hash>`.
+
+    De hash dekt bron en inhoud, dus een herhaalde POST van dezelfde tekst in
+    dezelfde sessie is op de server een no-op (Unchanged), en dezelfde tekst uit
+    een andere sessie of via de memory-spiegel is een eigen episode.
+    """
+    digest = hashlib.sha256(f"{source}\n{content}".encode()).hexdigest()[:24]
+    session = _token_safe(session_id, _SESSION_MAX) or "nosession"
+    return f"hermes:{session}:{digest}"[:_KEY_MAX]
+
+
+def _capture_refs(session_id: str) -> list[str]:
+    """Herkomst die de server letterlijk teruggeeft (en `zoom` toont)."""
+    refs = ["agent:hermes"]
+    session = _token_safe(session_id, _SESSION_MAX)
+    if session:
+        refs.insert(0, f"session:{session}")
+    return refs
+
+
+def _capture_tags(source: str) -> list[str]:
+    """Auto-capture is filterbaar en uitsluitbaar; een spiegel van een expliciete
+    write van het ingebouwde memory-tool is dat niet en krijgt een eigen tag."""
+    return ["capture", "hermes"] if source == "turn" else ["hermes", "builtin-memory"]
 
 
 def _clip(text: str, cap: int) -> str:
@@ -583,14 +621,21 @@ class CortexIQProvider(MemoryProvider):
 
     def _store(self, content: str, source: str, session_id: str) -> None:
         """POST naar het ingest-endpoint. Vorm volgt de MCP-tool `remember`:
-        {content, namespace, importance}. Onbekende velden sturen we niet mee, en
-        `source`/`session_id` laten we voorlopig ongebruikt — daar is nog geen veld voor."""
+        {content, namespace, importance, tags, external_key, external_refs}.
+
+        De sessie en de bron reizen mee als herkomst: `external_key` maakt een
+        herhaalde POST idempotent, `external_refs` (session:<id>, agent:hermes)
+        laat `zoom` en `list by ref` de turns van één sessie vinden, en de tags
+        houden capture filterbaar. Zie docs/design-hooks.md, "Data contract"."""
         if not self._ingest_ok:
             return
         payload = {
             "content": content,
             "namespace": _ingest_namespace(self._home),
             "importance": float(_setting("turn_importance", "0.5", home=self._home)),
+            "tags": _capture_tags(source),
+            "external_key": _capture_key(source, session_id, content),
+            "external_refs": _capture_refs(session_id),
         }
         path = _setting("ingest_path", "/api/v1/remember", home=self._home)
         try:
@@ -600,6 +645,10 @@ class CortexIQProvider(MemoryProvider):
                 detail = exc.read()[:200].decode(errors="replace").strip()
             except Exception:
                 detail = ""
+            if exc.code == 409:
+                # Zelfde key, andere inhoud: kan met een hash in de key niet
+                # voorkomen, en zou nooit een turn mogen blokkeren. Bevestigd.
+                return
             if exc.code in (404, 405):
                 self._ingest_ok = False
                 logger.info("%s: geen ingest-endpoint op %s (HTTP %s) — capture staat uit "

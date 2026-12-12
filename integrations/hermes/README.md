@@ -63,6 +63,16 @@ over al je namespaces, terwijl capture naar één concreet namespace gaat. Dat
 namespace moet bestaan (`POST /api/v1/namespaces`); ontbreekt het, dan faalt de
 write en zegt de plugin dat één keer hardop in plaats van stil data te verliezen.
 
+**Herkomst en idempotentie.** Elke capture gaat met een `external_key`
+(`hermes:<sessie>:<hash van bron en inhoud>`), `external_refs`
+(`session:<id>`, `agent:hermes`) en tags (`capture`, `hermes`) naar de server.
+Een herhaalde POST van dezelfde turn in dezelfde sessie is daardoor een no-op, de
+turns van één sessie vind je terug met `ListEpisodesByRef`/`zoom`, en capture is
+met de tag `capture` te filteren of uit te sluiten. Een write van de
+memory-spiegel (`builtin:*`) krijgt de tags `hermes` en `builtin-memory`: dat is
+een expliciete write, geen auto-capture. Een turn die letterlijk twee keer in één
+sessie voorkomt, wordt één episode.
+
 ## Meerdere profielen
 
 Hermes kan meerdere profielen uit één proces bedienen (`gateway.multiplex_profiles`,
