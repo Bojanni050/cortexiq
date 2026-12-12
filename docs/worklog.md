@@ -504,3 +504,8 @@
 - Actions: `hermes-gateway.service` en `hermes-dashboard.service` (user-units van `hermes` op strato-vps) herstart om 02:33; beide active/running. Geen CortexIQ-fouten in de logs sinds de herstart. De geïnstalleerde plugin importeert tegen de echte host (`agent.memory_provider`) en levert de verwachte key, refs en tags.
 - Niet gezien: een echte capture met het nieuwe formaat (0 episodes met `external_key` `hermes:%`); de plugin laadt per sessie, dus dat komt bij de eerstvolgende Hermes-turn. Controle: `select count(*) from episodes where external_key like 'hermes:%'`.
 - Los hiervan staan in de Hermes-logs MCP-OAuth-fouten voor gtm, analytics en google-ads (token refresh 401, niet-interactief); die hebben niets met deze wijziging te maken.
+
+## 2026-12-12 — sync-repo hermes-sync bijgewerkt
+- Findings: `plugins/cortexiq` in `Bojanni050/hermes-sync` (private) was nog de versie van 2026-11-22: zonder het background-process-filter van 2026-12-07 en zonder het capture-contract. Een `hermes profile update` had de vier bijgewerkte kopieën dus kunnen terugzetten.
+- Actions: schone kloon, alleen `plugins/cortexiq/__init__.py` vervangen door de versie die op de server draait, commit `9c483d7` op `main` gepusht. Blob op GitHub, de werkkopie van `/home/hermes/sync/bo-sync` (fast-forward) en de vier geïnstalleerde kopieën hebben nu dezelfde sha (`bcce2786`). README en `plugin.yaml` in de sync-repo ongemoeid.
+- Open: `integrations/hermes` in deze repo mist nog de robuustheidscode (health-check, tellers, statusbestand) die in sync-repo en server zit; twee bronnen voor dezelfde plugin blijft een risico. Niet beslist welke de bron wordt.
