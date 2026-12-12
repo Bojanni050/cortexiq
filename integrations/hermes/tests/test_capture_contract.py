@@ -116,7 +116,7 @@ class StorePayload(unittest.TestCase):
                 mock.patch.object(plugin, "_ingest_namespace", lambda home=None: "/hermes/test"):
             p._store("user: hoi", "turn", "sess-9")
         self.assertTrue(p._ingest_ok)        # capture blijft aan
-        self.assertFalse(p._ingest_warned)   # en het is geen waarschuwing waard
+        self.assertFalse(getattr(p, "_ingest_warned", False))   # geen waarschuwing waard
 
 
 if __name__ == "__main__":
