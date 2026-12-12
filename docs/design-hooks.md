@@ -1,6 +1,7 @@
 # Design: transcript capture via client hooks
 
-> Status: proposal — not implemented. Written 2026-12-12, following
+> Status: proposal — not implemented. Written 2026-12-12 and revised the same
+> day after checking each claim against the code. Following
 > `docs/note-memhole-lessons.md` ("transcript auto-capture via hooks — the
 > largest remaining gap"). Goal: what an agent was told in Claude Code or
 > Codex lands in CortexIQ as episodes without the agent having to remember
@@ -20,7 +21,12 @@ The server contract needs nothing new:
   `ListEpisodesByRef`; `zoom` already surfaces them.
 - **Write-side gates.** `write_filter.go` redacts secrets (warn + redact) or
   refuses them (strict) before the embedding; the social filter drops
-  closers. A noisy capture path inherits both for free.
+  closers. Since 2026-12-12 the code default is `CORTEXIQ_WRITE_FILTER=warn`
+  with `CORTEXIQ_WRITE_FILTER_REDACT_SECRETS=true` (it was `off`; prod already
+  ran `warn` through its `.env`). It is a pattern filter: it blanks what it
+  recognises and nothing else, and an operator can still set `off`. Capture
+  therefore treats the filter as a precondition to verify, not a guarantee to
+  assume (see Invariants).
 - **Hermes capture.** `integrations/hermes` already captures turns
   (`sync_turn`): user text by default, assistant text behind
   `CORTEXIQ_CAPTURE_ASSISTANT`, clipped at 4,000 chars, background-process
@@ -60,10 +66,26 @@ and exits immediately; a turn never waits on the server.
 | `importance` | low (0.3 proposed): explicit `remember` writes outrank auto-capture |
 | `content` | one episode per turn, `user: …\n\nassistant: …`, clipped at 4,000 chars (Hermes shape) |
 
+**Replay is a no-op only for identical content.** The same key with
+different content returns `ErrExternalKeyExists` unless `Supersedes` is set
+(`episode.go`). A transcript that was rewound, rewritten, or a turn that grew
+after the first sweep hits exactly that. Rule: key on the message uuid, send
+`Supersedes: true`, so a changed turn replaces its episode instead of failing;
+when no uuid exists, key on the content hash, where a changed turn is simply a
+new episode. Either way `ErrExternalKeyExists` counts as acknowledged: the
+offset must never stall on one turn.
+
 ## Namespace: explicit config wins, else derive, never default
 
 1. `CORTEXIQ_CAPTURE_NAMESPACE` (env or config file) — always wins.
 2. Else derive from the git root of `cwd`: `/capture/<agent>/<repo>`.
+   A namespace segment must match `^[a-z0-9][a-z0-9_-]{0,63}$`
+   (`brain.go`), so the repo name is slugified first: lowercase, every other
+   character becomes `-`, trimmed to 64, and two repos that collapse to the
+   same slug get a short hash of the path appended. The namespace must exist
+   before the first write (`create_namespace`, with a description), and the
+   token the hook uses needs write access; a read-only token turns capture
+   off with one logged warning.
 3. Never silently write to `/`. Per-project namespaces bound the blast
    radius: capture can be switched off for one project without touching
    the rest, and a noisy namespace is visible in the dashboard as itself.
@@ -103,11 +125,25 @@ on first write); hooks reuse the idea, not the code.
   Claude Code means "block the action"; memory capture never blocks.
 - **No tool output, no subagent traffic, no injected harness text.**
   What the harness injects is not what the user said.
-- **Secrets never reach the server unredacted** beyond what the write
-  filter already guarantees. Capture inherits the operator's
-  `CORTEXIQ_WRITE_FILTER` setting; it does not add its own redactor.
+- **Secrets never reach the server unredacted.** Two layers, because the
+  server filter is a precondition and not a guarantee. (1) The sweep blanks
+  what it can recognise (a short list: private-key blocks, `Bearer`/token
+  shapes, `KEY=`/`PASSWORD=` assignments) before sending; this is also what
+  the global rule "ruwe sessieturns alleen met secrets geblankt vóór opslag"
+  asks for. (2) The server write filter (`warn` + redact, the default) catches
+  the rest. Before the first capture the sweep checks that the server runs the
+  filter and refuses to start when it reports `off`. That needs one small
+  server change: expose the filter mode (for example in the MCP/HTTP
+  `version`/status response); today it appears nowhere a client can read it.
+  A pattern filter misses what it does not know; say so in the user docs.
 - **Capture is excludable per project** (namespace switch, above) and
   per episode (tags + purge work unchanged).
+- **The transcript format is not a contract.** `uuid`, `isMeta`, sidechain
+  and block types are Claude Code internals that can change between
+  releases. The parser ignores unknown fields, skips a line it cannot read
+  instead of failing the sweep, and is covered by a test against a real
+  recorded transcript kept as a fixture. A format change must show up as a
+  failing test and a logged "N lines skipped", never as silent empty capture.
 
 ## Noise is the risk, not the mechanism
 
@@ -119,16 +155,26 @@ Claude Code capture, measure before keeping it: episodes/day per
 namespace, and what share of new facts cite capture episodes. If the
 share is noise, the fix is a stricter skip list, not more volume.
 
+Not yet checked: whether capture episodes go through consolidation like any
+other episode. If they do, every turn costs LLM calls and feeds facts. Before
+phase 1, decide (and verify in `consolidate`) whether the `capture` tag is
+excluded from consolidation at first, so the two-week measurement runs on
+raw episodes only and facts from capture are switched on deliberately.
+
 ## Phases
 
 0. **Hermes `_store` to the contract.** Send `external_key`
    (`hermes:<session>:<hash>`), `external_refs` (`session:<id>`,
    `agent:hermes`), `tags: ["capture", "hermes"]`. Small, server-ready,
    proves idempotency on a running path.
-1. **Claude Code.** One standalone script in `integrations/claude-code/`
-   (no plugin-marketplace machinery). `cortexiq hook install claude-code`
-   merges Stop/SessionStart/PreCompact into `settings.json`
-   idempotently, next to what `connect` already does for MCP.
+1. **Claude Code.** The sweep is a Go subcommand, `cortexiq hook sweep`, in
+   the binary users already have for `connect`: no Python or node runtime
+   (this machine has no working Python, only node), and it shares the
+   `external_key` normalisation with the server code. No plugin-marketplace
+   machinery. `cortexiq hook install claude-code` merges
+   Stop/SessionStart/PreCompact into `settings.json` idempotently, next to
+   what `connect` already does for MCP. Fallback if Go is a problem: a node
+   script, like the existing `require-remember.js`.
 2. **Codex.** Separate hook events and rollout readers; document the
    `/hooks` trust step explicitly — untrusted hooks are skipped, and
    memhole hit exactly this. Only after Claude Code capture proves out.
@@ -146,3 +192,9 @@ tool narration, already filtered by block type. Proposal: user always,
 assistant text blocks only, clipped — but it is a product choice, not a
 technical one, and phase 1 should ship with it as a config flag, default
 off, flipping only on the phase-1 measurement.
+
+Counter-argument, for the decision: the global memory rule already allows
+user and assistant turns, and the decisions ("we chose X because Y") live in
+assistant text. A user-only episode keeps the question and loses the answer.
+Recommendation: assistant text blocks on by default, clipped; user-only is
+the fallback if the measurement shows noise. Undecided until the owner says.
