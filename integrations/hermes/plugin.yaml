@@ -1,0 +1,6 @@
+name: cortexiq
+version: 0.1.0
+# kind: exclusive -> niet eager importeren in elk proces; de memory-subsysteem
+# laadt dit pas als `memory.provider` de naam cortexiq noemt.
+kind: exclusive
+description: "Automatische recall/capture-lus voor CortexIQ. De tools lopen via de MCP-koppeling, niet via deze plugin."

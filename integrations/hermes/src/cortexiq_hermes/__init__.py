@@ -43,6 +43,13 @@ schrijven: capture gaat naar <base>/<profiel>, en recall bepaalt de scope.
                                              (afkappen gebeurt op een zins- of
                                              paragraafgrens, bewaart kop en staart,
                                              en sluit een open code-blok)
+
+Wijzigingen 2026-11-20 (robuuster — zie ook de skill cortexiq-ops):
+  - is_available() doet een echte geauthenticeerde GET (/api/v1/stats, 2 s, 60 s
+    gecached) i.p.v. alleen "staat er een token". memory status liegt niet meer.
+  - tellers per uitkomst + waarschuwingen die zich hooguit 1×/uur herhalen, zodat
+    een stukke hook lawaai BLIJFT maken in plaats van precies één keer.
+  - <home>/cache/cortexiq-status.json met die tellers, voor de cron-watchdog.
 """
 
 from __future__ import annotations
@@ -52,6 +59,8 @@ import json
 import logging
 import os
 import re
+import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -381,6 +390,123 @@ def _post(path: str, payload: dict[str, Any], *, timeout: float,
     return json.loads(body or b"{}")
 
 
+# -- health, tellers en throttled waarschuwingen -----------------------------
+#
+# Waarom dit bestaat (2026-11-20): na een tokenrotatie lagen recall én capture
+# ~2 weken stil. `is_available()` keek alleen of er een token stond, memory status
+# zei "available ✓", en de plugin waarschuwde precies één keer en daarna nooit
+# meer. Een hook die stuk is hoort lawaai te BLIJVEN maken tot hij het weer doet.
+
+_HEALTH_TTL = 60.0        # seconden dat een health-uitslag geldt
+_HEALTH_TIMEOUT = 2.0     # nooit lang blokkeren; dit draait ook in CLI-processen
+_WARN_INTERVAL = 3600.0   # seconden tussen twee gelijke waarschuwingen
+_STATUS_FILE = "cache/cortexiq-status.json"
+_STATUS_MIN_INTERVAL = 10.0   # niet vaker dan 1×/10 s naar schijf
+
+_HEALTH_CACHE: dict[str, dict[str, Any]] = {}
+_COUNTERS: dict[str, int] = {}
+_LAST_ERROR: dict[str, Any] = {"kind": "", "detail": "", "at": 0.0}
+_WARNED_AT: dict[str, float] = {}
+_STATUS_WRITTEN: dict[str, float] = {}
+_STATUS_LOCK = threading.Lock()
+
+
+def _counters_bump(kind: str, *, error: str = "") -> None:
+    """Tel één uitkomst (recall_ok, recall_empty, capture_failed, ...).
+
+    `error` zet tegelijk de laatste fout — dat is wat de watchdog en memory status
+    tonen, zodat een mislukking niet alleen in één logregel bestaat.
+    """
+    with _STATUS_LOCK:
+        _COUNTERS[kind] = _COUNTERS.get(kind, 0) + 1
+        if error:
+            _LAST_ERROR.update(kind=kind, detail=error[:300], at=time.time())
+
+
+def _warn_throttled(key: str, message: str, *args: Any) -> None:
+    """Waarschuw, maar hooguit 1×/uur per sleutel — daarna zwijgen we weer."""
+    now = time.time()
+    with _STATUS_LOCK:
+        if now - _WARNED_AT.get(key, 0.0) < _WARN_INTERVAL:
+            return
+        _WARNED_AT[key] = now
+    try:
+        logger.warning(message + " (herhaalt zich hooguit 1×/uur)", *args)
+    except Exception:
+        pass
+
+
+def _health(home: str | Path | None = None, *, force: bool = False) -> tuple[bool, str]:
+    """Eén cheap geauthenticeerde GET /api/v1/stats, 60 s gecached. -> (ok, reden).
+
+    Vervangt de oude aanname "token is niet leeg, dus we zijn beschikbaar". Faalt
+    nooit met een exception en hangt nooit langer dan _HEALTH_TIMEOUT.
+    """
+    base = _setting("api_url", _DEFAULT_API, home=home).rstrip("/")
+    token = _token(home)
+    if not token:
+        return False, "geen CORTEXIQ_API_TOKEN in <home>/.env"
+    now = time.monotonic()
+    if not force:
+        cached = _HEALTH_CACHE.get(base)
+        if cached and now - cached["at"] < _HEALTH_TTL:
+            return cached["ok"], cached["detail"]
+    ok, detail = True, ""
+    req = urllib.request.Request(
+        f"{base}/api/v1/stats",
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=_HEALTH_TIMEOUT) as resp:
+            resp.read(1)              # niet het hele stats-blok binnenhalen
+    except urllib.error.HTTPError as exc:
+        ok = False
+        detail = ("HTTP 401/403: token geweigerd" if exc.code in (401, 403)
+                  else f"HTTP {exc.code}: {exc.reason}")
+    except Exception as exc:
+        ok = False
+        detail = f"{type(exc).__name__}: {exc}"
+    _HEALTH_CACHE[base] = {"at": now, "ok": ok, "detail": detail}
+    _counters_bump("health_ok" if ok else "health_error", error="" if ok else detail)
+    return ok, detail
+
+
+def _status_path(home: str | Path | None = None) -> Path:
+    return _home(home) / _STATUS_FILE
+
+
+def _write_status(home: str | Path | None = None, *, force: bool = False, **extra: Any) -> None:
+    """Schrijf de tellers atomair weg, zodat de cron-watchdog ze kan lezen.
+
+    Stil en begrensd (max 1×/10 s): dit hangt aan het pad van elke turn en mag die
+    nooit ophouden of laten klappen.
+    """
+    try:
+        path = _status_path(home)
+        key = str(path)
+        now = time.monotonic()
+        if not force and now - _STATUS_WRITTEN.get(key, 0.0) < _STATUS_MIN_INTERVAL:
+            return
+        _STATUS_WRITTEN[key] = now
+        with _STATUS_LOCK:
+            counters = dict(_COUNTERS)
+            last = dict(_LAST_ERROR)
+        payload: dict[str, Any] = {
+            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "profile": _profile(home),
+            "api_url": _setting("api_url", _DEFAULT_API, home=home),
+            "counters": counters,
+            "last_error": last if last.get("kind") else {},
+        }
+        payload.update(extra)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(path)
+    except Exception:
+        pass
+
+
 class CortexIQProvider(MemoryProvider):
     """Zie agent/memory_provider.py voor het volledige contract."""
 
@@ -393,10 +519,9 @@ class CortexIQProvider(MemoryProvider):
         self._cache = ""
         self._cache_count = 0
         self._ingest_ok = True   # uitgezet zodra het ingest-endpoint ontbreekt
-        # Eenmalige waarschuwingen: een mislukte write of recall mag niet in de
-        # DEBUG-ruis verdwijnen — dan verlies je stil je data.
-        self._ingest_warned = False
-        self._recall_warned = False
+        # Waarschuwingen lopen sinds 2026-11-20 via _warn_throttled(): 1×/uur i.p.v.
+        # 1× per procesleven. "Verdere fouten blijven stil" bleek een
+        # dataverlies-modus: twee weken lang zweeg alles.
 
     # -- identiteit ---------------------------------------------------------
 
@@ -410,13 +535,21 @@ class CortexIQProvider(MemoryProvider):
     # -- levensloop ---------------------------------------------------------
 
     def is_available(self) -> bool:
-        """Alleen config checken — geen netwerk. Zonder token heeft activeren geen zin."""
-        return bool(_token())
+        """Echte check: één geauthenticeerde GET /api/v1/stats (2 s, 60 s gecached).
+
+        Een niet-lege token is niet genoeg. Precies daarom stond het geheugen twee
+        weken stil terwijl `hermes memory status` "available ✓" meldde: het token
+        stond er, maar de service weigerde het.
+        """
+        ok, detail = _health(self._home)
+        if not ok:
+            _warn_throttled("health", "%s: geheugen niet beschikbaar — %s. Recall is leeg en "
+                                      "capture schrijft niets weg.", PROVIDER_NAME, detail)
+        return ok
 
     def unavailable_reason(self) -> str:
-        if _token():
-            return ""
-        return "CORTEXIQ_API_TOKEN ontbreekt — zet hem in ~/.hermes/.env"
+        ok, detail = _health(self._home)
+        return "" if ok else f"CortexIQ onbereikbaar: {detail}"
 
     def initialize(self, session_id: str, **kwargs) -> None:
         home = kwargs.get("hermes_home") or _env("HERMES_HOME") or str(Path.home() / ".hermes")
@@ -428,6 +561,12 @@ class CortexIQProvider(MemoryProvider):
                     PROVIDER_NAME, self._home, _profile(self._home), self._agent_context,
                     scope, f" {_recall_namespaces(self._home)}" if _recall_namespaces(self._home) else " (alles)",
                     _ingest_namespace(self._home))
+        ok, detail = _health(self._home, force=True)
+        if not ok:
+            _warn_throttled("health_init", "%s: geheugen NIET beschikbaar (%s) — deze sessie "
+                                           "krijgt geen recall en schrijft niets weg.",
+                            PROVIDER_NAME, detail)
+        _write_status(self._home, force=True, session_id=self._session_id)
         if _ingest_namespace(self._home) == "/":
             logger.warning("%s: capture-namespace staat op '/' en daar kan niet in geschreven "
                            "worden ('/' is de root, geen namespace-rij -> remember geeft 400). "
@@ -474,6 +613,13 @@ class CortexIQProvider(MemoryProvider):
                              args=(query,)).start()
 
     def recall_status(self) -> Optional[RecallStatus]:
+        """Alleen als er écht iets geïnjecteerd is.
+
+        Bewust GEEN status bij een mislukte of lege recall: het indicator-regeltje
+        rendert elke count<=0 als "recalled relevant memory", dus een fout zou daar
+        als succes verschijnen. Een falende recall hoort in de log, in de tellers en
+        in memory status te staan — niet in een indicator die liegt.
+        """
         if not self._cache:
             return None
         return RecallStatus(provider_label="CortexIQ", count=self._cache_count)
@@ -482,14 +628,16 @@ class CortexIQProvider(MemoryProvider):
         try:
             rows = self._search(query)
         except Exception as exc:            # nooit een turn laten klappen
-            if not self._recall_warned:
-                self._recall_warned = True
-                logger.warning("%s: recall mislukt (%s) — controleer CORTEXIQ_API_URL/"
-                               "CORTEXIQ_NAMESPACE en het token. Verdere fouten blijven stil.",
-                               PROVIDER_NAME, exc)
+            _counters_bump("recall_error", error=f"{type(exc).__name__}: {exc}")
+            _warn_throttled("recall", "%s: recall mislukt (%s) — controleer CORTEXIQ_API_URL/"
+                                      "CORTEXIQ_NAMESPACE en het token.",
+                            PROVIDER_NAME, exc)
+            _write_status(self._home)
             return
         if not rows:
+            _counters_bump("recall_empty")
             self._cache, self._cache_count = "", 0
+            _write_status(self._home)
             return
         max_chars = int(_setting("max_chars", "1400", home=self._home))
         lines, used, kept = [], 0, 0
@@ -500,10 +648,14 @@ class CortexIQProvider(MemoryProvider):
             used += len(content)
             kept += 1
         if not lines:
+            _counters_bump("recall_empty")
             self._cache, self._cache_count = "", 0
+            _write_status(self._home)
             return
         self._cache = "Uit mijn geheugen:\n" + "\n".join(lines)
         self._cache_count = kept
+        _counters_bump("recall_ok")
+        _write_status(self._home, last_recall={"kept": kept, "query_chars": len(query)})
 
     # -- opslag -------------------------------------------------------------
 
@@ -518,9 +670,6 @@ class CortexIQProvider(MemoryProvider):
         zonder antwoord, en kun je later wel terugvinden wat er gevraagd is maar
         niet wat er geconcludeerd is. Beide kanten krijgen een rol-label, zodat
         de extractor ze kan onderscheiden.
-
-        Meldingen over achtergrondprocessen zijn geen gebruikersberichten: de
-        hele turn wordt overgeslagen, ook het antwoord erop.
         """
         if self._agent_context != "primary" or not user_content or not self._ingest_ok:
             return
@@ -582,6 +731,42 @@ class CortexIQProvider(MemoryProvider):
         """Leeg: alles gaat via omgevingsvariabelen (zie de module-docstring)."""
         return []
 
+    def get_status_config(self, provider_config: Optional[dict] = None) -> dict[str, Any]:
+        """Wat `hermes memory status` onder de provider toont.
+
+        Duck-typed haakje: memory_setup.py kijkt alleen of deze methode bestaat.
+        Nooit het token zelf — alleen lengte en een korte hash, zodat je een
+        geroteerd token kunt herkennen zonder het in een log of chat te zetten.
+        """
+        ok, detail = _health(self._home)
+        token = _token(self._home)
+        with _STATUS_LOCK:
+            c = dict(_COUNTERS)
+            last = dict(_LAST_ERROR)
+        if last.get("kind"):
+            age_min = int(max(0.0, time.time() - float(last.get("at") or 0)) // 60)
+            last_line = f"{last['kind']}: {last.get('detail','')} ({age_min} min geleden)"
+        else:
+            last_line = "geen"
+        return {
+            "endpoint": _setting("api_url", _DEFAULT_API, home=self._home),
+            "status": "ok" if ok else f"NIET OK — {detail}",
+            "token": (f"{len(token)} tekens, sha256 {hashlib.sha256(token.encode()).hexdigest()[:8]}"
+                      if token else "ontbreekt"),
+            "recall": (f"ok {c.get('recall_ok', 0)} · leeg {c.get('recall_empty', 0)} · "
+                       f"fout {c.get('recall_error', 0)} · onder drempel "
+                       f"{c.get('recall_below_threshold', 0)}"),
+            "capture": (f"ok {c.get('capture_ok', 0)} · mislukt {c.get('capture_failed', 0)} · "
+                        f"overgeslagen {c.get('capture_skipped', 0)} · uit "
+                        f"{c.get('capture_disabled', 0)}"),
+            "instellingen": (f"min_score {_setting('min_score', '0.6', home=self._home)} · "
+                             f"{_setting('recall_limit', '5', home=self._home)} rijen · "
+                             f"scope {_setting('recall_scope', 'global', home=self._home)} · "
+                             f"capture -> {_ingest_namespace(self._home)}"),
+            "laatste fout": last_line,
+            "statusbestand": str(_status_path(self._home)),
+        }
+
     # -- transport ----------------------------------------------------------
 
     def _search(self, query: str, *, limit: Optional[int] = None) -> list[str]:
@@ -617,6 +802,18 @@ class CortexIQProvider(MemoryProvider):
             if isinstance(score, (int, float)) and score < min_score:
                 continue        # drempel: liever niets dan ruis
             out.append(content)
+        if rows and not out:
+            # Stille faalmodus: er ZIJN treffers, maar de drempel laat ze allemaal
+            # vallen. Dat zag er tot 2026-11-20 identiek uit aan "niets relevant".
+            best = max((r.get("score") for r in rows
+                        if isinstance(r.get("score"), (int, float))), default=None)
+            _counters_bump("recall_below_threshold",
+                           error=f"{len(rows)} treffers, 0 boven min_score {min_score}"
+                                 + (f" (hoogste score {best:.3f})" if best is not None else ""))
+            _warn_throttled("threshold", "%s: recall vond %d treffers maar filterde ze allemaal "
+                                         "weg op min_score=%s%s — staat die drempel te hoog?",
+                            PROVIDER_NAME, len(rows), min_score,
+                            f" (hoogste score {best:.3f})" if best is not None else "")
         return out
 
     def _store(self, content: str, source: str, session_id: str) -> None:
@@ -628,6 +825,7 @@ class CortexIQProvider(MemoryProvider):
         laat `zoom` en `list by ref` de turns van één sessie vinden, en de tags
         houden capture filterbaar. Zie docs/design-hooks.md, "Data contract"."""
         if not self._ingest_ok:
+            _counters_bump("capture_skipped")
             return
         payload = {
             "content": content,
@@ -640,6 +838,8 @@ class CortexIQProvider(MemoryProvider):
         path = _setting("ingest_path", "/api/v1/remember", home=self._home)
         try:
             _post(path, payload, timeout=_INGEST_TIMEOUT, home=self._home)
+            _counters_bump("capture_ok")
+            _write_status(self._home, last_capture={"chars": len(content), "source": source})
         except urllib.error.HTTPError as exc:
             try:
                 detail = exc.read()[:200].decode(errors="replace").strip()
@@ -648,9 +848,11 @@ class CortexIQProvider(MemoryProvider):
             if exc.code == 409:
                 # Zelfde key, andere inhoud: kan met een hash in de key niet
                 # voorkomen, en zou nooit een turn mogen blokkeren. Bevestigd.
+                _counters_bump("capture_ok")
                 return
             if exc.code in (404, 405):
                 self._ingest_ok = False
+                _counters_bump("capture_disabled", error=f"HTTP {exc.code} op {path}")
                 logger.info("%s: geen ingest-endpoint op %s (HTTP %s) — capture staat uit "
                             "tot je die route toevoegt. Recall blijft werken.",
                             PROVIDER_NAME, path, exc.code)
@@ -660,23 +862,24 @@ class CortexIQProvider(MemoryProvider):
                 if _ensure_namespace(payload["namespace"]):
                     try:
                         _post(path, payload, timeout=_INGEST_TIMEOUT, home=self._home)
+                        _counters_bump("capture_ok")
+                        _write_status(self._home, force=True,
+                                      last_capture={"chars": len(content), "source": source})
                         logger.info("%s: namespace %s aangemaakt en eerste capture gelukt",
                                     PROVIDER_NAME, payload["namespace"])
                         return
                     except Exception as retry_exc:
                         detail = f"{detail} | retry: {retry_exc}"
-            if not self._ingest_warned:
-                # Bijv. 500 door een niet-bestaande namespace: dat mag niet stil zijn.
-                self._ingest_warned = True
-                logger.warning("%s: capture faalt (HTTP %s) %s — maak de namespace aan "
-                               "(POST /api/v1/namespaces) of zet CORTEXIQ_INGEST_NAMESPACE goed. "
-                               "Verdere fouten blijven stil.",
-                               PROVIDER_NAME, exc.code, detail)
+            _counters_bump("capture_failed", error=f"HTTP {exc.code} {detail}")
+            # Bijv. 500 door een niet-bestaande namespace: dat mag niet stil zijn.
+            _warn_throttled("capture", "%s: capture faalt (HTTP %s) %s — maak de namespace aan "
+                                       "(POST /api/v1/namespaces) of zet CORTEXIQ_INGEST_NAMESPACE go"
+                                       "ed.", PROVIDER_NAME, exc.code, detail)
+            _write_status(self._home, force=True)
         except Exception as exc:
-            if not self._ingest_warned:
-                self._ingest_warned = True
-                logger.warning("%s: capture faalt (%s). Verdere fouten blijven stil.",
-                               PROVIDER_NAME, exc)
+            _counters_bump("capture_failed", error=f"{type(exc).__name__}: {exc}")
+            _warn_throttled("capture", "%s: capture faalt (%s).", PROVIDER_NAME, exc)
+            _write_status(self._home, force=True)
 
 
 def register(ctx) -> None:

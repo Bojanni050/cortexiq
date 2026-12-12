@@ -194,3 +194,38 @@ hermes memory status                            # moet cortexiq tonen, niet "not
 En dan één echte turn: vraag iets waarvan je weet dat het in CortexIQ staat. De
 recall loopt in de achtergrond (`queue_prefetch`), dus de eerste turn na een
 lange idle-periode kan even duren — de embedder laadt lazy bij de eerste call.
+
+## Gezondheid, tellers en het statusbestand
+
+`hermes memory status` liegt niet meer over "beschikbaar": `is_available()` doet een
+echte geauthenticeerde `GET /api/v1/stats` (2 s time-out, 60 s gecached) in plaats
+van alleen te kijken of er een token staat. Na een tokenrotatie lagen recall en
+capture ooit twee weken stil terwijl de status "✓" zei.
+
+De plugin telt per uitkomst (`recall_ok`, `recall_empty`, `capture_ok`,
+`capture_failed`, `capture_skipped`, `capture_disabled`, `health_ok`, …) en
+schrijft die atomair, hooguit eens per 10 s, naar
+`<HERMES_HOME>/cache/cortexiq-status.json`, samen met de laatste fout. Een cron-
+watchdog kan daar op alarmeren. Waarschuwingen in het log herhalen zich hooguit
+eens per uur per soort: een kapotte hook blijft lawaai maken in plaats van één keer
+te waarschuwen en daarna te zwijgen.
+
+## Eén bron, drie plekken
+
+Deze map (`integrations/hermes`) is de bron van de plugin. Twee kopieën volgen hem:
+
+- `plugins/cortexiq/` in de privé-repo `Bojanni050/hermes-sync`, waaruit
+  `hermes profile update` put;
+- de geïnstalleerde mappen `$HERMES_HOME/plugins/cortexiq/` per profiel (op de VPS:
+  standaard, programmer, designer, onderzoeker).
+
+Wijzig dus hier, draai de tests en kopieer daarna `src/cortexiq_hermes/__init__.py`
+(en bij een wijziging `plugin.yaml`) naar die twee plekken. Controleer met een hash:
+`sha256sum` moet op alle plekken hetzelfde geven.
+
+```bash
+py -I -m unittest discover -s integrations/hermes/tests   # of python3 -I
+```
+
+Een mappenversie heeft `plugin.yaml` naast `__init__.py` nodig; dat bestand staat
+hier naast de README.
