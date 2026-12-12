@@ -461,3 +461,15 @@
 - `docs/note-memhole-lessons.md` herlezen tegen de code. Correcties: secret-redactie op schrijftijd bestaat al (`write_filter.go`, `classifyWrite` vóór de embedding, `noise.Redact`; default `off`, productie `warn` + redact), dus het eerdere "nothing enforces it" was fout. Purge cascadet al correct (`purge.go`: alleen-afhankelijke facts, `embedding_cache` op tekst, mental models, één transactie). `list_patterns` dekt repeats níét: patterns zijn fact-regelmatigheden (`storePattern`), repeats zijn herhaalde gebruikersverzoeken.
 - Nieuw in de notitie: transcript auto-capture via hooks als grootste resterende gat (SessionStart/Stop/PreCompact in `integrations/`, idempotent via `external_key`; `session_key`-migratie als vervolg), en passage-scoring in de rerank als goedkope proef (eerst episodelengtes meten).
 - Alleen docs gewijzigd, geen code, geen versie gebumpt.
+
+## 2026-12-12 — Ontwerp: transcript-capture via hooks
+- `docs/design-hooks.md`: strategie voor Claude Code-/Codex-hooks. Kernkeuze: de hook stuurt niets zelf maar triggert een detached sweep die het transcriptbestand (`transcript_path`) leest; offset pas na server-ack, idempotent via `external_key`. Servercontract bestaat al (`external_key`/`external_refs`/`tags`, write-filter, social filter); Hermes `_store` gooit de session-id nu weg en is fase 0.
+- Namespace-regel: expliciete config wint, anders afleiden uit git-root (`/capture/<agent>/<repo>`), nooit stil naar `/`. Hooks altijd fail-open (exit 0, timeout, één waarschuwing in log). Tool-output en subagent-verkeer worden nooit opgeslagen — CortexIQ heeft geen out-of-search laag zoals memhole.
+- Open productvraag in het doc: assistant-tekst standaard mee-capturen of niet (voorstel: flag, default uit, pas na meting aan).
+- Alleen docs gewijzigd, geen code, geen versie gebumpt, niet gecommit.
+
+## 2026-12-12 — v0.1.130 uitgerold
+- Release op `f51af91` na groene CI en een groene Release-workflow (binaries, postgres-image, app-image), daarna `cortexiq-deploy 0.1.130` op `strato-vps`. Back-up `/opt/cortexiq/backups/cortexiq-20261212T010719Z.dump` (geverifieerd); vorige versie 0.1.129. Inhoud: `recall` met `depth=deep` en `match=exact`, tool `zoom`. Geen migratie (schema nog 72) en geen nieuwe omgevingsvariabele.
+- Gecontroleerd: `/cortexiq version` geeft v0.1.130/f51af91, containers up (postgres en ollama niet herstart), `/healthz` en `/readyz` 200 op de UI-poort 18101, `/ui/` 200, 0 errors/panics in de eerste 5 minuten, en de draaiende binary bevat de nieuwe teksten en foutmeldingen.
+- Niet gecontroleerd: een echte MCP-aanroep van `zoom`, `depth=deep` of `match=exact` tegen productie. Mijn eigen MCP-verbinding toonde nog het schema van voor de uitrol, dus dat vraagt een nieuwe verbinding. Ook de LongMemEval-meting van `depth=deep` staat nog open.
+- Let op: healthz staat op de UI-poort (18101), niet op de MCP-poort (18100, geeft 404).

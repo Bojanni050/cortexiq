@@ -4,14 +4,14 @@ Living page: what this build is, what is switched on, and what is still open.
 For the dated snapshot it replaces, see [handoff-2026-10-18](handoff-2026-10-18.md) —
 that file is history and is deliberately not updated.
 
-Last updated: 2026-12-10, `v0.1.129` is the last deploy (see [worklog.md](worklog.md) for the per-change session log).
+Last updated: 2026-12-12, `v0.1.130` is the last deploy (see [worklog.md](worklog.md) for the per-change session log).
 
 ## Build
 
 | | |
 |---|---|
-| Latest release | `v0.1.129`, 2026-12-10 |
-| Release commit | `32008a9` |
+| Latest release | `v0.1.130`, 2026-12-12 |
+| Release commit | `f51af91` |
 | Every release | tagged and published; `gh release list` is the authoritative list |
 | Schema | `goose_db_version` reads `72`; migrations are append-only |
 | How to check | `docker compose exec -T cortexiq /cortexiq version` — the image has no shell and `cortexiq` is not on `PATH`, so the absolute path matters |
@@ -186,6 +186,21 @@ it landed:
   `mistral-medium-3-5`, `-3` and `-latest` as API names. A rate typed here is
   re-read every minute, so no restart is needed, and a rate Mistral ever publishes
   for the same id would outrank it.
+- **Three ways to read memory more precisely** (`v0.1.130`, ideas from memhole, see
+  [note-memhole-lessons.md](note-memhole-lessons.md)). `recall` takes `depth=deep`
+  (3x `limit`, at most 100, plus a second text block that tells the agent to
+  rephrase, collect every candidate and answer with id and date) and `match=exact`
+  (the whole query as one literal, case-insensitive substring in facts and
+  episodes, newest first, no embedding or rerank; for a path, ticket, PR number or
+  error code, which the tokenised BM25 arm splits and matches loosely). The new
+  read-only tool `zoom` opens a hit in full: an episode with the episodes around it
+  and the facts that cite it, a fact with its source episodes. Around means the
+  same namespace ordered by `occurred_at`, not a session; the answer says so in
+  `basis`. Not measured: whether `depth=deep` answers more LongMemEval questions
+  correctly (the criterion for keeping it), and `match=exact` has no index, so it
+  scans inside the namespaces it is given (a pg_trgm GIN index is the fix if that
+  shows).
+
 
 ### Earlier: since the 2026-10-30 snapshot
 
