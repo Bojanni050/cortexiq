@@ -42,3 +42,6 @@ opencode.jsonc.openchamber.backup
 
 # Local recall test on private memory data; never commit
 /eval/local/
+
+__pycache__/
+*.pyc
