@@ -4,14 +4,14 @@ Living page: what this build is, what is switched on, and what is still open.
 For the dated snapshot it replaces, see [handoff-2026-10-18](handoff-2026-10-18.md) —
 that file is history and is deliberately not updated.
 
-Last updated: 2026-12-12, `v0.1.130` is the last deploy (see [worklog.md](worklog.md) for the per-change session log).
+Last updated: 2026-12-12, `v0.1.131` is the last deploy (see [worklog.md](worklog.md) for the per-change session log).
 
 ## Build
 
 | | |
 |---|---|
-| Latest release | `v0.1.130`, 2026-12-12 |
-| Release commit | `f51af91` |
+| Latest release | `v0.1.131`, 2026-12-12 |
+| Release commit | `09acf24` |
 | Every release | tagged and published; `gh release list` is the authoritative list |
 | Schema | `goose_db_version` reads `72`; migrations are append-only |
 | How to check | `docker compose exec -T cortexiq /cortexiq version` — the image has no shell and `cortexiq` is not on `PATH`, so the absolute path matters |
@@ -186,6 +186,7 @@ it landed:
   `mistral-medium-3-5`, `-3` and `-latest` as API names. A rate typed here is
   re-read every minute, so no restart is needed, and a rate Mistral ever publishes
   for the same id would outrank it.
+- **The server reports its write filter** (`v0.1.131`). `GET /api/v1/status` carries `write_filter: {mode, redact_secrets}`; `cortexiq hook sweep` reads it before sending and stops only on an explicit `off` (a server that does not say, or cannot be asked, does not stop it). Client side, shipped with the same binary: `CORTEXIQ_CAPTURE_ASSISTANT` with a 4,000-character clip, SessionStart injection of recent facts and earlier turns (`CORTEXIQ_INJECT_CONTEXT`), and a log line for an unreadable hook payload. See [design-hooks.md](design-hooks.md). No migration, no new server environment variable.
 - **Three ways to read memory more precisely** (`v0.1.130`, ideas from memhole, see
   [note-memhole-lessons.md](note-memhole-lessons.md)). `recall` takes `depth=deep`
   (3x `limit`, at most 100, plus a second text block that tells the agent to
