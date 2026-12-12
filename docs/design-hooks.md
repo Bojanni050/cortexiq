@@ -262,6 +262,50 @@ trial's data is replaced in place, not duplicated.
   transcript format is the client's, not a contract, and a parser that finds
   nothing must show up as skipped lines, not as an empty archive.
 
+## Measurement (set up 2026-12-12)
+
+`scripts/measure-capture.sh` is the review the design asks for after two weeks
+of capture. It only reads: the server session is read-only
+(`default_transaction_read_only`) and every statement is a SELECT. Run it from a
+machine with `ssh strato-vps`. The review is due **2026-12-21**, two weeks after
+the node trial started (the trial's data is the same archive, see "Phase 1 as
+built").
+
+What it reports, and what it settles:
+
+1. Episodes per day per project, and per active day. This is the volume the
+   design says to watch.
+2. Size: median, p90 and maximum characters, how many answers were clipped
+   (`[…ingekort]`), how many turns were split in parts, how many have no answer.
+3. Whether the archive reaches consolidation. **Answered on 2026-12-12: it does
+   not.** `/archief` carries `consolidation.enabled=false`, an override the
+   namespace config merges into every descendant, and `consolidateByID` returns
+   before doing any work for a disabled namespace. No fact cites an archive
+   episode. So the open question under "Noise is the risk" has an answer: the
+   two-week measurement already runs on raw episodes only, and facts from capture
+   are off until someone turns that switch on deliberately. It also means the
+   "share of new facts that cite capture" is 0 by construction until then; the
+   script keeps printing it so a change shows up.
+4. Hygiene: groups of identical episodes in one namespace (should be 0).
+
+Baseline, 2026-12-12 (197 live episodes, 7 days since 2026-12-07):
+
+| | |
+|---|---|
+| `/archief/claude-code/cortexiq` | 157 episodes on 5 active days, 31.4 a day |
+| `/archief/claude-code/castborg` | 40 episodes on 2 active days, 20.0 a day |
+| Size | median 1,056 characters, p90 2,635, maximum 7,282; 2 clipped, 0 split, 0 without answer |
+| Consolidation | switch `false`, 0 facts citing the archive, 0 runs with LLM calls on it, of 663 new facts |
+| Duplicates | 0 groups |
+
+What this does **not** measure, and the review has to judge by hand: whether
+archive episodes show up in `recall` over `/` and push out better hits (there
+is no recall log to count from; try a handful of real queries and look at where
+the archive ranks), and whether assistant text is worth its tokens. The design
+sets no numeric threshold; the fallback it names is user-only capture
+(`CORTEXIQ_CAPTURE_ASSISTANT=false`) and a stricter skip list, not more
+filtering.
+
 ## Decision: assistant text is captured by default (2026-12-12)
 
 Hermes captures assistant text only behind `CORTEXIQ_CAPTURE_ASSISTANT=true`.
