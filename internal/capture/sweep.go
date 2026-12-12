@@ -75,6 +75,9 @@ type SweepOptions struct {
 	// DryRun, when set, receives one JSON line per episode and nothing is
 	// sent or remembered.
 	DryRun io.Writer
+	// LockWait is how long to wait for another sweep of the same session; zero
+	// means two minutes.
+	LockWait time.Duration
 }
 
 // SweepResult reports one pass.
@@ -96,6 +99,21 @@ func Sweep(ctx context.Context, o SweepOptions) (SweepResult, error) {
 	}
 	if !cfg.Enabled || !Allowed(o.Cwd, cfg) {
 		return SweepResult{}, nil
+	}
+	if o.DryRun == nil {
+		// One sweep per session at a time, and the transcript is read only after
+		// the lock is held, so the sweep that goes second sees the newest turns
+		// and the first one's state.
+		wait := o.LockWait
+		if wait <= 0 {
+			wait = defaultLockWait
+		}
+		unlock, err := lockSession(ctx, filepath.Join(o.Dir, "state", safeName(o.Session)+".lock"), wait)
+		if err != nil {
+			Log(o.Dir, fmt.Sprintf("%s opgeslagen=0 fout=lock: %v", Slug(o.Cwd), err))
+			return SweepResult{Failed: "lock: " + err.Error()}, nil
+		}
+		defer unlock()
 	}
 	f, err := os.Open(o.Transcript)
 	if errors.Is(err, os.ErrNotExist) {

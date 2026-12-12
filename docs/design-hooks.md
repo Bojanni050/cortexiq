@@ -255,6 +255,7 @@ trial's data is replaced in place, not duplicated.
     switches it off. **Not as designed:** the compact restore does not re-offer the
     session's recall hits (capture keeps no recall state yet), so it rebuilds from
     the archive instead; relevance is "recent", not a query.
+  - *One sweep per session.* `state/<session>.lock`, created exclusively (stdlib only, same on Windows), is held for the whole pass and the transcript is read after it is taken. A second sweep of the same session waits up to two minutes rather than skipping: the holder may have read the transcript before the newest turn was written, and the last turn of a session has no later hook. A lock older than six minutes belongs to a dead sweep and is taken over; a sweep that never gets it logs `fout=lock:` and leaves the other's lock alone. Added after two overlapping sweeps raced on one `external_key` and the loser got a 409.
 - **Not built:** Codex (phase 2, waits for the Claude Code measurement); recall-hit
   state for a closer compact restore.
 - **Unreadable lines** are counted and logged (`regels-overgeslagen=N`): the
