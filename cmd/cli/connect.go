@@ -19,6 +19,10 @@ import (
 // client needs it.
 const defaultConnectURL = "http://127.0.0.1:8080/mcp"
 
+// lookPath is a variable so tests can force the "client CLI not installed"
+// route without depending on the machine's PATH.
+var lookPath = exec.LookPath
+
 // connectEnvRef is the variable connect writes into a client when the caller
 // asks for a reference instead of a literal secret.
 const connectEnvRef = "CORTEXIQ_API_TOKEN"
@@ -88,7 +92,7 @@ func connectApp(ctx context.Context, app clients.App, target clients.Target, glo
 		// settings file the running Cline actually reads (CLI data dir vs
 		// the IDE extension's globalStorage). Without the CLI, fall back to
 		// editing the CLI settings file directly.
-		if _, err := exec.LookPath(string(app)); err == nil {
+		if _, err := lookPath(string(app)); err == nil {
 			return runClientAdd(ctx, app, target, global, dryRun)
 		}
 		path, err := clineConfigPath(global)
@@ -143,7 +147,7 @@ func mergeServerFile(app clients.App, path string, target clients.Target, dryRun
 // instead of failing the whole run.
 func runClientAdd(ctx context.Context, app clients.App, target clients.Target, global, dryRun bool) error {
 	name := app.String()
-	bin, err := exec.LookPath(string(app))
+	bin, err := lookPath(string(app))
 	if err != nil {
 		return errNotInstalled
 	}
@@ -200,7 +204,7 @@ func disconnectApp(ctx context.Context, app clients.App, name string, global, dr
 		return removeServerFile(app, path, name, dryRun)
 
 	case clients.AppCline:
-		if _, err := exec.LookPath(string(app)); err == nil {
+		if _, err := lookPath(string(app)); err == nil {
 			bin := string(app)
 			args := []string{"mcp", "remove", name}
 			if dryRun {
@@ -221,7 +225,7 @@ func disconnectApp(ctx context.Context, app clients.App, name string, global, dr
 		return removeServerFile(app, path, name, dryRun)
 
 	case clients.AppClaude:
-		bin, err := exec.LookPath(string(app))
+		bin, err := lookPath(string(app))
 		if err != nil {
 			return errNotInstalled
 		}

@@ -109,8 +109,18 @@ func TestConnectWritesCursorConfig(t *testing.T) {
 	}
 }
 
+// withoutClientCLI empties PATH so exec.LookPath finds no client binary,
+// whatever happens to be installed on the machine running the tests. That is
+// the only way the file-edit route can be tested honestly: a developer
+// machine with cline installed would otherwise drive the real CLI.
+func withoutClientCLI(t *testing.T) {
+	t.Helper()
+	t.Setenv("PATH", t.TempDir())
+}
+
 func TestConnectWritesClineConfig(t *testing.T) {
 	home := withFakeHome(t)
+	withoutClientCLI(t)
 	// Without a cline CLI on PATH, connect edits the CLI settings file.
 	t.Setenv("CLINE_MCP_SETTINGS_PATH", "")
 	connectAction(t, "--app", "cline", "--global", "--token", "abc123", "--url", "http://srv:18100/mcp")
