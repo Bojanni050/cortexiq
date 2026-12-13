@@ -35,6 +35,10 @@ LLM-aanroepen per dag (UTC). Daarboven volgt een weigering met uitleg (429). De
 beheerder en eigen memoryspaces zonder account hebben geen limiet. De aantallen
 staan in `internal/account/limits.go`. Embeddings en reranking tellen niet mee.
 
+De beheerder kan een account vrijstellen met `cortexiq account unlimited <e-mail>`
+(terug met `--off`). Zo'n account heeft ook geen grens op memoryspaces en tokens;
+het verbruik wordt wel geteld.
+
 Stap 5: met `CORTEXIQ_SIGNUP_OPEN=true` meldt iedereen zichzelf aan via
 `/ui/login`. Standaard staat dat uit. Het account en de database ontstaan pas als
 de link uit de mail wordt gebruikt. Per adres maximaal 3 links en per IP 10

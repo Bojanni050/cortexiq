@@ -89,7 +89,8 @@ func (s *Store) CreateSpace(ctx context.Context, accountID int64, label string) 
 	// simultaneous requests cannot pass the limit together.
 	sp := Space{Name: name, Label: label}
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT 1 FROM accounts WHERE id = $1 FOR UPDATE", accountID); err != nil {
+		var unlimited bool
+		if err := tx.QueryRow(ctx, "SELECT unlimited FROM accounts WHERE id = $1 FOR UPDATE", accountID).Scan(&unlimited); err != nil {
 			return fmt.Errorf("lock account: %w", err)
 		}
 		var count int
@@ -103,7 +104,7 @@ func (s *Store) CreateSpace(ctx context.Context, accountID int64, label string) 
 		if taken {
 			return ErrLabelTaken
 		}
-		if count >= MaxMemoryspaces {
+		if !unlimited && count >= MaxMemoryspaces {
 			return ErrTooMany
 		}
 		return tx.QueryRow(ctx,
@@ -166,7 +167,8 @@ func (s *Store) CreateToken(ctx context.Context, accountID int64, name, space st
 		scope = "ro"
 	}
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT 1 FROM accounts WHERE id = $1 FOR UPDATE", accountID); err != nil {
+		var unlimited bool
+		if err := tx.QueryRow(ctx, "SELECT unlimited FROM accounts WHERE id = $1 FOR UPDATE", accountID).Scan(&unlimited); err != nil {
 			return fmt.Errorf("lock account: %w", err)
 		}
 		var count int
@@ -175,7 +177,7 @@ func (s *Store) CreateToken(ctx context.Context, accountID int64, name, space st
 		).Scan(&count); err != nil {
 			return fmt.Errorf("count tokens: %w", err)
 		}
-		if count >= MaxTokens {
+		if !unlimited && count >= MaxTokens {
 			return ErrTooMany
 		}
 		if _, err := tx.Exec(ctx,

@@ -539,6 +539,31 @@ func TestAccountSignInIntegration(t *testing.T) {
 		t.Errorf("overview without %q: %s", wanted, rec.Body)
 	}
 
+	// An unlimited account is past every limit anna just ran into, and is still counted.
+	if err := accounts.SetUnlimited(ctx, "anna@example.com", true); err != nil {
+		t.Fatalf("set unlimited: %v", err)
+	}
+	setSQL("UPDATE account_memoryspaces SET memories = $2 WHERE memoryspace = $1", work, account.MaxMemories)
+	if rec := call(anna, http.MethodPost, "/api/v1/remember", write); rec.Code != http.StatusCreated {
+		t.Errorf("unlimited account over the memory limit: %d %s", rec.Code, rec.Body)
+	}
+	if rec := call(anna, http.MethodPost, "/api/v1/reflect", question); rec.Code != http.StatusOK {
+		t.Errorf("unlimited account over the AI call limit: %d %s", rec.Code, rec.Body)
+	}
+	if u, err := accounts.Usage(ctx, 1); err != nil || u.LLMCallsToday != account.MaxLLMCallsPerDay+1 {
+		t.Errorf("unlimited use is still counted: %+v, %v", u, err)
+	}
+	newToken(anna, work, nil) // one over MaxTokens
+	if rec := call(anna, http.MethodGet, "/ui/spaces", ""); !strings.Contains(rec.Body.String(), "of unlimited") {
+		t.Errorf("overview of an unlimited account: %s", rec.Body)
+	}
+	if err := accounts.SetUnlimited(ctx, "anna@example.com", false); err != nil {
+		t.Fatalf("limit again: %v", err)
+	}
+	if rec := call(anna, http.MethodPost, "/api/v1/reflect", question); rec.Code != http.StatusTooManyRequests {
+		t.Errorf("limited again: %d %s, want 429", rec.Code, rec.Body)
+	}
+
 	if rec := form("/ui/logout", nil, "same-origin"); rec.Code != http.StatusSeeOther {
 		t.Errorf("logout without a session: %d", rec.Code)
 	}

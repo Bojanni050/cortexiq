@@ -1,7 +1,8 @@
 package account
 
 // What an account may use of the administrator's resources. A memoryspace that
-// belongs to no account, the default one included, has no limits.
+// belongs to no account, the default one included, has no limits, and neither
+// does an account the administrator marked as unlimited. Its use is still counted.
 
 import (
 	"context"
@@ -28,23 +29,24 @@ var (
 )
 
 // owner is the account a memoryspace belongs to, if any.
-func (s *Store) owner(ctx context.Context, space string) (int64, bool, error) {
-	var id int64
-	err := s.pool.QueryRow(ctx, "SELECT account_id FROM account_memoryspaces WHERE memoryspace = $1", space).Scan(&id)
+func (s *Store) owner(ctx context.Context, space string) (id int64, unlimited, owned bool, err error) {
+	err = s.pool.QueryRow(ctx, `
+		SELECT a.id, a.unlimited FROM account_memoryspaces m JOIN accounts a ON a.id = m.account_id
+		WHERE m.memoryspace = $1`, space).Scan(&id, &unlimited)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, false, nil
+		return 0, false, false, nil
 	}
 	if err != nil {
-		return 0, false, fmt.Errorf("look up memoryspace owner: %w", err)
+		return 0, false, false, fmt.Errorf("look up memoryspace owner: %w", err)
 	}
-	return id, true, nil
+	return id, unlimited, true, nil
 }
 
 // AllowMemory decides whether one more memory fits. have is the number of
 // memories the memoryspace holds now; the other memoryspaces of the account count
 // with what they held at their last write.
 func (s *Store) AllowMemory(ctx context.Context, space string, have int64) error {
-	id, owned, err := s.owner(ctx, space)
+	id, unlimited, owned, err := s.owner(ctx, space)
 	if err != nil || !owned {
 		return err
 	}
@@ -55,7 +57,7 @@ func (s *Store) AllowMemory(ctx context.Context, space string, have int64) error
 	).Scan(&others); err != nil {
 		return fmt.Errorf("count memories: %w", err)
 	}
-	fits := others+have < MaxMemories
+	fits := unlimited || others+have < MaxMemories
 	if fits {
 		have++
 	}
@@ -70,7 +72,7 @@ func (s *Store) AllowMemory(ctx context.Context, space string, have int64) error
 
 // AllowLLMCall counts one call to a language model, or refuses it.
 func (s *Store) AllowLLMCall(ctx context.Context, space string) error {
-	id, owned, err := s.owner(ctx, space)
+	id, unlimited, owned, err := s.owner(ctx, space)
 	if err != nil || !owned {
 		return err
 	}
@@ -78,8 +80,8 @@ func (s *Store) AllowLLMCall(ctx context.Context, space string) error {
 	tag, err := s.pool.Exec(ctx, `
 		INSERT INTO account_llm_usage AS u (account_id, day, calls)
 		VALUES ($1, (now() AT TIME ZONE 'utc')::date, 1)
-		ON CONFLICT (account_id, day) DO UPDATE SET calls = u.calls + 1 WHERE u.calls < $2`,
-		id, MaxLLMCallsPerDay)
+		ON CONFLICT (account_id, day) DO UPDATE SET calls = u.calls + 1 WHERE $3::boolean OR u.calls < $2`,
+		id, MaxLLMCallsPerDay, unlimited)
 	if err != nil {
 		return fmt.Errorf("count AI call: %w", err)
 	}

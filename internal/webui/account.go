@@ -206,7 +206,7 @@ func (l *Login) renderAccount(w http.ResponseWriter, r *http.Request, a account.
 	}
 	p.Email = a.Email
 	p.MaxTokenCount = account.MaxTokens
-	p.CanAddToken = len(tokens) < account.MaxTokens
+	p.CanAddToken = a.Unlimited || len(tokens) < account.MaxTokens
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")

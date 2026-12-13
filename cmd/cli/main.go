@@ -929,6 +929,13 @@ func main() {
 						Action: accountListCmd,
 					},
 					{
+						Name:      "unlimited",
+						Usage:     "Lift the limits of an account, or put them back with --off",
+						ArgsUsage: "<e-mail>",
+						Flags:     []cli.Flag{&cli.BoolFlag{Name: "off", Usage: "hold the account to the limits again"}},
+						Action:    accountUnlimitedCmd,
+					},
+					{
 						Name:      "disable",
 						Usage:     "Sign an account out and refuse new sign-ins; memories are kept",
 						ArgsUsage: "<e-mail>",

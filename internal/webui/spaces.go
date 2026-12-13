@@ -25,6 +25,7 @@ type spacesPage struct {
 	Spaces  []spaceOverview
 
 	Usage       account.Usage
+	Unlimited   bool
 	MaxMemories int
 	MaxLLMCalls int
 	Tokens      int
@@ -61,7 +62,8 @@ func (l *Login) renderSpaces(w http.ResponseWriter, r *http.Request, a account.A
 		Email: a.Email, Message: message, Tokens: len(tokens),
 		MaxMemories: account.MaxMemories, MaxLLMCalls: account.MaxLLMCallsPerDay,
 		MaxTokens: account.MaxTokens, MaxSpaces: account.MaxMemoryspaces,
-		CanAdd: len(owned) < account.MaxMemoryspaces, CanDelete: len(owned) > 1,
+		CanAdd: a.Unlimited || len(owned) < account.MaxMemoryspaces, CanDelete: len(owned) > 1,
+		Unlimited: a.Unlimited,
 	}
 	if err == nil {
 		p.Usage, err = l.accounts.Usage(r.Context(), a.ID)
@@ -253,10 +255,10 @@ details form.row { justify-content: flex-start; align-items: flex-end; margin-bo
 {{with .Message}}<p class="notice" role="alert">{{.}}</p>{{end}}
 
 <dl aria-label="Usage">
-<div><dt>Memories</dt><dd>{{.Usage.Memories}} of {{.MaxMemories}}</dd></div>
-<div><dt>AI calls today</dt><dd>{{.Usage.LLMCallsToday}} of {{.MaxLLMCalls}}</dd></div>
-<div><dt>Memoryspaces</dt><dd>{{len .Spaces}} of {{.MaxSpaces}}</dd></div>
-<div><dt>App tokens</dt><dd>{{.Tokens}} of {{.MaxTokens}}</dd></div>
+<div><dt>Memories</dt><dd>{{.Usage.Memories}} of {{if .Unlimited}}unlimited{{else}}{{.MaxMemories}}{{end}}</dd></div>
+<div><dt>AI calls today</dt><dd>{{.Usage.LLMCallsToday}} of {{if .Unlimited}}unlimited{{else}}{{.MaxLLMCalls}}{{end}}</dd></div>
+<div><dt>Memoryspaces</dt><dd>{{len .Spaces}} of {{if .Unlimited}}unlimited{{else}}{{.MaxSpaces}}{{end}}</dd></div>
+<div><dt>App tokens</dt><dd>{{.Tokens}} of {{if .Unlimited}}unlimited{{else}}{{.MaxTokens}}{{end}}</dd></div>
 </dl>
 
 {{range $i, $s := .Spaces}}

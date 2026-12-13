@@ -47,6 +47,8 @@ type Account struct {
 	Memoryspace string     `json:"memoryspace"`
 	CreatedAt   time.Time  `json:"created_at"`
 	DisabledAt  *time.Time `json:"disabled_at,omitempty"`
+	// Unlimited accounts are not held to the limits.
+	Unlimited bool `json:"unlimited,omitempty"`
 }
 
 // Store reads and writes accounts in the main database.
@@ -119,11 +121,28 @@ func newSpaceName() (string, error) {
 
 // List returns every account, disabled ones included, oldest first.
 func (s *Store) List(ctx context.Context) ([]Account, error) {
-	rows, err := s.pool.Query(ctx, "SELECT id, email, memoryspace, created_at, disabled_at FROM accounts ORDER BY id")
+	rows, err := s.pool.Query(ctx, "SELECT id, email, memoryspace, created_at, disabled_at, unlimited FROM accounts ORDER BY id")
 	if err != nil {
 		return nil, fmt.Errorf("list accounts: %w", err)
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Account])
+}
+
+// SetUnlimited lifts the limits of an account, or puts them back.
+func (s *Store) SetUnlimited(ctx context.Context, email string, unlimited bool) error {
+	email, err := NormalizeEmail(email)
+	if err != nil {
+		return err
+	}
+	tag, err := s.pool.Exec(ctx,
+		"UPDATE accounts SET unlimited = $2 WHERE email = $1 AND disabled_at IS NULL", email, unlimited)
+	if err != nil {
+		return fmt.Errorf("change account limits: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // Disable signs the account out everywhere, revokes its tokens and stops new
@@ -224,11 +243,11 @@ func (s *Store) Redeem(ctx context.Context, link string) (session string, a Acco
 func (s *Store) Session(ctx context.Context, session string) (Account, bool, error) {
 	var a Account
 	err := s.pool.QueryRow(ctx, `
-		SELECT a.id, a.email, a.memoryspace, a.created_at
+		SELECT a.id, a.email, a.memoryspace, a.created_at, a.unlimited
 		FROM sessions s JOIN accounts a ON a.id = s.account_id
 		WHERE s.hash = $1 AND s.expires_at > now() AND a.disabled_at IS NULL`,
 		hash(session),
-	).Scan(&a.ID, &a.Email, &a.Memoryspace, &a.CreatedAt)
+	).Scan(&a.ID, &a.Email, &a.Memoryspace, &a.CreatedAt, &a.Unlimited)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Account{}, false, nil
 	}
