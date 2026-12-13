@@ -323,6 +323,37 @@ reverse the default: if assistant text shows up as noise (episodes per day,
 share of new facts citing capture episodes), the fallback is user-only, not
 more filtering.
 
+## Decision held: Cline capture waits for the 2026-12-21 review
+
+The build shape is chosen — full reuse of the existing sweep — but no Cline
+capture code is to be written until the phase-1 measurement review on
+2026-12-21 has judged the volume and the default assistant-text capture.
+The rationale: one sweep implementation owns the session lock, filter
+check, BOM tolerance, state advancement, namespace creation and tests. A
+parallel Cline sweep would duplicate all of that and let the variants
+drift, including the 409 race the lock just fixed. The held shape is:
+
+- Generalise `internal/capture` only at the client edges: transcript
+  parsing and episode construction become client-parametrised; config,
+  state, locking, redaction, the server client and the posting loop stay
+  shared.
+- Claude Code remains the reference client: behaviour, keys
+  (`cc:<session>:<uuid>:<part>`), namespace (`/archief/claude-code/<slug>`),
+  tags and state files do not change.
+- Cline follows the proven probe mapping: a minimal SDK plugin in
+  `integrations/cline/` where `afterRun` spawns the same
+  `cortexiq hook sweep` detached; the sweep scans the newest
+  `~/.cline/data/sessions/<id>/` directories with `ended_at` set, uses the
+  last processed message id as its cursor, keeps only `text` blocks from
+  the lead agent, and keys episodes `cline:<sessionId>:<message.id>:<part>`
+  under `/archief/cline/<slug>` with tags `sessie,cline`.
+- `cortexiq hook install cline` installs that plugin idempotently; without
+  it the build is incomplete, because installation is part of the proven
+  Claude Code shape.
+
+Until the review passes, the Cline section below stays a proven mapping,
+not a build order.
+
 ## Cline (checked 2026-12-12; MCP built, plugin probe done the same day)
 
 Cline moved from shell-script hooks (`~/Documents/Cline/Hooks/TaskStart`
