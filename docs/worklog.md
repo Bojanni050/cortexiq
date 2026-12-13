@@ -609,3 +609,8 @@
 - Findings: Bo: het hoofdaccount heeft onbeperkte herinneringen, AI-calls enzovoort. De code kende geen uitzondering: elk account had 1000 herinneringen, 200 LLM-aanroepen per dag, 3 memoryspaces en 10 tokens.
 - Conclusions: een vlag per account (`accounts.unlimited`) die de beheerder met de CLI zet, geen e-mailadres in code of configuratie. Verbruik wordt wel geteld.
 - Actions: migratie `00073_account_unlimited.sql`; `internal/account` (limits, selfservice, `SetUnlimited`); webui toont "of unlimited"; `cortexiq account unlimited [--off] <e-mail>`; integratietest uitgebreid; `docs/design-signup.md`. Validated: build, vet, gofmt en tests van `cmd/cli`, `internal/webui`, `internal/db` groen tegen een tijdelijke Postgres. Niet gedaan: uitrollen en de vlag op productie zetten.
+
+## 2026-12-14 — v0.1.132 uitgerold, hoofdaccount onbeperkt
+- Findings: bij de uitrol bleek uit de logs dat het hoofdaccount de 200 AI-calls van die dag op had; consolidatie van onder meer `/projects/cortexiq` en `/projects/white-vision-nl` faalde daarop.
+- Conclusions: mislukte clusters schuiven het checkpoint niet op (`consolidate_facts.go`), dus een volgende run leest ze opnieuw. Migratie 00073 voegt alleen een kolom toe.
+- Actions: release `v0.1.132` op `4d0384d` (CI en Release-workflow groen), `cortexiq-deploy 0.1.132` op `strato-vps` (vorige 0.1.131, back-up `cortexiq-20261213T234214Z.dump` geverifieerd), daarna `cortexiq account unlimited cortex@studiovanderheide.nl`. Prod: versie v0.1.132/4d0384d, `account list` toont `unlimited`, `/healthz`, `/readyz` en `/ui/` 200. Niet gecontroleerd: een consolidatie na het zetten van de vlag en de weergave op `/ui/spaces`.
