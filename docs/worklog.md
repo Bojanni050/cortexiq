@@ -625,3 +625,8 @@
 - Findings: zie het vorige item. De eerste `gh release create` mislukte op een korte commit-id; `cortexiq-deploy` brak daarop af bij het ophalen van de image, productie bleef op 0.1.132.
 - Conclusions: de accountopslag is via de ingebouwde export/import overgezet; de accountdatabase blijft staan.
 - Actions: release `v0.1.133` op `561af52`, `cortexiq-deploy 0.1.133` (back-up `cortexiq-20261214T000907Z.dump` geverifieerd), `cortexiq account admin` voor het hoofdaccount (`active, unlimited, admin`), 53 episodes en 226 feiten geïmporteerd (0 overgeslagen, 0 mislukt), tijdelijk exportbestand verwijderd. `/healthz`, `/readyz`, `/ui/` 200 op het tailnet. Niet gedaan: inloggen en de weergave nakijken, en de Claude Code-koppeling omzetten (vraagt een token dat de eigenaar zelf maakt). Daarna de import nog een keer draaien voor wat intussen in de accountopslag is geschreven.
+
+
+## 2026-12-14 — Claude Code omgezet naar de standaardopslag
+- Findings: Bo maakte een token voor `default` op `/ui/account` en zette de lokale MCP om. Er staan nog oudere actieve tokens van het account op de accountopslag (`gaia`, en drie keer `claude`, van 2026-12-10).
+- Actions: export/import nog eens gedraaid (1 episode en 4 feiten erbij, 279 overgeslagen, 0 mislukt). Niet gecontroleerd: een Claude Code-sessie over de nieuwe koppeling, en wie de oude tokens nog gebruikt.
