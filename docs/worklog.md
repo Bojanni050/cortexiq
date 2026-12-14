@@ -742,3 +742,8 @@
 - Findings: het dashboard toonde onder Waiting 196 episodes en 214 failures voor `/archief/claude-code/cortexiq`, terwijl `/archief` bewust `consolidation.enabled=false` heeft. De stall-lijst en `NamespacesWithPendingWork` keken niet naar die schakelaar; de planner plande daardoor ook herhaalpogingen in.
 - Conclusions: beide slaan uitgezette namespaces over, net als de wachtrijteller al deed. De instelling zelf blijft uit.
 - Actions: `internal/brain/progress.go`, test in `consolidation_switch_integration_test.go`. `go test ./...` groen met database. Niet uitgerold.
+
+## 2026-12-14 — v0.1.138 uitgerold
+- Findings: de herstelling voor uitgezette namespaces stond nog niet op productie.
+- Conclusions: met akkoord uitgerold; geen migratie of configuratie.
+- Actions: commit 071692a, CI en Release-workflow groen, `ssh strato-vps cortexiq-deploy 0.1.138`. Backup `cortexiq-20261214T210620Z.dump`. Daarna `cortexiq version` = v0.1.138, containers draaien, geen error/panic/fatal in de app-logs kort na de start. Het Waiting-scherm zelf niet in de browser bekeken. `docs/STATUS.md` bijgewerkt.
