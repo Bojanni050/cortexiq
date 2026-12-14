@@ -2,7 +2,8 @@ name: Benchmark
 
 # Runs the memory benchmark on every push to main and on PRs that touch
 # benchmark-relevant code. The benchmark needs an LLM API key to run reflect
-# and (optionally) the LLM judge, so it is skipped when the secret is absent.
+# and (optionally) the LLM judge. Without the secret the "Memory Benchmark" job
+# shows as skipped (not green) and the run carries a warning.
 #
 # The benchmark report is uploaded as an artifact and the summary is printed
 # in the job log. A regression check fails the job when accuracy drops below
@@ -28,43 +29,52 @@ permissions:
   contents: read
 
 jobs:
-  benchmark:
-    name: Memory Benchmark
+  # The secrets context is not allowed in a job-level if, so this job checks for
+  # the key and the benchmark job depends on its output.
+  guard:
+    name: Check for LLM API key
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # The benchmark needs an LLM API key to run reflect and the judge.
-    # The secrets context is not allowed in a job-level if, so a guard step
-    # below checks for the key and gates the remaining steps on its output.
+    timeout-minutes: 5
+    outputs:
+      has-key: ${{ steps.key.outputs.has-key }}
     steps:
       - name: Check for LLM API key
-        id: guard
+        id: key
         env:
           HAS_KEY: ${{ secrets.OPENAI_API_KEY != '' }}
-        run: echo "has-key=${HAS_KEY}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "has-key=${HAS_KEY}" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_KEY" != "true" ]; then
+            msg="Benchmark NOT run: the OPENAI_API_KEY secret is not available, so nothing was measured."
+            echo "::warning title=Benchmark skipped::$msg"
+            echo "⚠️ $msg" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
+  benchmark:
+    name: Memory Benchmark
+    needs: guard
+    if: needs.guard.outputs.has-key == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
       - name: Checkout
-        if: steps.guard.outputs.has-key == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Start Postgres 17 with BM25
-        if: steps.guard.outputs.has-key == 'true'
         uses: ./.github/actions/postgres-bm25
         with:
           database: cortexiq_bench
 
       - name: Set up Go
-        if: steps.guard.outputs.has-key == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
 
       - name: Build
-        if: steps.guard.outputs.has-key == 'true'
         run: go build -o cortexiq ./cmd/cli
 
       - name: Run example benchmark
-        if: steps.guard.outputs.has-key == 'true'
         env:
           CORTEXIQ_POSTGRES_DSN: postgres://cortexiq:cortexiq@localhost:5432/cortexiq_bench?sslmode=disable
           CORTEXIQ_OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -85,7 +95,6 @@ jobs:
             --keep=false
 
       - name: Check accuracy threshold
-        if: steps.guard.outputs.has-key == 'true'
         run: |
           ACCURACY=$(jq '.summary.accuracy' benchmark-report.json)
           THRESHOLD=${{ vars.BENCHMARK_MIN_ACCURACY || '0.5' }}
@@ -97,14 +106,14 @@ jobs:
 
       - name: Upload report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.guard.outputs.has-key == 'true'
+        if: always()
         with:
           name: benchmark-report
           path: benchmark-report.json
           retention-days: 30
 
       - name: Comment PR with results
-        if: github.event_name == 'pull_request' && always() && steps.guard.outputs.has-key == 'true'
+        if: github.event_name == 'pull_request' && always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

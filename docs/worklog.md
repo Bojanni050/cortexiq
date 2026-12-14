@@ -663,3 +663,7 @@
 ## 2026-12-14 — Dependabot-PR #11 gemerged: `upload-artifact` v7.0.2
 - Findings: eerste PR van Dependabot; CI was groen. De uploadstap is niet getest: de benchmark slaat alles na de sleutelcontrole over (`Run example benchmark`, drempelcontrole en upload stonden op `skipped`, ook na de merge op `main`), dus de groene Benchmark-run heeft niets gemeten.
 - Actions: #11 gesquasht naar `main` (`57fa7f5`); CI groen.
+
+## 2026-12-14 — Overgeslagen benchmark is nu zichtbaar
+- Findings: zonder `OPENAI_API_KEY` sloeg de benchmark alle stappen over en stond de job toch op groen.
+- Actions: in `benchmark.yml` staat de sleutelcontrole in een eigen job die een waarschuwing en een regel in de run-samenvatting geeft; de job `Memory Benchmark` hangt daarvan af en staat zonder sleutel op `skipped`.
