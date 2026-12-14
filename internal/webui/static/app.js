@@ -2572,6 +2572,16 @@ function cmdkBuildItems() {
       run: () => runConsolidationNow(),
     },
   ];
+  // Only a signed-in session has a page of its own to manage spaces.
+  if (!document.getElementById('account-link').hidden) actionItems.push({
+    section: 'Actions',
+    icon: 'settings',
+    title: 'Spaces and account',
+    sub: 'Manage your memoryspaces',
+    tag: 'Action',
+    keywords: 'spaces account memoryspaces members sign',
+    run: () => { location.href = '/spaces'; },
+  });
   return [...actionItems, ...tabItems];
 }
 function cmdkOpen() {

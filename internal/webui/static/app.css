@@ -166,6 +166,8 @@ aside.rail {
 .theme-pill:hover { background: var(--hover); color: var(--fg); }
 .theme-pill svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .rail-kbd { font-size: 12px; color: var(--dim); display: flex; align-items: center; gap: 5px; }
+.rail-account { display: inline-flex; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); }
+.rail-account[hidden] { display: none; }
 
 .page { min-width: 0; display: flex; flex-direction: column; }
 .topbar {
@@ -792,11 +794,11 @@ dialog.cmdk { max-width: 580px; padding: 0; overflow: hidden; border-radius: 16p
   .rail-tools .label, .ns-select-wrap { display: none; }
   .cmd-trigger span, .cmd-trigger kbd { display: none; }
   .cmd-trigger { justify-content: center; padding: 9px; }
-  .rail-foot { justify-content: center; }
+  .rail-foot { flex-direction: column; justify-content: center; }
   .theme-pill .theme-name, .rail-kbd { display: none; }
 }
 @media (max-width: 860px) {
-  .app { grid-template-columns: 1fr; }
+  .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; align-content: start; }
   aside.rail { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 16px; overflow: visible; }
   .brand { padding: 0; flex: none; order: 1; }
   .brand > div:last-child { display: none; }
@@ -830,6 +832,16 @@ dialog.cmdk { max-width: 580px; padding: 0; overflow: hidden; border-radius: 16p
   table.reading td { padding: 0; }
   table.reading td.wrap { padding: 0 8px; }
   table.reading td + td { padding: 8px 8px 0 38px; }
+}
+
+/* Fingers need more than a mouse: taller targets and room between them. */
+@media (pointer: coarse), (max-width: 860px) {
+  .row-actions button, .subnav button, .rail nav button, .toolbar button, .toolbar select, .icon-btn,
+  .theme-pill, .cmd-trigger, .rail-account, .ns-select-wrap select, dialog button, dialog select { min-height: 44px; }
+  .theme-pill, .icon-btn, .cmd-trigger, .rail-account { min-width: 44px; justify-content: center; }
+  .card-head .ctx-link, .ov-pulse .ctx-link, .ctx-record .ctx-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .row-actions button { margin: 2px 0 2px 8px; }
+  .needs td.row-actions button { margin: 0 10px 0 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

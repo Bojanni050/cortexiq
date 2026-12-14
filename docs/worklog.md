@@ -702,3 +702,8 @@
 - Findings: de recall-trace stond boven de resultaten (F13), zoekscores leken op zekerheid en gebruikten vakjargon (F21, F24), Clean-up begon met een lange alinea (F14), doelen en hypotheses veranderden met één klik en dialogen noemden alleen een id (F9, F10), id's stonden dubbel en de tijdlijn had hoofdletters (F28, F29).
 - Conclusions: resultaten eerst; rangen en scores zijn er nog en verschijnen als "How this recall ran" open staat. De dashboardtaal blijft Engels. Geen help-link toegevoegd. Undo bestaat niet in de API, dus alleen bevestigen.
 - Actions: `app.js`, `app.css`. Getest met `node --check`, `go test ./internal/webui/` en in de browser op 1440 px (licht thema) met verzonnen data; Reflect en de tijdlijn niet nagekeken. Niet uitgerold.
+
+## 2026-12-14 — Dashboard-critique: mobiel
+- Findings: de accountlink verdween onder 1000 px (F7), de navigatie rekte uit op korte pagina's (F16) en knoppen waren rond de 28 px hoog (F25).
+- Conclusions: de link krijgt een eigen class en een actie in Ctrl+K; op aanraakschermen en onder 860 px zijn doelen minstens 44 px.
+- Actions: `index.html`, `app.js`, `app.css`. Getest met `node --check`, `go test ./internal/webui/` en in de browser op 390 en 900 px met verzonnen data. Niet op een echt toestel getest. Niet uitgerold.
