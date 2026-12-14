@@ -81,6 +81,37 @@ NAV_GROUPS.forEach(([group, icon, ids]) => {
   b.onclick = () => goTab(areaTab[group] || ids[0]);
   nav.appendChild(b);
 });
+// The first page of each Review group carries the group's name.
+const SUB_HEADS = { contradictions: 'To decide', failures: 'Learned', hypolog: 'Logs' };
+// How much waits on the reader, per page. Read with request(), not api(): a
+// slow count must not be tied to the page that happened to ask for it.
+let countSeq = 0;
+async function paintCounts() {
+  const seq = ++countSeq;
+  const ns = state.ns;
+  const total = async path => {
+    const res = await request(path);
+    return res.ok ? Number(res.headers.get('X-Total-Count')) || 0 : 0;
+  };
+  const scoped = '?namespaces=' + encodeURIComponent(ns);
+  try {
+    const [con, hypo, goals] = await Promise.all([
+      total('/contradictions' + scoped + '&status=open&limit=1'),
+      total('/hypotheses' + scoped + '&status=corroborated&limit=1'),
+      request('/goals' + scoped + '&status=active&limit=1000').then(r => r.ok ? r.json() : null),
+    ]);
+    if (seq !== countSeq) return;
+    const counts = { contradictions: con, hypotheses: hypo,
+      goals: listOf(goals).filter(g => g.latest_event && g.latest_event.event === 'suggested_complete').length };
+    for (const id in counts) {
+      const n = document.querySelector(`#subnav button[data-tab="${id}"] .n`);
+      if (!n) continue;
+      n.hidden = !counts[id];
+      n.textContent = counts[id].toLocaleString();
+      n.title = counts[id] + ' waiting for you';
+    }
+  } catch (e) {}
+}
 function paintNav() {
   const group = tabGroup(state.tab);
   areaTab[group] = state.tab;
@@ -94,9 +125,11 @@ function paintNav() {
     sub.dataset.area = group;
     sub.innerHTML = NAV_GROUPS.find(x => x[0] === group)[2].map(id => {
       const t = tabs.find(x => x[0] === id);
-      return `<button data-tab="${id}" onclick="goTab('${id}')">${t[1]}</button>`;
+      const head = SUB_HEADS[id] ? `<span class="sub-head">${SUB_HEADS[id]}</span>` : '';
+      return head + `<button data-tab="${id}" onclick="goTab('${id}')">${t[1]}<span class="n" hidden></span></button>`;
     }).join('');
   }
+  if (group === 'Review') paintCounts();
   sub.querySelectorAll('button').forEach(b => {
     const on = b.dataset.tab === state.tab;
     b.classList.toggle('active', on);
@@ -224,6 +257,17 @@ function bytes(n) {
   return (i === 0 ? n : n.toFixed(1)) + ' ' + u[i];
 }
 
+// The server refuses writes from a read-only token; this only keeps the
+// dashboard from offering them.
+async function loadAccess() {
+  try {
+    const res = await request('/status');
+    const s = res.ok ? await res.json() : null;
+    state.readOnly = !!(s && s.read_only);
+  } catch (e) { return; }
+  document.documentElement.classList.toggle('read-only', state.readOnly);
+  document.getElementById('ro-badge').hidden = !state.readOnly;
+}
 async function loadNamespaces() {
   const list = await apiList('/namespaces?limit=1000');
   const sel = document.getElementById('ns-select');
@@ -235,6 +279,7 @@ async function loadNamespaces() {
   list.forEach(n => state.nsMap[n.id] = n.slug);
   state.ns = sel.value;
   state.nsLoaded = true;
+  loadAccess();
   rememberNS(state.ns);
   // The rail is painted before the namespace list arrives on first load; once
   // the slug is known, replace the empty line in the hint.
@@ -242,6 +287,7 @@ async function loadNamespaces() {
 }
 function setNamespace(ns) {
   state.ns = ns;
+  selClear();
   state.page = {};
   // Tags are a property of the memories in a namespace, so a different
   // namespace starts without a tag filter rather than inheriting a tag that may
@@ -256,8 +302,28 @@ function setNamespace(ns) {
 }
 
 function toolbar(html) { return `<div class="toolbar">${html}</div>`; }
+// What an empty list means and how it fills.
+const EMPTY = {
+  facts: 'No facts yet. Consolidation writes them from stored episodes.',
+  episodes: 'No episodes yet. An agent stores one each time it calls remember.',
+  goals: 'No goals yet. Add one here, or let an agent call create_goal.',
+  hypotheses: 'No hypotheses yet. An agent records one when a belief still has to be checked.',
+  contradictions: 'No contradictions here. They appear when a new fact clashes with an older one.',
+  failures: 'No failures recorded. An agent adds one when an approach did not work.',
+  patterns: 'No patterns yet. They are derived once enough related facts exist.',
+  links: 'No causal links yet. Consolidation adds them when one fact explains another.',
+  mental: 'No mental models yet. Create one to keep an up-to-date summary on a question.',
+  namespaces: 'No namespaces yet. Create one to keep a project apart.',
+  jobs: 'No jobs. Writes that are queued in the background show up here.',
+  runs: 'No consolidation runs yet. Run one from Settings or wait for the schedule.',
+};
+function emptyState(tab) {
+  const filtered = state.tags.length || (tab === 'contradictions' && conStatus() !== 'all');
+  const text = filtered && tab !== 'contradictions' ? 'Nothing matches the current tag filter.' : EMPTY[tab] || 'Nothing here yet.';
+  return `<div class="empty"><div>${text}</div></div>`;
+}
 function table(headers, rows, cls) {
-  if (!rows.length) return '<div class="empty"><div class="big">∅</div><div>Nothing here yet</div></div>';
+  if (!rows.length) return '<div class="empty"><div>Nothing here yet.</div></div>';
   return `<div class="tablewrap"><table${cls ? ` class="${cls}"` : ''}><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
 // A list tab shows one page at a time. The API caps limit at 1000 and takes an
@@ -351,7 +417,7 @@ function paintTab(tab) {
   // identical rows is what made the list flicker under the background refresh.
   const html = (term && L.items.length && !rows.length
     ? `<div class="empty"><div>No rows on this page match “${esc(term)}”.</div></div>`
-    : table(L.spec.headers, rows.map(r => L.spec.row(r, L)), 'lst')) + pager;
+    : rows.length ? table(L.spec.headers, rows.map(r => L.spec.row(r, L)), 'lst') : emptyState(tab)) + pager;
   if (host.dataset.html === html) return;
   host.dataset.html = html;
   host.innerHTML = html;
@@ -649,6 +715,16 @@ const CTX_TIPS = {
   stats: ['No row detail', 'A summary of what the store holds, in the middle column.'],
 };
 
+// Pages without row detail: the list gets the width the column would take.
+const NO_DETAIL = new Set(['hypolog', 'goallog', 'runs', 'lifecycle', 'settings', 'metrics', 'stats', 'status']);
+function ctxAbsent() { return document.documentElement.classList.contains('ctx-none'); }
+function syncCtxPresence() {
+  const none = NO_DETAIL.has(state.tab);
+  document.documentElement.classList.toggle('ctx-none', none);
+  if (none) document.body.classList.remove('ctx-open');
+  syncCtxToggle();
+  syncListNarrow();
+}
 function ctxTitle(t) { document.getElementById('ctx-title').textContent = t; }
 function ctxShow(html, title) {
   if (title) ctxTitle(title);
@@ -772,7 +848,7 @@ function syncListNarrow() {
   const root = getComputedStyle(document.documentElement);
   const navW = window.innerWidth >= 861 ? (parseFloat(root.getPropertyValue('--nav-w')) || 264) : 0;
   const ctxW = parseFloat(root.getPropertyValue('--ctx-w')) || 0;
-  const railInFlow = window.innerWidth >= 1361 && !ctxCollapsed();
+  const railInFlow = window.innerWidth >= 1361 && !ctxCollapsed() && !ctxAbsent();
   const padding = window.innerWidth >= 861 ? 64 : 36;
   const contentW = window.innerWidth - navW - (railInFlow ? ctxW : 0) - padding;
   document.body.classList.toggle('list-narrow', contentW < 620);
@@ -833,15 +909,35 @@ function selectTr(tr) {
     x.classList.remove('selected');
     x.querySelector('[data-open]')?.removeAttribute('aria-current');
   });
-  if (!tr) return;
+  if (!tr) { syncStep(); return; }
   tr.classList.add('selected');
   tr.querySelector('[data-open]')?.setAttribute('aria-current', 'true');
+  syncStep();
+}
+function rowStep() {
+  const rows = [...document.querySelectorAll('#content tr.rowlink')];
+  return {rows, i: rows.findIndex(r => r.classList.contains('selected'))};
+}
+// The step buttons exist while a row of the list on screen is open.
+function syncStep() {
+  const {rows, i} = rowStep();
+  document.getElementById('ctx-step').hidden = i < 0;
+  document.getElementById('ctx-prev').disabled = i <= 0;
+  document.getElementById('ctx-next').disabled = i < 0 || i >= rows.length - 1;
+}
+function stepRow(delta) {
+  const {rows, i} = rowStep();
+  const tr = rows[i + delta];
+  if (i < 0 || !tr) return;
+  tr.click();
+  tr.scrollIntoView({block: 'nearest'});
 }
 
 // Rows are clickable with a mouse; this gives the same action to a keyboard and
 // a screen reader. It watches the content column because every list paints its
 // own rows.
 function markRows() {
+  document.querySelectorAll('#content input.sel').forEach(box => { box.checked = selection.has(box.value); });
   document.querySelectorAll('#content tr.rowlink').forEach(tr => {
     const m = /pick(Fact|Episode)\((\d+)/.exec(tr.getAttribute('onclick') || '');
     if (m && withdrawn.has(m[1].toLowerCase() + ':' + m[2]) && !tr.classList.contains('withdrawn')) {
@@ -926,6 +1022,73 @@ function episodeMini(e) {
   </button>`;
 }
 
+// Memories ticked for one shared retraction, as "kind:id".
+const selection = new Set();
+let selecting = false;
+function selectBox(kind, id) {
+  return `<input type="checkbox" class="sel" value="${kind}:${id}" aria-label="Select ${kind.slice(0, -1)} ${id}" onclick="event.stopPropagation();selToggle(this)">`;
+}
+function selectBar() {
+  return `<button type="button" id="sel-mode" aria-pressed="${selecting}" onclick="selMode()">${selecting ? 'Done selecting' : 'Select'}</button>` +
+    `<button type="button" id="sel-retract" onclick="retractSelected()"${selecting ? '' : ' hidden'}${selection.size ? '' : ' disabled'}>Retract ${selection.size || ''} selected…</button>`;
+}
+function syncSelectBar() {
+  const mode = document.getElementById('sel-mode'), go = document.getElementById('sel-retract');
+  document.body.classList.toggle('selecting', selecting);
+  if (!mode || !go) return;
+  mode.textContent = selecting ? 'Done selecting' : 'Select';
+  mode.setAttribute('aria-pressed', String(selecting));
+  go.hidden = !selecting;
+  go.disabled = !selection.size;
+  go.textContent = `Retract ${selection.size || ''} selected…`.replace('  ', ' ');
+}
+function selMode() {
+  selecting = !selecting;
+  if (!selecting) selClear();
+  syncSelectBar();
+}
+function selClear() {
+  selection.clear();
+  markRows();
+  syncSelectBar();
+}
+function selToggle(box) {
+  if (box.checked) selection.add(box.value); else selection.delete(box.value);
+  syncSelectBar();
+}
+function retractSelected() {
+  const n = selection.size;
+  if (!n) return;
+  const d = document.getElementById('dlg');
+  d.innerHTML = `<h3>Retract ${n} memor${n === 1 ? 'y' : 'ies'}</h3>
+    <p class="muted" style="margin:0 0 12px">They stop being recalled. The claims and your reason stay in the record. The same reason is stored on each.</p>
+    <label for="rt-reason">What was wrong, and what is true instead?</label><textarea id="rt-reason"></textarea>
+    <div class="actions"><button onclick="dlgClose()">Cancel</button><button class="primary" onclick="retractMany()">Retract ${n}</button></div>`;
+  d.showModal();
+  document.getElementById('rt-reason').focus();
+}
+// One at a time: a failure keeps the rest ticked, so it can be retried.
+async function retractMany() {
+  const reason = document.getElementById('rt-reason').value.trim();
+  if (!reason) { toast('A retraction needs a reason', true); return; }
+  let done = 0;
+  try {
+    for (const key of [...selection]) {
+      const [kind, id] = key.split(':');
+      await api(`/${kind}/${id}/retract`, { method: 'POST', body: JSON.stringify({ reason }) });
+      withdrawn.add(kind.slice(0, -1) + ':' + id);
+      selection.delete(key);
+      done++;
+    }
+    dlgClose();
+    toast('Retracted ' + done);
+  } catch (e) {
+    toast(`Retracted ${done}, then failed: ${e.message}`, true);
+  }
+  markRows();
+  syncSelectBar();
+}
+
 // Memories retracted since the page loaded. Their rows stay where they are,
 // struck through, so the reader sees what they just did.
 const withdrawn = new Set();
@@ -967,7 +1130,7 @@ async function pickEpisode(id, tr) {
     if (req !== ctx.req) return;
     renderEpisodeCtx(d, w);
   } catch (e) {
-    if (req === ctx.req) ctxShow(`<div class="ctx-note err">${esc(e.message)}</div>`);
+    if (req === ctx.req) ctxShow(`<div class="ctx-note err">${esc(e.message)}</div><button type="button" class="btn" onclick="pickEpisode(${id}, null)">Try again</button>`);
   }
 }
 
@@ -1044,7 +1207,7 @@ async function pickFact(id, tr) {
     if (req !== ctx.req) return;
     renderFactCtx(f, (src && src.episodes) || [], w);
   } catch (e) {
-    if (req === ctx.req) ctxShow(`<div class="ctx-note err">${esc(e.message)}</div>`);
+    if (req === ctx.req) ctxShow(`<div class="ctx-note err">${esc(e.message)}</div><button type="button" class="btn" onclick="pickFact(${id}, null)">Try again</button>`);
   }
 }
 
@@ -1099,6 +1262,8 @@ function goTab(id) {
   // another tab leaves a filter nobody typed there.
   state.tagPanel = false;
   state.tagQuery = '';
+  selecting = false;
+  selClear();
   if (location.hash.slice(1) !== id) location.hash = id;
   refresh();
 }
@@ -1363,12 +1528,13 @@ async function renderEpisodes() {
   // Tags, namespace and timestamps are metadata: they live in the context rail
   // for the episode you open, so the list stays one readable column.
   await listTab('episodes', {
+    actions: selectBar(),
     above: await tagBar(),
     path: o => '/episodes' + qs(o, tagQS()),
     headers: ['Episode', ''],
     fields: ['id', 'content', 'tags'],
     row: e => `<tr class="rowlink" onclick="pickEpisode(${e.id}, this)">
-      <td class="wrap"><div class="mem"><i class="mag raw" aria-hidden="true"></i><div><div class="mem-text">${esc(e.content)}</div><div class="mem-meta"><span>${ts(e.occurred_at)}</span>${state.ns === '/' ? `<span>${esc(nsSlug(e.namespace_id))}</span>` : ''}<span class="mono">#${e.id}</span></div></div></div></td>
+      <td class="wrap">${selectBox('episodes', e.id)}<div class="mem"><i class="mag raw" aria-hidden="true"></i><div><div class="mem-text">${esc(e.content)}</div><div class="mem-meta"><span>${ts(e.occurred_at)}</span>${state.ns === '/' ? `<span>${esc(nsSlug(e.namespace_id))}</span>` : ''}<span class="mono">#${e.id}</span></div></div></div></td>
       <td class="row-actions"><button onclick="event.stopPropagation();retractDialog('episodes', ${e.id})">retract</button><button class="danger" onclick="event.stopPropagation();purge('episodes', ${e.id})">purge</button></td>
     </tr>`,
   });
@@ -1386,12 +1552,13 @@ async function renderFacts() {
   const structured = f => f.entity || f.property || f.value
     ? `<span>${esc(f.entity || '')} · ${esc(f.property || '')} → ${esc(f.value || '')}</span>` : '';
   await listTab('facts', {
+    actions: selectBar(),
     above: await tagBar(),
     path: o => '/facts' + qs(o, tagQS()),
     headers: ['Fact', ''],
     fields: ['id', 'content', 'entity', 'property', 'value', 'tags'],
     row: f => `<tr class="rowlink" onclick="pickFact(${f.id}, this)">
-      <td class="wrap">${factLine(f, structured(f))}</td>
+      <td class="wrap">${selectBox('facts', f.id)}${factLine(f, structured(f))}</td>
       <td class="row-actions"><button onclick="event.stopPropagation();retractDialog('facts', ${f.id})">retract</button><button class="danger" onclick="event.stopPropagation();purge('facts', ${f.id})">purge</button></td>
     </tr>`,
   });
@@ -2572,6 +2739,7 @@ function cmdkBuildItems() {
       run: () => runConsolidationNow(),
     },
   ];
+  if (state.readOnly) actionItems.splice(actionItems.findIndex(a => a.title === 'Run consolidation now'), 1);
   // Only a signed-in session has a page of its own to manage spaces.
   if (!document.getElementById('account-link').hidden) actionItems.push({
     section: 'Actions',
@@ -3090,7 +3258,8 @@ async function renderGraph() {
       <div class="gpanel" id="g-panel" hidden></div>
       <div class="gtip" id="g-tip" hidden role="tooltip"></div>
       <div class="glegend" id="g-legend"></div>
-    </div>`;
+    </div>
+    <details class="card alt-list" id="g-list" ontoggle="graphList()"><summary>Relations as a list</summary><div class="card-body" id="g-list-body"></div></details>`;
   await loadGraphLibs();
   await loadGraph();
 }
@@ -3114,6 +3283,29 @@ async function loadGraph() {
   graphColors(data);
   drawGraphChrome(data);
   drawGraph(data);
+  graphList();
+}
+
+// Built only while open: a large graph has thousands of relations.
+function graphList() {
+  const box = document.getElementById('g-list'), body = document.getElementById('g-list-body');
+  const data = graphState.data;
+  if (!box || !body || !data || !box.open) return;
+  const name = new Map(data.nodes.map(n => [n.id, n.label]));
+  const node = id => `<button type="button" class="ctx-link" data-node="${esc(id)}">${esc(name.get(id) || id)}</button>`;
+  const rows = data.edges.map((e, i) => ({e, i}))
+    .sort((a, b) => String(name.get(a.e.source)).localeCompare(String(name.get(b.e.source))))
+    .map(({e, i}) => `<tr><td>${node(e.source)}</td><td><button type="button" class="ctx-link" data-edge="e${i}">${esc(e.label)}</button></td><td>${node(e.target)}</td><td class="num">${pct(e.confidence)}</td></tr>`);
+  body.innerHTML = table(['From', 'Relation', 'To', 'Confidence'], rows);
+  body.onclick = ev => {
+    const b = ev.target.closest('[data-node],[data-edge]');
+    if (!b || !state.cy) return;
+    if (b.dataset.node !== undefined) graphSelectNode(b.dataset.node);
+    else showEdgePanel(state.cy.getElementById(b.dataset.edge));
+    const panel = document.getElementById('g-panel');
+    panel.scrollIntoView({block: 'nearest'});
+    panel.querySelector('.gx')?.focus();
+  };
 }
 
 function drawGraphChrome(data) {
@@ -3333,8 +3525,8 @@ function showNodePanel(node) {
   const out = node.outgoers('edge'), inc = node.incomers('edge');
   const row = (e, dir) => {
     const other = dir === 'out' ? e.target() : e.source();
-    return `<div class="grow" onclick="graphSelectNode('${esc(other.id()).replace(/'/g, '&#39;')}')">
-      <span class="muted">${dir === 'out' ? '→' : '←'}</span> ${relPill(e)} <b>${esc(other.data('label'))}</b>${e.data('count') > 1 ? ` <span class="muted">×${e.data('count')}</span>` : ''}</div>`;
+    return `<button type="button" class="grow" onclick="graphSelectNode('${esc(other.id()).replace(/'/g, '&#39;')}')">
+      <span class="muted">${dir === 'out' ? '→' : '←'}</span> ${relPill(e)} <b>${esc(other.data('label'))}</b>${e.data('count') > 1 ? ` <span class="muted">×${e.data('count')}</span>` : ''}</button>`;
   };
   const panel = document.getElementById('g-panel');
   panel.innerHTML = `
@@ -3401,7 +3593,8 @@ async function renderTimeline() {
     <div class="tl-head" id="t-head"></div>
     <div class="tl-wrap" id="t-wrap"><div id="t-host"></div><div class="gtip" id="t-tip" hidden role="tooltip"></div></div>
     <div class="tl-legend" id="t-legend"></div>
-    <div class="tl-diff" id="t-diff"></div>`;
+    <div class="tl-diff" id="t-diff"></div>
+    <details class="card alt-list" id="t-list" ontoggle="timelineList()"><summary>Facts as a list</summary><div class="card-body" id="t-list-body"></div></details>`;
   await loadTimeline();
 }
 
@@ -3410,6 +3603,8 @@ async function loadTimeline() {
   if (!host) return;
   host.innerHTML = '<div class="muted" style="padding:20px">Loading…</div>';
   const data = await api('/timeline' + nsQS('&rows=' + timelineState.rows));
+  const listed = document.getElementById('t-list-body');
+  if (listed) listed.replaceChildren();
   timelineState.data = data;
   if (!data.total) {
     document.getElementById('t-head').innerHTML = '';
@@ -3500,6 +3695,43 @@ function drawTimeline() {
     <div class="tl-stats" id="t-stats"></div>`;
   tlBindPointer(host.querySelector('svg'));
   applyTimelineCursor();
+  timelineList();
+}
+
+// The same facts per entity, newest first, a few at a time.
+const TL_LIST = 5;
+function timelineList() {
+  const box = document.getElementById('t-list'), body = document.getElementById('t-list-body');
+  const data = timelineState.data;
+  if (!box || !body || !data || !box.open || body.childElementCount) return;
+  const day = v => esc(new Date(v).toLocaleDateString());
+  const item = f => `<li data-id="${f.id}"><button type="button" class="ctx-link" onclick="timelineOpen(${f.id})">#${f.id}</button>
+    <span class="muted">learned ${day(f.at)}${f.valid_until ? ' · replaced ' + day(f.valid_until) + (f.superseded_by ? ' by #' + f.superseded_by : '') : ''}</span>
+    <div class="t-text muted">Loading…</div></li>`;
+  body.innerHTML = data.rows.map((row, ri) => {
+    const facts = [...row.facts].sort((a, b) => new Date(b.at) - new Date(a.at));
+    return `<section><h3>${esc(row.entity || 'other')}</h3><ul>${facts.slice(0, TL_LIST).map(item).join('')}</ul>
+      ${facts.length > TL_LIST ? `<button type="button" class="btn" data-row="${ri}">Show ${facts.length - TL_LIST} more</button>` : ''}</section>`;
+  }).join('');
+  const fill = () => body.querySelectorAll('li[data-id] .t-text.muted').forEach(el => {
+    graphFact(Number(el.parentElement.dataset.id)).then(f => {
+      el.classList.remove('muted');
+      el.textContent = f ? f.content : 'Fact not available';
+    });
+  });
+  body.onclick = ev => {
+    const more = ev.target.closest('[data-row]');
+    if (!more) return;
+    const facts = [...data.rows[Number(more.dataset.row)].facts].sort((a, b) => new Date(b.at) - new Date(a.at));
+    more.previousElementSibling.insertAdjacentHTML('beforeend', facts.slice(TL_LIST).map(item).join(''));
+    more.remove();
+    fill();
+  };
+  fill();
+}
+function timelineOpen(id) {
+  pickFact(id, null);
+  if (ctxWide() && !ctxCollapsed()) document.getElementById('ctx-title').focus();
 }
 
 // A fact is true on a day when it was learned by then and not yet replaced.
@@ -4520,6 +4752,7 @@ async function refresh(opts) {
   // Only a tab change resets the rail: a quiet refresh must not close the
   // memory the reader is looking at.
   if (state.ctxTab !== state.tab) { state.ctxTab = state.tab; ctxIdle(); }
+  syncCtxPresence();
   document.getElementById('ns-select').disabled = state.tab === 'namespaces' || state.tab === 'settings' || state.tab === 'status';
   const c = document.getElementById('content');
   // Another page: take the old one off the screen with its buttons, and forget
@@ -4530,6 +4763,11 @@ async function refresh(opts) {
     graphFactCache.clear();
   }
   if (!quiet) document.getElementById('loading').style.display = 'block';
+  // A blank column reads as broken once a request takes noticeable time.
+  clearTimeout(refresh.slow);
+  refresh.slow = setTimeout(() => {
+    if (!c.childElementCount) c.innerHTML = '<div class="empty" role="status">Loading…</div>';
+  }, 300);
   destroyGraph();
   liveStop();
   try {
@@ -4545,7 +4783,9 @@ async function refresh(opts) {
       ? 'Could not reach the CortexIQ server.' : e.message;
     c.innerHTML = `<div class="empty error" role="alert"><div>${esc(what)}</div><button type="button" onclick="refresh()">Try again</button></div>`;
   } finally {
+    clearTimeout(refresh.slow);
     document.getElementById('loading').style.display = 'none';
+    syncStep();
   }
 }
 // #facts/10 and #episodes/5 open one memory on its list.
@@ -4582,6 +4822,7 @@ document.addEventListener('keydown', e => {
     if (f) { e.preventDefault(); f.focus(); }
   }
   if (e.key === 'Escape' && !anyModal && !(cmdk && cmdk.open)) closeCtx();
+  if ((e.key === 'j' || e.key === 'k') && !typing && !anyModal && !(cmdk && cmdk.open) && !e.ctrlKey && !e.metaKey && !e.altKey) stepRow(e.key === 'j' ? 1 : -1);
 });
 if (navigator.platform && /mac/i.test(navigator.platform)) {
   document.querySelectorAll('#cmdk-kbd, .cmdk-kbd-hint').forEach(el => { el.textContent = '⌘K'; });

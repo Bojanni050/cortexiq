@@ -707,3 +707,8 @@
 - Findings: de accountlink verdween onder 1000 px (F7), de navigatie rekte uit op korte pagina's (F16) en knoppen waren rond de 28 px hoog (F25).
 - Conclusions: de link krijgt een eigen class en een actie in Ctrl+K; op aanraakschermen en onder 860 px zijn doelen minstens 44 px.
 - Actions: `index.html`, `app.js`, `app.css`. Getest met `node --check`, `go test ./internal/webui/` en in de browser op 390 en 900 px met verzonnen data. Niet op een echt toestel getest. Niet uitgerold.
+
+## 2026-12-14 — Dashboard-critique: resterende punten
+- Findings: elf Review-tabs op één rij (F17), lege schermen zonder vervolgstap en blanco laden (F18), een lege contextkolom van 432 px (F19), graaf en tijdlijn alleen met de muis (F22), geen rolbewustzijn (F23), niet bladeren of samen intrekken (F26) en zwakke veldranden, 1,7–2,0:1 (F27).
+- Conclusions: drie benoemde groepen met tellers voor wat op een beslissing wacht; de kolom verdwijnt op pagina's zonder rijdetail; graaf en tijdlijn krijgen een uitklapbare lijst; samen intrekken wel, samen purgen niet (onomkeerbaar). De server dwingt alleen-lezen al af; `/api/v1/status` meldt het nu als `read_only`, zodat het dashboard die knoppen weglaat.
+- Actions: `status.go`, `index.html`, `app.js`, `app.css`. Getest met `node --check`, `go test ./internal/webui/` en in de browser op 1440 en 375 px met verzonnen data, ook met een alleen-lezen testtoken. Geen schermlezer, donker thema niet bekeken. Niet uitgerold.

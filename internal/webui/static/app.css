@@ -10,6 +10,8 @@
   --panel-3: #263660;
   --border: #243256;
   --border-2: #3b4b78;
+  /* the edge of a field has to reach 3:1 on the page and on a panel */
+  --field: #6676a8;
   --border-solid: #243256;
   --fg: #e8ecf6;
   --fg-2: #cbd3e8;
@@ -54,6 +56,7 @@ html[data-theme="light"] {
   --panel-3: #dce2f2;
   --border: #d8deee;
   --border-2: #b9c2dc;
+  --field: #7a85a6;
   --border-solid: #d8deee;
   --fg: #131b33;
   --fg-2: #2c3757;
@@ -149,12 +152,12 @@ aside.rail {
 }
 #ns-select {
   width: 100%; appearance: none; -webkit-appearance: none;
-  background: none; color: var(--fg); border: 1px solid var(--border);
+  background: none; color: var(--fg); border: 1px solid var(--field);
   border-radius: var(--radius-sm); padding: 7px 28px 7px 31px; font: inherit; font-size: 13px;
   cursor: pointer; text-overflow: ellipsis;
 }
 #ns-select option { background: var(--panel); color: var(--fg); }
-#ns-select:hover:not(:disabled) { border-color: var(--border-2); }
+#ns-select:hover:not(:disabled) { border-color: var(--dim); }
 #ns-select:disabled { opacity: .52; cursor: default; }
 
 .rail-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -212,14 +215,14 @@ main { padding: 22px 48px 72px; width: 100%; min-width: 0; }
 
 .query-hero {
   display: flex; gap: 12px; align-items: center; padding: 6px 6px 6px 8px;
-  background: var(--panel); border: 1px solid var(--border-2); border-radius: var(--radius); margin-bottom: 16px;
+  background: var(--panel); border: 1px solid var(--field); border-radius: var(--radius); margin-bottom: 16px;
 }
 .query-hero:focus-within { border-color: var(--accent); }
 .query-hero .hero-ico { width: 18px; height: 18px; margin-left: 8px; color: var(--muted); flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .query-hero input { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none; padding: 9px 4px; font-size: var(--read); }
 
 input, textarea, select {
-  background: var(--panel); color: var(--fg); border: 1px solid var(--border-2);
+  background: var(--panel); color: var(--fg); border: 1px solid var(--field);
   border-radius: var(--radius-sm); padding: 8px 12px; font: inherit; font-size: 14px;
   transition: border-color .15s;
 }
@@ -849,6 +852,76 @@ dialog.cmdk { max-width: 580px; padding: 0; overflow: hidden; border-radius: 16p
 }
 
 /* ---------- correcting from the context column ---------- */
+/* ---------- Review groups and their counts ---------- */
+.sub-head { align-self: center; font-size: 12px; color: var(--dim); white-space: nowrap; padding-left: 14px; border-left: 1px solid var(--border-2); }
+.sub-head:first-child { padding-left: 0; border-left: 0; }
+.subnav .n { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 600; text-align: center; }
+.subnav .n[hidden] { display: none; }
+
+/* ---------- pages without row detail ---------- */
+html.ctx-none #ctx-toggle { display: none; }
+html.ctx-none .ctx { visibility: hidden; }
+@media (min-width: 1361px) {
+  html.ctx-none .app { grid-template-columns: var(--nav-w) minmax(0, 1fr) 0px; }
+  html.ctx-none .ctx { opacity: 0; pointer-events: none; }
+  html.ctx-collapsed .ctx { visibility: hidden; }
+}
+
+/* ---------- stepping and selecting ---------- */
+.ctx-step { display: flex; gap: 2px; margin-left: auto; }
+.ctx-step[hidden] { display: none; }
+.ctx-step .icon-btn:disabled { opacity: .38; cursor: default; }
+input.sel { display: none; width: 18px; height: 18px; flex: none; margin: 4px 0 0; accent-color: var(--accent); cursor: pointer; }
+body.selecting input.sel { display: block; }
+body.selecting #content td.wrap:has(> input.sel) { display: flex; gap: 12px; align-items: flex-start; }
+.toolbar > button[hidden] { display: none; }
+
+/* ---------- list views of the graph and the timeline ---------- */
+.alt-list { margin-top: 18px; }
+.alt-list > summary { cursor: pointer; }
+.alt-list .ctx-link { min-height: 24px; }
+.alt-list section h3 { margin: 16px 0 6px; font-size: 14px; }
+.alt-list ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.alt-list li { padding: 8px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
+.alt-list li .muted { font-size: 12.5px; }
+button.grow { display: block; width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+
+/* ---------- read-only token ---------- */
+.ro-badge { font-size: 12px; color: var(--muted); border: 1px solid var(--border-2); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.ro-badge[hidden] { display: none; }
+html.read-only [onclick*="retractDialog("],
+html.read-only [onclick*="retractSelected("],
+html.read-only [onclick*="selMode("],
+html.read-only [onclick*="purge("],
+html.read-only [onclick*="conResolve("],
+html.read-only [onclick*="conUnresolve("],
+html.read-only [onclick*="hypoConfirm("],
+html.read-only [onclick*="hypoReject("],
+html.read-only [onclick*="hypoRevive("],
+html.read-only [onclick*="goalComplete("],
+html.read-only [onclick*="goalAbandon("],
+html.read-only [onclick*="goalDialog("],
+html.read-only [onclick*="failDialog("],
+html.read-only [onclick*="mmDialog("],
+html.read-only [onclick*="mmRefresh("],
+html.read-only [onclick*="mmEdit("],
+html.read-only [onclick*="del(\'"],
+html.read-only [onclick*="nsDialog("],
+html.read-only [onclick*="nsConfigDialog("],
+html.read-only [onclick*="cleanupBulk("],
+html.read-only [onclick*="cleanupDismiss("],
+html.read-only [onclick*="cleanupNormalise("],
+html.read-only [onclick*="ctxRename("],
+html.read-only [onclick*="runConsolidationNow("],
+html.read-only [onclick*="saveSchedule("],
+html.read-only [onclick*="providerAdd("],
+html.read-only [onclick*="providerForm("],
+html.read-only [onclick*="providerTest("],
+html.read-only [onclick*="modelDialog("],
+html.read-only [onclick*="mdClear("],
+html.read-only [onclick*="priceDialog("],
+html.read-only [onclick*="priceDelete("] { display: none !important; }
+
 .ctx-withdrawn { border: 1px solid color-mix(in srgb, var(--red) 45%, var(--border)); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; font-size: 14px; overflow-wrap: anywhere; }
 .ctx-quote.struck { text-decoration: line-through; color: var(--muted); }
 .ctx-record { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 30px; }

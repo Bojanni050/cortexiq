@@ -8,6 +8,7 @@ import (
 
 	"github.com/Bojanni050/cortexiq/internal/brain"
 	"github.com/Bojanni050/cortexiq/internal/schedule"
+	"github.com/Bojanni050/cortexiq/internal/scope"
 	"github.com/Bojanni050/cortexiq/internal/version"
 )
 
@@ -42,6 +43,10 @@ type statusView struct {
 	Commit    string `json:"commit"`
 	Built     string `json:"built"`
 	GoVersion string `json:"go_version"`
+
+	// ReadOnly says the caller's token may only read, so the dashboard can
+	// leave out the controls the server would refuse.
+	ReadOnly bool `json:"read_only"`
 
 	StartedAt     time.Time `json:"started_at"`
 	UptimeSeconds float64   `json:"uptime_seconds"`
@@ -104,6 +109,7 @@ func (h *Handler) status(w http.ResponseWriter, r *http.Request) {
 		Commit:    shortCommit(version.Commit),
 		Built:     version.Date,
 		GoVersion: runtime.Version(),
+		ReadOnly:  scope.ReadOnly(r.Context()),
 
 		StartedAt:     serverStarted,
 		UptimeSeconds: time.Since(serverStarted).Seconds(),
