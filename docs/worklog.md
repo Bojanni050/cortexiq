@@ -630,3 +630,7 @@
 ## 2026-12-14 — Claude Code omgezet naar de standaardopslag
 - Findings: Bo maakte een token voor `default` op `/ui/account` en zette de lokale MCP om. Er staan nog oudere actieve tokens van het account op de accountopslag (`gaia`, en drie keer `claude`, van 2026-12-10).
 - Actions: export/import nog eens gedraaid (1 episode en 4 feiten erbij, 279 overgeslagen, 0 mislukt). Niet gecontroleerd: een Claude Code-sessie over de nieuwe koppeling, en wie de oude tokens nog gebruikt.
+
+## 2026-12-14 — nacontrole verhuizing geheugen
+- Findings: Bo vroeg of de verhuizing afgerond is. De oude account-tokens 2 t/m 5 zijn na het vorige item op Bo's verzoek ingetrokken (bron: CortexIQ-geheugen), alleen token 6 (standaardopslag) is actief.
+- Actions: nagekeken dat de lokale Claude Code-koppeling en de claude.ai-connector dezelfde opslag tonen (1997 episodes, 6994 feiten, oudste 2026-10-07). Niet opnieuw gecontroleerd: de tokenlijst en de accountopslag op de server, en of Gaia een autorisatiefout krijgt. De accountdatabase staat er nog.
