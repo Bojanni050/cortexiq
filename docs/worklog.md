@@ -712,3 +712,8 @@
 - Findings: elf Review-tabs op één rij (F17), lege schermen zonder vervolgstap en blanco laden (F18), een lege contextkolom van 432 px (F19), graaf en tijdlijn alleen met de muis (F22), geen rolbewustzijn (F23), niet bladeren of samen intrekken (F26) en zwakke veldranden, 1,7–2,0:1 (F27).
 - Conclusions: drie benoemde groepen met tellers voor wat op een beslissing wacht; de kolom verdwijnt op pagina's zonder rijdetail; graaf en tijdlijn krijgen een uitklapbare lijst; samen intrekken wel, samen purgen niet (onomkeerbaar). De server dwingt alleen-lezen al af; `/api/v1/status` meldt het nu als `read_only`, zodat het dashboard die knoppen weglaat.
 - Actions: `status.go`, `index.html`, `app.js`, `app.css`. Getest met `node --check`, `go test ./internal/webui/` en in de browser op 1440 en 375 px met verzonnen data, ook met een alleen-lezen testtoken. Geen schermlezer, donker thema niet bekeken. Niet uitgerold.
+
+## 2026-12-14 — v0.1.135 uitgerold
+- Findings: de zeven commits met de dashboard-critique stonden op main maar nog niet op productie.
+- Conclusions: geen migratie, configuratie of nieuwe omgevingsvariabele, dus alleen de release en `cortexiq-deploy`.
+- Actions: release `v0.1.135` (9f6acff), Release-workflow groen (eerste run sinds de actions op commit-SHA's staan), `ssh strato-vps cortexiq-deploy 0.1.135`. Backup `cortexiq-20261214T133824Z.dump`. Daarna `cortexiq version` = v0.1.135, containers draaien, `app.js` bevat de nieuwe code, geen error/panic/fatal in de logs van de eerste minuten. Het dashboard op productie niet in een browser nagekeken. `docs/STATUS.md` bijgewerkt.
