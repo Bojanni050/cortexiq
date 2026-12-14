@@ -682,3 +682,8 @@
 - Findings: impeccable-critique 19/40 (32 bevindingen, rapport in `.impeccable/critique/`). Purge was even grijs als retract, de bevestigknop stond in het venster al gefocust, mislukte acties gaven geen melding en de Clean-up-uitleg noemde eigen domeinnamen en een GTM-id.
 - Conclusions: Bo wil alle bevindingen, veiligheid en namen eerst.
 - Actions: `app.css`: rode kleur voor gevaarlijke knoppen in rijen en vensters; `app.js`: focus op Cancel bij gevaarlijke bevestiging, melding bij een mislukte actie, verzonnen voorbeelden in Clean-up. Getest met `node --check`, `go test ./internal/webui/` en in de browser op verzonnen data. Niet uitgerold.
+
+## 2026-12-14 — Dashboard-critique ronde 2: toetsenbord en status
+- Findings: lijstrijen waren alleen met de muis te openen (F1); een trage pagina kon onder de titel van een andere verschijnen (F2); de lade had geen focusbeheer (F15); fout- en filtermeldingen waren zwak (F18); toast, twee keuzelijsten en kopniveaus (F30-F32).
+- Conclusions: centraal opgelost (een observer op de inhoudskolom, een weergavecontrole in `api`/`apiPage`) zodat nieuwe lijsten vanzelf meedoen.
+- Actions: `app.js`, `app.css`, `index.html`. Getest met `go test ./internal/webui/` en in de browser op 1440 en 1100 px met verzonnen data. Geen schermlezer getest. Niet uitgerold.

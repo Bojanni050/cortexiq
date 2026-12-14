@@ -114,7 +114,7 @@ function toast(msg, err) {
   const topDlg = openDlgs.length ? openDlgs[openDlgs.length - 1] : null;
   (topDlg || document.body).appendChild(t);
   t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
-  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 3500);
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', err ? 8000 : 3500);
 }
 
 // Actions started from a button have no caller to hand an error to. Say what
@@ -172,9 +172,20 @@ async function request(path, opts, retried) {
   }
   return res;
 }
+// A view is a tab in a namespace. A read that answers after the reader has
+// moved on never resolves, so its renderer cannot paint over the new page.
+// Writes always resolve: the person who pressed the button hears the outcome.
+function viewKey() { return state.tab + ' ' + state.ns; }
+const abandoned = () => new Promise(() => {});
+function isRead(path, opts) {
+  return !(opts && opts.method) || opts.method === 'GET' || path === '/recall' || path === '/reflect';
+}
+
 async function api(path, opts) {
+  const view = viewKey();
   const res = await request(path, opts);
   const body = await res.json().catch(() => null);
+  if (isRead(path, opts) && view !== viewKey()) return abandoned();
   if (!res.ok) throw new Error((body && body.error) || res.statusText);
   return body;
 }
@@ -190,8 +201,10 @@ async function apiList(path) { return listOf(await api(path)); }
 // in X-Total-Count. Without it the dashboard silently stops at the first page:
 // 1,240 facts would look like 1,000.
 async function apiPage(path) {
+  const view = viewKey();
   const res = await request(path);
   const body = await res.json().catch(() => null);
+  if (view !== viewKey()) return abandoned();
   if (!res.ok) throw new Error((body && body.error) || res.statusText);
   const n = Number(res.headers.get('X-Total-Count'));
   return {items: listOf(body), total: Number.isFinite(n) && n >= 0 ? n : null};
@@ -336,7 +349,9 @@ function paintTab(tab) {
   }
   // A poll that returns the same page must not rebuild the table: replacing
   // identical rows is what made the list flicker under the background refresh.
-  const html = table(L.spec.headers, rows.map(r => L.spec.row(r, L)), 'lst') + pager;
+  const html = (term && L.items.length && !rows.length
+    ? `<div class="empty"><div>No rows on this page match “${esc(term)}”.</div></div>`
+    : table(L.spec.headers, rows.map(r => L.spec.row(r, L)), 'lst')) + pager;
   if (host.dataset.html === html) return;
   host.dataset.html = html;
   host.innerHTML = html;
@@ -663,7 +678,26 @@ function setCtxCollapsed(v) {
   // needing the card layout even though nothing was resized.
   syncListNarrow();
 }
+let drawerOpener = null;
+function syncDrawer() {
+  const panel = document.getElementById('ctx');
+  const open = !ctxWide() && document.body.classList.contains('ctx-open');
+  if (open === (panel.getAttribute('aria-modal') === 'true')) return;
+  const opener = document.activeElement;
+  document.querySelectorAll('.rail, .page').forEach(el => { el.inert = open; });
+  if (open) {
+    drawerOpener = opener;
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    panel.querySelector('.ctx-head .icon-btn').focus();
+  } else {
+    panel.removeAttribute('role');
+    panel.removeAttribute('aria-modal');
+    if (drawerOpener?.isConnected) drawerOpener.focus();
+  }
+}
 function syncCtxToggle() {
+  syncDrawer();
   const b = document.getElementById('ctx-toggle');
   if (!b) return;
   const open = ctxWide() ? !ctxCollapsed() : document.body.classList.contains('ctx-open');
@@ -795,9 +829,41 @@ function loadCtxWidth() {
 })();
 
 function selectTr(tr) {
-  document.querySelectorAll('tbody tr.selected').forEach(x => x.classList.remove('selected'));
-  if (tr) tr.classList.add('selected');
+  document.querySelectorAll('tbody tr.selected').forEach(x => {
+    x.classList.remove('selected');
+    x.querySelector('[data-open]')?.removeAttribute('aria-current');
+  });
+  if (!tr) return;
+  tr.classList.add('selected');
+  tr.querySelector('[data-open]')?.setAttribute('aria-current', 'true');
 }
+
+// Rows are clickable with a mouse; this gives the same action to a keyboard and
+// a screen reader. It watches the content column because every list paints its
+// own rows.
+function markRows() {
+  document.querySelectorAll('#content tr.rowlink').forEach(tr => {
+    if (tr.querySelector('[data-open]')) return;
+    let el = tr.querySelector('.mem-text');
+    if (!el) {
+      const cell = tr.querySelector('td.wrap') || tr.cells[0];
+      el = document.createElement('span');
+      el.append(...cell.childNodes);
+      cell.append(el);
+    }
+    el.dataset.open = '';
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+  });
+}
+new MutationObserver(markRows).observe(document.getElementById('content'), { childList: true, subtree: true });
+document.addEventListener('keydown', e => {
+  if (!e.target.matches?.('[data-open]') || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault();
+  e.target.click();
+  // The drawer takes focus itself; the fixed column has to be given it.
+  if (ctxWide() && !ctxCollapsed()) document.getElementById('ctx-title').focus();
+});
 
 // --- rail detail for the other lists ---------------------------------------
 // A row that carries its own detail needs no request: every list tab with
@@ -1032,7 +1098,7 @@ async function renderOverview() {
     </div>
     <div class="card reading">
       <div class="card-head">
-        <h3>Recent facts</h3>
+        <h2>Recent facts</h2>
         <button class="ctx-link" onclick="goTab('facts')">View all</button>
       </div>
       ${table(['Fact'], recent.items.slice(0, 10).map(f => `<tr class="rowlink" onclick="pickFact(${f.id}, this)"><td class="wrap">${factLine(f, `<span>${ts(f.created_at)}</span>`)}</td></tr>`))}
@@ -1151,16 +1217,16 @@ async function doReflect() {
       <td>${pct(h.confidence)}</td>
       <td class="muted">${h.support_facts} fact${h.support_facts === 1 ? '' : 's'}${h.support_episodes <= 1 ? ' · <b>single source</b>' : ' · ' + h.support_episodes + ' conversations'}</td>
     </tr>`);
-    out.innerHTML = `<div class="card"><h3>Answer</h3>
+    out.innerHTML = `<div class="card"><h2>Answer</h2>
       <div class="card-body md answer">${md(res.answer)}</div>
       <div class="muted answer-meta">
         ${res.recall_count} memories recalled · ${mmCount} mental model${mmCount === 1 ? '' : 's'} used · ${res.duration_ms} ms
       </div>
     </div>` +
-    (hyps.length ? `<div class="card"><h3>Unverified beliefs the answer considered (${hyps.length})</h3>
+    (hyps.length ? `<div class="card"><h2>Unverified beliefs the answer considered (${hyps.length})</h2>
       <p class="muted">These are open hypotheses, not facts. If the answer leans on one, it says so.</p>
       ${table(['#', 'Status', 'Belief', 'Confidence', 'Evidence'], hypRows)}</div>` : '') +
-    (sources.length ? `<div class="card"><h3>Sources (${sources.length})</h3>${table(
+    (sources.length ? `<div class="card"><h2>Sources (${sources.length})</h2>${table(
       ['Source', 'Score'], srcRows, 'reading'
     )}</div>` : '');
     if (hyps.length) toast(`${hyps.length} unverified belief${hyps.length === 1 ? '' : 's'} weighed in the answer`);
@@ -1179,7 +1245,7 @@ function recallTraceCard(tr) {
   const weights = [];
   if (tr.recency_weight > 0) weights.push(`recency ${tr.recency_weight} (half-life ${esc(tr.recency_half_life)})`);
   if (tr.importance_weight > 0) weights.push(`importance ${tr.importance_weight}`);
-  return `<div class="card"><h3>How this recall ran</h3>
+  return `<div class="card"><h2>How this recall ran</h2>
     <div class="card-body">
       <div class="muted" style="margin-bottom:10px">
         ${tr.hybrid ? 'Hybrid: vector + keyword' + (tr.graph ? ' + graph' : '') + ', reciprocal rank fusion (k=' + tr.rrf_k + ')' : 'Vector only (no usable keyword terms or hybrid recall is off)'} ·
@@ -1959,7 +2025,7 @@ async function renderMetrics() {
   const unpricedRows = [...unpricedBy.entries()].sort((a, b) => b[1] - a[1])
     .map(([key, n]) => `<tr><td class="mono wrap">${esc(key)}</td><td class="mono">${n.toLocaleString()}</td></tr>`);
   const hint = unpriced > 0
-    ? `<div class="card"><h3>Unpriced calls</h3>
+    ? `<div class="card"><h2>Unpriced calls</h2>
         <p class="muted" style="margin:0 0 8px">A price comes from the provider's catalogue. For a model no catalogue lists, enter it under <a href="#settings">Settings → Models</a>. These counters are cumulative, so a call made with a model that has since been priced keeps showing here.</p>
         ${table(['Model · stage', 'Calls'], unpricedRows)}</div>`
     : '';
@@ -1985,9 +2051,9 @@ async function renderMetrics() {
       ${stat(prompt.toLocaleString(), 'Reasoner prompt tokens')}
       ${stat(completion.toLocaleString(), 'Reasoner completion tokens')}
     </div>` +
-    (costRows.length ? `<div class="card"><h3>Estimated cost by stage</h3><div class="tablewrap"><table><thead><tr><th>Stage</th><th>Cost (configured unit)</th></tr></thead><tbody>${costRows.join('')}</tbody></table></div></div>` : '') +
+    (costRows.length ? `<div class="card"><h2>Estimated cost by stage</h2><div class="tablewrap"><table><thead><tr><th>Stage</th><th>Cost (configured unit)</th></tr></thead><tbody>${costRows.join('')}</tbody></table></div></div>` : '') +
     hint +
-    `<div class="card"><h3>All metrics <span class="muted">${esc(ts(body.updated_at))} · ${esc(source)}</span></h3>` +
+    `<div class="card"><h2>All metrics <span class="muted">${esc(ts(body.updated_at))} · ${esc(source)}</span></h2>` +
     table(['Metric', 'Type', 'Labels', 'Value'], items.map(m => `<tr>
       <td><b>${esc(m.name)}</b>${m.help ? `<div class="muted">${esc(m.help)}</div>` : ''}</td>
       <td class="muted">${esc(m.type)}</td>
@@ -2006,7 +2072,7 @@ async function renderStats() {
       ${stat(when(s.oldest), 'Oldest memory')}
       ${stat(when(s.newest), 'Newest memory')}
     </div>
-    <div class="card"><h3>Tables by size</h3>` +
+    <div class="card"><h2>Tables by size</h2>` +
     table(['Table', 'Rows', 'Size'], rows.slice()
       .sort((a, b) => (b.size_bytes || 0) - (a.size_bytes || 0))
       .map(t => `<tr>
@@ -2048,14 +2114,14 @@ async function renderStatus() {
       ${stat(pending, pending === 1 ? 'Episode waiting' : 'Episodes waiting')}
       ${stat(uptime, 'Uptime')}
     </div>` +
-    `<div class="card"><h3>Build</h3>` + table(['', ''], [
+    `<div class="card"><h2>Build</h2>` + table(['', ''], [
       kv('Version', esc(s.version || 'unknown')),
       kv('Commit', `<span class="mono">${esc(s.commit || 'none')}</span>`),
       kv('Built', esc(s.built || 'unknown')),
       kv('Go', esc(s.go_version || 'unknown')),
       kv('Started', ts(s.started_at)),
     ]) + '</div>' +
-    `<div class="card"><h3>Consolidation</h3>` + table(['', ''], [
+    `<div class="card"><h2>Consolidation</h2>` + table(['', ''], [
       kv('Schedule', freq),
       kv('Last extraction run', whenRun),
     ]) + '</div>';
@@ -2455,7 +2521,7 @@ async function renderLifecycle() {
     : `${ev.target_table.replace(/s$/, '')} #${ev.target_id}`;
 
   document.getElementById('content').innerHTML =
-    `<div class="card"><h3>Retractions and purges</h3>
+    `<div class="card"><h2>Retractions and purges</h2>
       <p class="muted" style="margin:0 0 12px">
         Newest first, up to 200 of each. <b>Retracted</b> means the memory was wrong: it is hidden and
         the claim plus the reason stay here. <b>Purged</b> means it is gone, embedding included; the log
@@ -2512,7 +2578,7 @@ async function renderHypothesisLog() {
     return head + tail || '<span class="muted">-</span>';
   };
   document.getElementById('content').innerHTML =
-    `<div class="card"><h3>Hypothesis log</h3>
+    `<div class="card"><h2>Hypothesis log</h2>
       <p class="muted" style="margin:0 0 12px">
         Newest first, up to 200. Every belief that was ever proposed lands here, including the ones
         that were rejected or deleted and therefore no longer appear under Hypotheses. The actor is
@@ -2554,7 +2620,7 @@ async function renderGoalLog() {
     return head + tail || '<span class="muted">-</span>';
   };
   document.getElementById('content').innerHTML =
-    `<div class="card"><h3>Goal log</h3>
+    `<div class="card"><h2>Goal log</h2>
       <p class="muted" style="margin:0 0 12px">
         Newest first, up to 200. Creating a goal writes the first entry; after that the log records
         what the consolidator inferred (<b>progress</b>, <b>suggested_complete</b>,
@@ -2772,7 +2838,7 @@ async function renderRuns() {
   try { stalls = await apiList('/consolidation/stages' + nsQS('')); } catch (e) { stalls = []; }
   const stuck = stalls.filter(x => x.stalled);
   const stuckBlock = stuck.length ? `<div class="card" style="border-color:var(--red);margin:0 0 16px">
-      <h3>Stalled stages</h3>
+      <h2>Stalled stages</h2>
       <p class="muted">Work is waiting behind a checkpoint that has not moved. Everything after that point is skipped in silence until it clears, which is what a batch the model keeps failing on looks like.</p>
       ${table(['Namespace', 'Stage', 'Checkpoint', 'Waiting', 'Last move'], stuck.map(x => `<tr>
         <td class="mono">${esc(x.namespace)}</td>
@@ -3748,22 +3814,22 @@ function drawCleanup() {
       ${tile('Wordings not normalised', t.unmapped_relations, `of ${t.relations} relations, in ${d.unmapped_total} distinct wordings`)}
     </div>
 
-    <div class="card"><h3>Entities spelled several ways <span class="muted">${cleanupState.kind ? `${groups.length} of the ${d.duplicates.length} most used` : `showing ${d.duplicates.length} of ${d.duplicate_total}`}</span></h3>
+    <div class="card"><h2>Entities spelled several ways <span class="muted">${cleanupState.kind ? `${groups.length} of the ${d.duplicates.length} most used` : `showing ${d.duplicates.length} of ${d.duplicate_total}`}</span></h2>
       <div class="card-body"><div class="cl-chips">${chips}</div>
       <div class="toolbar filters"><button class="btn" id="cl-bulk"${cleanupState.bulking || !bulkN ? ' disabled' : ''} title="Merge every group here into the spelling the system writes itself. You see the total and confirm once." onclick="cleanupBulk()">${cleanupState.bulking ? 'Merging…' : `Bulk: normalise (${bulkN})`}</button></div>
       ${dupHtml}
       ${groups.length > shown.length ? `<button class="btn" onclick="cleanupState.shown+=25;drawCleanup()">Show ${Math.min(25, groups.length - shown.length)} more</button>` : ''}</div></div>
 
-    <div class="card"><h3>Entities no relation mentions <span class="muted">${of(d.islands.length, d.island_total)}</span></h3>
+    <div class="card"><h2>Entities no relation mentions <span class="muted">${of(d.islands.length, d.island_total)}</span></h2>
       <p class="muted" style="margin:0 0 8px">Facts talk about these, but consolidation found no relation for them yet. Some are fine: new or standalone things.</p>
       ${table(['Entity', 'Facts'], islandRows)}</div>
 
-    <div class="card"><h3>Weak relations <span class="muted">${of(d.weak.length, d.weak_total)}</span></h3>
+    <div class="card"><h2>Weak relations <span class="muted">${of(d.weak.length, d.weak_total)}</span></h2>
       <div class="toolbar"><label class="muted">Below <select onchange="cleanupSet('minConf',Number(this.value))">
         ${[0.6, 0.7, 0.8, 0.9].map(v => `<option value="${v}"${cleanupState.minConf === v ? ' selected' : ''}>${Math.round(v * 100)}%</option>`).join('')}</select></label></div>
       ${table(['From', 'Type', 'To', 'Confidence', 'Source fact', ''], weakRows)}</div>
 
-    <div class="card"><h3>Relation wordings never normalised <span class="muted">${of(d.unmapped.length, d.unmapped_total)}</span></h3>
+    <div class="card"><h2>Relation wordings never normalised <span class="muted">${of(d.unmapped.length, d.unmapped_total)}</span></h2>
       <p class="muted" style="margin:0 0 8px">Wordings that only differ in punctuation (for example "pushed to" and "pushed_to") count as one.</p>
       ${table(['Wording', 'Relations', 'Spelled as'], typeRows)}</div>`;
 
@@ -3801,12 +3867,12 @@ async function renderSettings() {
 
   document.getElementById('content').innerHTML = `
     <div class="card">
-      <h3>Consolidation schedule</h3>
+      <h2>Consolidation schedule</h2>
       <p class="muted">New memories arrive as episodes; a run turns them into facts, relationships and patterns. One setting covers the whole installation and takes effect without a restart.</p>
       <div class="card-body">
-        <div class="label" style="padding:0 0 6px">When to consolidate</div>
+        <label class="label" for="sc-mode" style="display:block;padding:0 0 6px">When to consolidate</label>
         <select id="sc-mode" onchange="scSync()" style="width:100%;max-width:460px">${modeOpts}</select>
-        <div class="label" style="padding:20px 0 6px">Interval</div>
+        <label class="label" for="sc-interval" style="display:block;padding:20px 0 6px">Interval</label>
         <select id="sc-interval" style="width:100%;max-width:460px">${intOpts}</select>
         <p class="muted" style="margin:16px 0 0">${modes.find(m => m[0] === s.mode)[2]}</p>
       </div>
@@ -3843,7 +3909,7 @@ async function renderModelsCard() {
     purposes = await api('/models');
     providers = await api('/providers');
   } catch (e) {
-    el.innerHTML = `<div class="card"><h3>Models</h3><p class="muted">${esc(e.message)}</p></div>`;
+    el.innerHTML = `<div class="card"><h2>Models</h2><p class="muted">${esc(e.message)}</p></div>`;
     return;
   }
   // A server that predates the price table still renders the rest of Settings.
@@ -3895,18 +3961,18 @@ async function renderModelsCard() {
       <td class="row-actions"><button onclick="providerTest('${p.slug}')">test</button><button onclick="providerForm('${p.slug}')">edit</button></td></tr>`).join('');
   const addButton = '<button class="primary" onclick="providerAdd()">Add provider</button>';
   el.innerHTML = `<div class="card">
-      <h3>Models</h3>
+      <h2>Models</h2>
       <p class="muted">What each part of consolidation calls. The environment stays the default; a choice made here overrides it and is shown next to it, never instead of it.</p>
       ${table(['Purpose', 'Source', 'Model', 'Price / Mtok', ''], [rows])}
     </div>
     <div class="card">
-      <h3>Prices you entered</h3>
+      <h2>Prices you entered</h2>
       <p class="muted">Used for a model no provider catalogue prices. A rate the catalogue publishes always replaces a rate here, so nothing has to be removed when a provider catches up. Both are per million tokens, in dollars.</p>
       ${table(['Model', 'Input / Mtok', 'Output / Mtok', 'Status', ''], manualRows)}
       <div class="actions" style="margin-top:14px"><button class="primary" onclick="priceDialog('')">Add price</button></div>
     </div>
     <div class="card">
-      <h3>Providers</h3>
+      <h2>Providers</h2>
       <p class="muted">OpenAI-compatible endpoints. The key is write-only: it is stored and never shown again, only its last four characters.</p>
       ${table(['Provider', 'Base URL', 'Key', ''], [provRows])}
       <div class="actions" style="margin-top:14px">${addButton}</div>
@@ -4286,6 +4352,13 @@ async function refresh(opts) {
   if (state.ctxTab !== state.tab) { state.ctxTab = state.tab; ctxIdle(); }
   document.getElementById('ns-select').disabled = state.tab === 'namespaces' || state.tab === 'settings' || state.tab === 'status';
   const c = document.getElementById('content');
+  // Another page: take the old one off the screen with its buttons, and forget
+  // lookups that were still waiting.
+  if (c.dataset.view !== viewKey()) {
+    c.dataset.view = viewKey();
+    c.replaceChildren();
+    graphFactCache.clear();
+  }
   if (!quiet) document.getElementById('loading').style.display = 'block';
   destroyGraph();
   liveStop();
@@ -4298,8 +4371,9 @@ async function refresh(opts) {
     // blanks the screen.
     await renderers[state.tab]();
   } catch (e) {
-    c.innerHTML = `<div class="empty error">${esc(e.message)}</div>`;
-    toast(e.message, true);
+    const what = e instanceof TypeError && /fetch|network|load failed/i.test(e.message)
+      ? 'Could not reach the CortexIQ server.' : e.message;
+    c.innerHTML = `<div class="empty error" role="alert"><div>${esc(what)}</div><button type="button" onclick="refresh()">Try again</button></div>`;
   } finally {
     document.getElementById('loading').style.display = 'none';
   }

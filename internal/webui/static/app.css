@@ -269,13 +269,13 @@ dialog .actions button.danger:hover { background: color-mix(in srgb, var(--red) 
 .stat .lbl { color: var(--muted); font-size: 13px; }
 
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 0 6px; }
-.card-head h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.card-head h2, .card-head h3 { margin: 0; font-size: 17px; font-weight: 600; }
 
 /* ---------- sections & tables ---------- */
 /* A "card" is a titled section on the ground itself: space separates, not a box. */
 .card { margin-bottom: 38px; min-width: 0; }
-.card > h3 { margin: 0 0 10px; font-size: 17px; font-weight: 600; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.card > h3 .muted { font-weight: 400; }
+.card > h2, .card > h3 { margin: 0 0 10px; font-size: 17px; font-weight: 600; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.card > h2 .muted, .card > h3 .muted { font-weight: 400; }
 .card > p { margin: 0 0 12px; max-width: var(--measure); }
 .card > .card-body { padding: 0; }
 .card > .actions { padding: 0; margin-top: 12px; }

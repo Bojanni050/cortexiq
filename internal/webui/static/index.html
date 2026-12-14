@@ -63,7 +63,7 @@ try { if (localStorage.getItem('cq.ctx') === 'closed') document.documentElement.
       aria-label="Resize the context column" aria-valuemin="320" tabindex="0"
       title="Drag to resize the context column (double-click to reset)"></div>
     <div class="ctx-head">
-      <h2 id="ctx-title">Nothing selected</h2>
+      <h2 id="ctx-title" tabindex="-1">Nothing selected</h2>
       <button class="icon-btn" onclick="hideCtx()" aria-label="Hide context column">×</button>
     </div>
     <div class="ctx-body" id="ctx-body"></div>
@@ -73,7 +73,7 @@ try { if (localStorage.getItem('cq.ctx') === 'closed') document.documentElement.
 <dialog id="dlg"></dialog>
 <dialog id="modal-ui"></dialog>
 <dialog id="cmdk" class="cmdk" aria-label="Quick jump"></dialog>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script src="/ui/app.js"></script>
 </body>
 </html>
