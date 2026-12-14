@@ -324,6 +324,13 @@ td.nsname { padding-left: calc(var(--depth, 0) * 18px); }
 .answer.md { font-size: var(--read); max-width: var(--measure); }
 .answer-meta { margin-top: 12px; }
 
+/* Ranks and scores wait until the run is opened up. */
+.arm { display: none; }
+#recall-out:has(details.trace[open]) .arm { display: inline; }
+#recall-out .trace { margin-top: 24px; }
+details.trace > summary, details.cl-rules > summary { cursor: pointer; color: var(--fg-2); }
+details.trace[open] > summary, details.cl-rules[open] > summary { margin-bottom: 10px; }
+
 /* ---------- memories: the reading list ---------- */
 /* Every remembered sentence has one size. The dot in the gutter says what it is:
    filled and sized by confidence for a fact, an open ring for a raw episode. */

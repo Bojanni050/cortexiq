@@ -697,3 +697,8 @@
 - Findings: het overzicht toonde acht gelijke tellers en rangschikte niets (F20).
 - Conclusions: bovenaan staan de dingen zelf, niet alleen aantallen: open contradicties, hypotheses met status corroborated en actieve doelen waarvan de laatste gebeurtenis `suggested_complete` is, elk met de actie ernaast. Geen serverwijziging.
 - Actions: `app.js` (`renderOverview`, `needsGroup`), `app.css` (knoppen onder de tekst onder 560 px). De tellers voor contradicties en "Waiting for you" zijn vervangen door dit blok. Getest met `go test ./internal/webui/` en in de browser op 1440, 1100 (licht thema) en 390 px met verzonnen data. Niet uitgerold.
+
+## 2026-12-14 — Dashboard-critique: teksten en dialogen
+- Findings: de recall-trace stond boven de resultaten (F13), zoekscores leken op zekerheid en gebruikten vakjargon (F21, F24), Clean-up begon met een lange alinea (F14), doelen en hypotheses veranderden met één klik en dialogen noemden alleen een id (F9, F10), id's stonden dubbel en de tijdlijn had hoofdletters (F28, F29).
+- Conclusions: resultaten eerst; rangen en scores zijn er nog en verschijnen als "How this recall ran" open staat. De dashboardtaal blijft Engels. Geen help-link toegevoegd. Undo bestaat niet in de API, dus alleen bevestigen.
+- Actions: `app.js`, `app.css`. Getest met `node --check`, `go test ./internal/webui/` en in de browser op 1440 px (licht thema) met verzonnen data; Reflect en de tijdlijn niet nagekeken. Niet uitgerold.

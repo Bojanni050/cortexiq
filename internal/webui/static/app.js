@@ -987,7 +987,7 @@ function renderEpisodeCtx(d, w) {
       <div class="ctx-note">An episode is immutable: consolidation reads it and writes facts, but never edits the memory itself.</div>
     </div>
     <div class="ctx-section">
-      <div class="ctx-section-head"><h3>Metadata</h3><span class="count">#${e.id}</span></div>
+      <div class="ctx-section-head"><h3>Metadata</h3></div>
       <dl class="metagrid">
         <dt>Tags</dt><dd>${tags}</dd>
         <dt>Namespace</dt><dd class="mono">${esc(nsSlug(e.namespace_id))}</dd>
@@ -1076,7 +1076,7 @@ function renderFactCtx(f, episodes, w) {
       ${sources}
     </div>
     <div class="ctx-section">
-      <div class="ctx-section-head"><h3>Metadata</h3><span class="count">#${f.id}</span></div>
+      <div class="ctx-section-head"><h3>Metadata</h3></div>
       <dl class="metagrid">
         <dt>Tags</dt><dd>${tags}</dd>
         <dt>Namespace</dt><dd class="mono">${esc(nsSlug(f.namespace_id))}</dd>
@@ -1153,10 +1153,10 @@ async function renderOverview() {
       `<button onclick="conResolve(${c.id})">resolve</button>`)))
     + needsGroup('Hypotheses to confirm', hypoTotal, 'hypotheses', hypos.items.map(h => needsRow(
       `${esc(h.content)}${h.verification_plan ? `<div class="muted">${esc(h.verification_plan)}</div>` : ''}`,
-      `<button onclick="hypoConfirm(${h.id})">confirm</button> <button onclick="hypoReject(${h.id})">reject</button>`)))
+      `<button data-text="${esc(h.content)}" onclick="hypoConfirm(${h.id}, this.dataset.text)">confirm</button> <button onclick="hypoReject(${h.id})">reject</button>`)))
     + needsGroup('Goals that look finished', done.length, 'goals', done.slice(0, NEEDS).map(g => needsRow(
       `${esc(g.content)}${g.latest_event.note ? `<div class="muted">${esc(g.latest_event.note)}</div>` : ''}`,
-      `<button onclick="goalComplete(${g.id})">complete</button>`)));
+      `<button data-text="${esc(g.content)}" onclick="goalComplete(${g.id}, this.dataset.text)">complete</button>`)));
   const pending = backlog.pending_episodes || 0;
   const backlogLine = `Last consolidation <b>${ago(backlog.last_run)}</b> · ` + (pending
     ? `<b>${pending}</b> episode${pending === 1 ? '' : 's'} waiting for extraction`
@@ -1200,25 +1200,33 @@ async function renderRecall() {
     </div>` + '<div class="toolbar filters">' +
     `<label class="muted"><input type="checkbox" id="rt-fact" checked> Facts</label>` +
     `<label class="muted"><input type="checkbox" id="rt-episode" checked> Episodes</label>` +
-    `<label class="muted">Graph arm <select id="rt-graph"><option value="">default</option><option value="on">on</option><option value="off">off</option></select></label>` +
+    `<label class="muted">Follow relations <select id="rt-graph"><option value="">default</option><option value="on">on</option><option value="off">off</option></select></label>` +
     `<label class="muted">Limit <select id="rlimit"><option>10</option><option selected>20</option><option>50</option><option>100</option></select></label>` +
-    `<label class="muted">As of <input type="datetime-local" id="rasof"></label>` +
+    `<label class="muted">Memory as it was on <input type="datetime-local" id="rasof"></label>` +
     '</div><div id="recall-out"></div>';
   document.getElementById('q').addEventListener('keydown', e => { if (e.key === 'Enter') doRecall(); });
 }
 // armNote says where one search arm placed a result: its rank and raw score, or
 // nothing when the arm did not return it.
 function armNote(name, rank, score, digits) {
-  return rank ? `<span>${name} #${rank} (${Number(score).toFixed(digits)})</span>` : '';
+  if (!rank) return '';
+  const n = Number(score);
+  return `<span class="arm">${name} #${rank}${Number.isFinite(n) ? ` (${n.toFixed(digits)})` : ''}</span>`;
+}
+// Which searches found a result, in words. The ranks and scores behind it show
+// once "How this recall ran" is open.
+function foundBy(t) {
+  const by = [t.vector_rank && 'meaning', t.keyword_rank && 'keywords', t.graph_rank && 'relations'].filter(Boolean);
+  return by.length ? `<span>found by ${by.join(', ')}</span>` : '';
 }
 // recallLine is one result in the same reading style as the fact and episode
 // lists; how it was ranked rides underneath instead of in columns of its own.
 function recallLine(r) {
   const t = r.trace || {};
   const boost = (t.recency_factor != null && (t.recency_factor !== 1 || t.importance_factor !== 1))
-    ? `<span>recency ×${t.recency_factor.toFixed(2)}, importance ×${t.importance_factor.toFixed(2)}</span>` : '';
+    ? `<span class="arm">recency ×${t.recency_factor.toFixed(2)}, importance ×${t.importance_factor.toFixed(2)}</span>` : '';
   const dot = r.type === 'fact' ? magnitude(r) : '<i class="mag raw" aria-hidden="true"></i>';
-  return `<div class="mem">${dot}<div><div class="mem-text">${esc(r.content)}</div><div class="mem-meta"><span>${esc(r.type)}</span>${state.ns === '/' ? `<span>${esc(nsSlug(r.namespace_id))}</span>` : ''}<span>${ts(r.occurred_at || r.created_at)}</span>${armNote('vector', t.vector_rank, t.vector_similarity, 3)}${armNote('keyword', t.keyword_rank, t.keyword_score, 3)}${armNote('graph', t.graph_rank, t.graph_score, 2)}${t.fused_score != null ? `<span>fused ${t.fused_score.toFixed(3)}</span>` : ''}${boost}<span class="mono">#${r.id}</span>${tagChips(r.tags, false)}</div></div></div>`;
+  return `<div class="mem">${dot}<div><div class="mem-text">${esc(r.content)}</div><div class="mem-meta"><span>${esc(r.type)}</span>${state.ns === '/' ? `<span>${esc(nsSlug(r.namespace_id))}</span>` : ''}<span>${ts(r.occurred_at || r.created_at)}</span>${foundBy(t)}${armNote('vector', t.vector_rank, t.vector_similarity, 3)}${armNote('keyword', t.keyword_rank, t.keyword_score, 3)}${armNote('graph', t.graph_rank, t.graph_score, 2)}${t.fused_score != null ? `<span class="arm">fused ${t.fused_score.toFixed(3)}</span>` : ''}${boost}<span class="mono">#${r.id}</span>${tagChips(r.tags, false)}</div></div></div>`;
 }
 // Only facts and episodes have a context column to open.
 function resultRow(r, cells) {
@@ -1239,10 +1247,18 @@ async function doRecall() {
   try {
     const res = await api('/recall', { method: 'POST', body: JSON.stringify(body) });
     const results = (res && res.results) || [];
-    document.getElementById('recall-out').innerHTML = recallTraceCard(res && res.trace) + table(
-      ['Result', 'Score'],
-      results.map(r => resultRow(r, `<td class="wrap">${recallLine(r)}</td><td>${pct(r.score)}</td>`)), 'reading');
+    document.getElementById('recall-out').innerHTML = (results.length ? table(['Result', 'Relevance'],
+      results.map(r => resultRow(r, `<td class="wrap">${recallLine(r)}</td><td>${relevance(r.score)}</td>`)), 'reading')
+      : '<div class="empty"><div>No memory matched. Try other words, or widen the namespace.</div></div>') +
+      recallTraceCard(res && res.trace);
   } catch (e) { toast(e.message, true); }
+}
+
+// A search score orders the results; it says nothing about how sure the memory
+// is, so it is not drawn like the confidence bar.
+function relevance(v) {
+  const n = Number(v);
+  return `<span class="muted mono">${Number.isFinite(n) ? n.toFixed(2) : '-'}</span>`;
 }
 
 function sourceTypeBadge(type) {
@@ -1259,9 +1275,9 @@ async function renderReflect() {
       <button class="primary" onclick="doReflect()">Reflect</button>
     </div>` + '<div class="toolbar filters">' +
     `<label class="muted">Limit <select id="rl-limit"><option>5</option><option selected>10</option><option>20</option><option>50</option></select></label>` +
-    `<label class="muted">MMR <select id="rl-mmr"><option value="" selected>default</option><option value="0">0 (relevance)</option><option value="0.5">0.5 (balanced)</option><option value="1">1 (diversity)</option></select></label>` +
+    `<label class="muted">Source variety <select id="rl-mmr"><option value="" selected>default</option><option value="0">most relevant</option><option value="0.5">balanced</option><option value="1">most varied</option></select></label>` +
     `<label class="muted">Context <input type="text" id="rl-context" placeholder="optional extra context" style="min-width:200px"></label>` +
-    `<label class="muted">As of <input type="datetime-local" id="rl-asof"></label>` +
+    `<label class="muted">Memory as it was on <input type="datetime-local" id="rl-asof"></label>` +
     `<label class="muted"><input type="checkbox" id="rl-skip-mm"> Skip mental models</label>` +
     '</div><div id="reflect-out"></div>';
   document.getElementById('rq').addEventListener('keydown', e => { if (e.key === 'Enter') doReflect(); });
@@ -1289,7 +1305,7 @@ async function doReflect() {
     const sources = res.sources || [];
     const mmCount = res.mental_model_count || 0;
     const hyps = res.hypotheses || [];
-    const srcRows = sources.map(s => resultRow(s, `<td class="wrap"><div class="mem"><i class="mag${s.type === 'fact' ? '' : ' raw'}" aria-hidden="true"></i><div><div class="mem-text">${esc(s.content)}</div><div class="mem-meta"><span>${esc(s.type)}</span><span class="mono">#${s.id}</span></div></div></div></td><td>${pct(s.score)}</td>`));
+    const srcRows = sources.map(s => resultRow(s, `<td class="wrap"><div class="mem"><i class="mag${s.type === 'fact' ? '' : ' raw'}" aria-hidden="true"></i><div><div class="mem-text">${esc(s.content)}</div><div class="mem-meta"><span>${esc(s.type)}</span><span class="mono">#${s.id}</span></div></div></div></td><td>${relevance(s.score)}</td>`));
     // The answer may rest on a belief the system has not verified. Showing it
     // here, with how thin the evidence is, is the difference between an answer
     // and a guess dressed the same way.
@@ -1310,7 +1326,7 @@ async function doReflect() {
       <p class="muted">These are open hypotheses, not facts. If the answer leans on one, it says so.</p>
       ${table(['#', 'Status', 'Belief', 'Confidence', 'Evidence'], hypRows)}</div>` : '') +
     (sources.length ? `<div class="card"><h2>Sources (${sources.length})</h2>${table(
-      ['Source', 'Score'], srcRows, 'reading'
+      ['Source', 'Relevance'], srcRows, 'reading'
     )}</div>` : '');
     if (hyps.length) toast(`${hyps.length} unverified belief${hyps.length === 1 ? '' : 's'} weighed in the answer`);
   } catch (e) {
@@ -1328,7 +1344,7 @@ function recallTraceCard(tr) {
   const weights = [];
   if (tr.recency_weight > 0) weights.push(`recency ${tr.recency_weight} (half-life ${esc(tr.recency_half_life)})`);
   if (tr.importance_weight > 0) weights.push(`importance ${tr.importance_weight}`);
-  return `<div class="card"><h2>How this recall ran</h2>
+  return `<details class="card trace"><summary>How this recall ran</summary>
     <div class="card-body">
       <div class="muted" style="margin-bottom:10px">
         ${tr.hybrid ? 'Hybrid: vector + keyword' + (tr.graph ? ' + graph' : '') + ', reciprocal rank fusion (k=' + tr.rrf_k + ')' : 'Vector only (no usable keyword terms or hybrid recall is off)'} ·
@@ -1340,7 +1356,7 @@ function recallTraceCard(tr) {
       ${tr.keyword_query ? `<div style="margin-bottom:10px">Keyword query: <span class="mono">${esc(tr.keyword_query)}</span></div>` : ''}
       ${tr.graph ? `<div style="margin-bottom:10px">Entities named in the query: ${(tr.graph_entities || []).length ? (tr.graph_entities || []).map(e => `<span class="badge pending">${esc(e)}</span>`).join(' ') : '<span class="muted">none: the graph arm had nothing to start from</span>'}</div>` : ''}
       <div style="display:flex;flex-wrap:wrap;gap:6px">${steps}</div>
-    </div></div>`;
+    </div></details>`;
 }
 
 async function renderEpisodes() {
@@ -1437,7 +1453,7 @@ async function renderGoals() {
         ['Related', related(g, L)],
         ['Namespace', `<span class="mono">${esc(nsSlug(g.namespace_id))}</span>`],
         ['Created', ts(g.created_at)],
-      ]), '#' + g.id)}
+      ]))}
       ${g.notes ? ctxSection('Notes', `<div class="ctx-quote">${esc(g.notes)}</div>`) : ''}
       ${g.latest_event ? goalEventSection(g.latest_event) : ''}`,
   });
@@ -1468,12 +1484,26 @@ async function goalCreate() {
     priority: parseInt(document.getElementById('g-priority').value || '5', 10) }) });
   dlgClose(); refresh(); toast('Goal created');
 }
-async function goalComplete(id) {
-  await api(`/goals/${id}/complete`, { method: 'POST', body: JSON.stringify({ notes: 'completed via UI' }) });
+// goalNote asks before a goal is closed; the note is optional.
+async function goalNote(verb, id, text) {
+  const note = await uiPrompt({
+    title: `${verb} goal #${id}`,
+    message: text || itemText('goals', id),
+    label: 'Note (optional)',
+    confirmLabel: `${verb} goal`,
+  });
+  return note === null ? null : note.trim();
+}
+async function goalComplete(id, text) {
+  const note = await goalNote('Complete', id, text);
+  if (note === null) return;
+  await api(`/goals/${id}/complete`, { method: 'POST', body: JSON.stringify({ notes: note || 'completed via UI' }) });
   refresh(); toast('Goal completed');
 }
 async function goalAbandon(id) {
-  await api(`/goals/${id}/abandon`, { method: 'POST', body: JSON.stringify({ notes: 'abandoned via UI' }) });
+  const note = await goalNote('Abandon', id);
+  if (note === null) return;
+  await api(`/goals/${id}/abandon`, { method: 'POST', body: JSON.stringify({ notes: note || 'abandoned via UI' }) });
   refresh(); toast('Goal abandoned');
 }
 
@@ -1859,10 +1889,17 @@ async function renderHypotheses() {
         ['Namespace', `<span class="mono">${esc(nsSlug(h.namespace_id))}</span>`],
         h.method ? ['Method', esc(h.method)] : null,
         ['Updated', ts(h.updated_at)],
-      ]), '#' + h.id)}`,
+      ]))}`,
   });
 }
-async function hypoConfirm(id) {
+async function hypoConfirm(id, text) {
+  const ok = await uiConfirm({
+    title: `Confirm hypothesis #${id}`,
+    details: text || itemText('hypotheses', id),
+    message: 'This stores the belief as a fact.',
+    confirmLabel: 'Confirm as fact',
+  });
+  if (!ok) return;
   await api(`/hypotheses/${id}/confirm`, { method: 'POST', body: '{}' }); refresh(); toast('Hypothesis confirmed');
 }
 async function hypoRevive(id) {
@@ -1981,7 +2018,7 @@ async function renderFailures() {
         ['Goal', goal(f)],
         ['Namespace', `<span class="mono">${esc(nsSlug(f.namespace_id))}</span>`],
         ['Created', ts(f.created_at)],
-      ]), '#' + f.id)}`,
+      ]))}`,
   });
 }
 async function failDialog() {
@@ -2047,7 +2084,7 @@ async function renderLinks() {
         ['Confidence', pctCompact(l.confidence)],
         l.method ? ['Method', esc(l.method)] : null,
         ['Created', ts(l.created_at)],
-      ]), '#' + l.id)}`,
+      ]))}`,
   });
 }
 
@@ -2087,7 +2124,7 @@ async function renderNamespaces() {
       ${ctxSection('What it holds', metaGrid([
         ...kinds.map((k, i) => [k.charAt(0).toUpperCase() + k.slice(1), cell(n.id, i)]),
         ['Created', ts(n.created_at)],
-      ]), '#' + n.id)}
+      ]))}
       <div class="ctx-note">Counts are global and follow the tree: this namespace plus everything under it. A “+” means the list hit the API's 1000-row cap.</div>`,
   });
 }
@@ -2388,10 +2425,19 @@ async function retract(kind, id, related) {
     toast('Retracted');
   } catch (e) { toast(e.message, true); }
 }
+const NOUNS = {goals: 'goal', hypotheses: 'hypothesis', failures: 'failure', patterns: 'pattern', 'mental-models': 'mental model'};
+// The sentence a dialog is about, from the list or overview row that holds it.
+function itemText(tab, id) {
+  const L = state.lists[tab];
+  const it = L && L.items.find(x => x.id === id);
+  return it ? it.content || it.name || '' : '';
+}
 async function del(kind, id) {
+  const noun = NOUNS[kind] || kind;
   const ok = await uiConfirm({
-    title: `Delete ${kind.slice(0, -1)} #${id}`,
-    message: 'Are you sure you want to delete this item?',
+    title: `Delete ${noun} #${id}`,
+    details: itemText(kind === 'mental-models' ? 'mental' : kind, id),
+    message: `Delete this ${noun}? The dashboard has no undo.`,
     confirmLabel: 'Delete',
     danger: true,
   });
@@ -2790,7 +2836,7 @@ async function renderJobs() {
         ['Created', ts(j.created_at)],
         ['Started', j.started_at ? ts(j.started_at) : '<span class="muted">-</span>'],
         ['Finished', j.finished_at ? ts(j.finished_at) : '<span class="muted">-</span>'],
-      ]), '#' + j.id)}
+      ]))}
       ${ctxSection('Payload', `<button onclick="jobPayload(${j.id})">Load the queued write</button>
         <div id="job-payload-${j.id}" class="muted"></div>`)}`,
   });
@@ -2838,7 +2884,7 @@ async function renderPatterns() {
         ['Relationships', ids(p.source_rel_ids, '#')],
         ['Namespace', `<span class="mono">${esc(nsSlug(p.namespace_id))}</span>`],
         ['Created', ts(p.created_at)],
-      ]), '#' + p.id)}`,
+      ]))}`,
   });
 }
 
@@ -3405,7 +3451,7 @@ function drawTimeline() {
   const maxL = Math.max(1, ...learned), maxC = Math.max(1, ...closed);
   const colW = plotW / n, base = 28;
   let svg = `<svg id="t-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fact timeline per entity">`;
-  svg += `<text x="8" y="14" class="tl-axis">LEARNED</text><text x="8" y="${base + 14}" class="tl-axis">REPLACED</text>`;
+  svg += `<text x="8" y="14" class="tl-axis">Learned</text><text x="8" y="${base + 14}" class="tl-axis">Replaced</text>`;
   learned.forEach((c, i) => { if (c) { const h = Math.max(1.5, (c / maxL) * (base - 4)); svg += `<rect x="${TL.label + i * colW + 0.5}" y="${base - h}" width="${Math.max(1, colW - 1)}" height="${h}" fill="var(--accent)" fill-opacity=".75"/>`; } });
   closed.forEach((c, i) => { if (c) { const h = Math.max(1.5, (c / maxC) * 12); svg += `<rect x="${TL.label + i * colW + 0.5}" y="${base + 1}" width="${Math.max(1, colW - 1)}" height="${h}" fill="var(--red)" fill-opacity=".8"/>`; } });
   const step = n <= 21 ? 1 : n <= 70 ? 7 : 30;
@@ -3916,7 +3962,11 @@ function drawCleanup() {
     `<td class="muted">${u.spellings.length > 1 ? u.spellings.map(esc).join(', ') : ''}</td></tr>`);
 
   body.innerHTML = `
-    <p class="cl-note">Nothing changes until you press Normalise on a group, which merges its spellings into the form the system writes; you see the total and confirm once. A group only appears when its spellings differ in capitals or by a leading "the" — the two differences the write side settles anyway — so there is nothing here to weigh, and the background sweep does the same every few hours. A note in brackets is part of the name: "Nginx (web-01.example.net)", "Nginx cache (example.net)", "integration tests (api_test.go)" and "Trigger 12 (Example Shop, GTM-XXXXXXX)" each name their own thing, so those spellings are never grouped and are never folded; merging across a note is refused by the server. A separator is never treated as a duplicate either: "Google Ads" the product and "google-ads" the package are two names, as are "negative prompt" and "negative_prompt". Spelling cannot find real aliases, such as a person named in full in one place and by first name in another, so those still need your eye.</p>
+    <p class="cl-note">Nothing changes until you press Normalise on a group and confirm.</p>
+    <details class="cl-rules"><summary>What counts as the same name</summary>
+      <p class="cl-note">A group appears only when its spellings differ in capitals or by a leading "the". Normalise merges them into the form the system writes, which the background sweep also does every few hours.</p>
+      <p class="cl-note">A note in brackets is part of the name: "Nginx (web-01.example.net)", "Nginx cache (example.net)", "integration tests (api_test.go)" and "Trigger 12 (Example Shop, GTM-XXXXXXX)" each name their own thing, so those spellings are never grouped and are never folded; merging across a note is refused by the server. A separator is never treated as a duplicate either: "Google Ads" the product and "google-ads" the package are two names, as are "negative prompt" and "negative_prompt". Spelling cannot find real aliases, such as a person named in full in one place and by first name in another, so those still need your eye.</p>
+    </details>
     <div class="cl-grid">
       ${tile('Spelled several ways', d.duplicate_total, 'groups of entity names that look like one')}
       ${tile('Entities without relations', d.island_total, `of ${t.fact_entities} entities that facts mention`)}
