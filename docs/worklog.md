@@ -737,3 +737,8 @@
 - Findings: het zelf afhandelen van contradicties stond nog niet op productie.
 - Conclusions: met akkoord uitgerold; geen migratie of configuratie.
 - Actions: commit d652397, CI en Release-workflow groen, `ssh strato-vps cortexiq-deploy 0.1.137`. Backup `cortexiq-20261214T171151Z.dump`. Daarna `cortexiq version` = v0.1.137, containers draaien, geen error/panic/fatal in de app-logs van de eerste minuut. `docs/STATUS.md` bijgewerkt. Nog te volgen: nieuwe automatisch vervangen feiten onder Resolved.
+
+## 2026-12-14 — Uitgezette namespaces tellen niet als vastgelopen
+- Findings: het dashboard toonde onder Waiting 196 episodes en 214 failures voor `/archief/claude-code/cortexiq`, terwijl `/archief` bewust `consolidation.enabled=false` heeft. De stall-lijst en `NamespacesWithPendingWork` keken niet naar die schakelaar; de planner plande daardoor ook herhaalpogingen in.
+- Conclusions: beide slaan uitgezette namespaces over, net als de wachtrijteller al deed. De instelling zelf blijft uit.
+- Actions: `internal/brain/progress.go`, test in `consolidation_switch_integration_test.go`. `go test ./...` groen met database. Niet uitgerold.

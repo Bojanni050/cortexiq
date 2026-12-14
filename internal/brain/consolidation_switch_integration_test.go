@@ -41,3 +41,48 @@ func TestIntegrationConsolidationSwitch(t *testing.T) {
 		t.Fatalf("on again: result %+v, err %v", res, err)
 	}
 }
+
+// A switched-off namespace keeps its old checkpoint while episodes pile up behind
+// it. That is neither a stall nor a reason for the scheduler to retry.
+func TestIntegrationConsolidationOffIsNotStalled(t *testing.T) {
+	e := newEnv(t, nil)
+	if _, err := e.b.Remember(e.ctx, e.ns, "the deploy takes a verified database backup first", nil); err != nil {
+		t.Fatalf("Remember: %v", err)
+	}
+	if _, err := e.b.GetOrCreateConsolidationProgress(e.ctx, e.nsID); err != nil {
+		t.Fatalf("GetOrCreateConsolidationProgress: %v", err)
+	}
+	if _, err := e.b.pool.Exec(e.ctx,
+		`UPDATE consolidation_progress SET last_run = now() - interval '6 hours' WHERE namespace_id = $1`, e.nsID,
+	); err != nil {
+		t.Fatalf("backdate last run: %v", err)
+	}
+	seen := func() (stalled, retried bool) {
+		t.Helper()
+		stalls, err := e.b.ConsolidationStageStalls(e.ctx, []string{e.ns})
+		if err != nil {
+			t.Fatalf("ConsolidationStageStalls: %v", err)
+		}
+		for _, s := range stalls {
+			stalled = stalled || s.Stalled
+		}
+		ids, err := e.b.NamespacesWithPendingWork(e.ctx)
+		if err != nil {
+			t.Fatalf("NamespacesWithPendingWork: %v", err)
+		}
+		for _, id := range ids {
+			retried = retried || id == e.nsID
+		}
+		return stalled, retried
+	}
+
+	if stalled, retried := seen(); !stalled || !retried {
+		t.Fatalf("on: stalled %v, retried %v, want both", stalled, retried)
+	}
+	if err := e.b.SetNamespaceConfig(e.ctx, e.ns, map[string]any{KeyConsolidationEnabled: false}); err != nil {
+		t.Fatalf("SetNamespaceConfig: %v", err)
+	}
+	if stalled, retried := seen(); stalled || retried {
+		t.Errorf("off: stalled %v, retried %v, want neither", stalled, retried)
+	}
+}

@@ -134,7 +134,8 @@ type stageCursor struct {
 
 // ConsolidationStageStalls reports the stages that have work waiting but have not
 // advanced in a while. A stage with nothing pending is not a stall: an idle
-// namespace looks the same as a broken one otherwise.
+// namespace looks the same as a broken one otherwise. A namespace with
+// consolidation off is left out: nothing there is waiting to be read.
 func (b *Brain) ConsolidationStageStalls(ctx context.Context, namespaceSlugs []string) ([]StageStall, error) {
 	nsIDs, err := b.resolveNamespaceIDs(ctx, namespaceSlugs)
 	if err != nil {
@@ -172,6 +173,12 @@ func (b *Brain) ConsolidationStageStalls(ctx context.Context, namespaceSlugs []s
 			&stages[4], &stages[5], &stages[6],
 			&changed, &lastRun); err != nil {
 			return nil, fmt.Errorf("scan stage stalls: %w", err)
+		}
+
+		if _, enabled, err := b.consolidationEnabled(ctx, id); err != nil {
+			return nil, err
+		} else if !enabled {
+			continue
 		}
 
 		// Each stage is named after the checkpoint it actually advances. There is no
@@ -251,6 +258,7 @@ func (b *Brain) pendingBehindCheckpoints(ctx context.Context, nsID int64, stages
 // failures, hypotheses, causal) legitimately leave their checkpoint behind when
 // they have nothing to look at — a namespace without goals never advances the
 // goal checkpoint — so using them would schedule a retry on every tick forever.
+// Namespaces with consolidation off are left out for the same reason.
 func (b *Brain) NamespacesWithPendingWork(ctx context.Context) ([]int64, error) {
 	rows, err := b.pool.Query(ctx,
 		`SELECT DISTINCT n.id
@@ -276,5 +284,17 @@ func (b *Brain) NamespacesWithPendingWork(ctx context.Context) ([]int64, error) 
 		}
 		ids = append(ids, id)
 	}
-	return ids, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	on := ids[:0]
+	for _, id := range ids {
+		if _, enabled, err := b.consolidationEnabled(ctx, id); err != nil {
+			return nil, err
+		} else if enabled {
+			on = append(on, id)
+		}
+	}
+	return on, nil
 }
