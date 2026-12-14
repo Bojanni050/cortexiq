@@ -659,3 +659,7 @@
 ## 2026-12-14 — CI: Actions op commit-SHA, time-outs, `*.test` genegeerd
 - Findings: een proefdraai van procoder op een kopie van de repo meldde dat de workflows Actions op verplaatsbare tags gebruikten, dat jobs geen `timeout-minutes` hadden en dat `.gitignore` geen `*.test` had.
 - Actions: in `ci.yml`, `release.yml` en `benchmark.yml` elke externe Action vastgezet op de commit-SHA van de huidige tag (versie als commentaar); time-outs: CI en binaries 15 min, Docker-jobs en benchmark 30 min (recente maxima 0,8 tot 2,8 min); `*.test` aan `.gitignore`. `.github/dependabot.yml` werkt de SHA's wekelijks bij in één gegroepeerde PR.
+
+## 2026-12-14 — Dependabot-PR #11 gemerged: `upload-artifact` v7.0.2
+- Findings: eerste PR van Dependabot; CI was groen. De uploadstap is niet getest: de benchmark slaat alles na de sleutelcontrole over (`Run example benchmark`, drempelcontrole en upload stonden op `skipped`, ook na de merge op `main`), dus de groene Benchmark-run heeft niets gemeten.
+- Actions: #11 gesquasht naar `main` (`57fa7f5`); CI groen.
