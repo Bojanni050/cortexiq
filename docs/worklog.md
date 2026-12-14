@@ -755,3 +755,11 @@
 - Gecontroleerd: `go test ./...` met database groen (dekking 51,6%, ondergrens 43,5%), `go vet` en `gofmt` schoon, commando van begin tot eind gedraaid met een nep-embeddingserver en zelfgemaakte data. Nog niet gedraaid op de echte dataset.
 - Gevonden, niet opgelost: `benchmark run` geeft `question_date` door als `as_of`. Dat is kennistijd, dus net ingeladen herinneringen vallen erbuiten (getest op recall: 0 resultaten met as_of 2023, 1 zonder). Temporele scores uit die runner zijn daardoor niet te vertrouwen.
 - Gevonden, niet aangepast: `docs/design-longmemeval.md` beschrijft LongMemEval_M als 2670 vragen met korte sessies; volgens de officiële README heeft M ook 500 vragen, met ongeveer 500 sessies per vraag.
+
+## 2026-12-15 — uitslag zoekmeting LongMemEval_S
+
+- Opzet: multi-session en temporeel, 248 vragen, lokaal `bge-m3` (1024 dimensies), geen reranker, geen feiten (alleen episodes), tijdelijke database. Looptijd 40 minuten.
+- Uitslag (alle bewijssessies gevonden): limiet 10 → 88,3%, limiet 30 → 96,4%. Multi-session 88,4% → 96,7%, temporeel 88,1% → 96,0%. 24 vragen vonden meer bewijs, geen enkele minder.
+- Betekenis: `depth=deep` vervalt niet op grond van het zoeken. Het criterium (meer goed beantwoorde vragen) is hiermee niet gemeten. Een haystack is maar zo'n 79 delen, dus 30 resultaten is ongeveer 38% ervan, en kost drie keer zoveel context.
+- 1 vraag mislukte: `invalid segment header at block 588 (SQLSTATE XX001)` in de trefwoordzoekopdracht, bij 4 gelijktijdige vragen die schrijven en verwijderen. Niet onderzocht; de database is weg. Vermoeden (niet bewezen): de BM25-index van `pg_textsearch`, die productie ook gebruikt.
+- Ruwe uitkomsten: `eval/local/longmemeval/full-multi-temporal.json` (niet in git).

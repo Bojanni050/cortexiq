@@ -71,6 +71,13 @@ weakest in memhole's table too), a run with `depth: deep` answers more
 questions than the same run without it, with the same answer model. If it
 does not, drop it.
 
+Measured 2026-12-15, retrieval only (`eval longmemeval`, LongMemEval_S,
+bge-m3, no reranker, 247 of 248 questions): all evidence sessions were among
+the results for 88% at limit 10 and 96% at limit 30 (multi-session 88% to
+97%, temporal 88% to 96%; none got worse). This does not settle the criterion
+above, which needs an answer model. A haystack here is only about 79 stored
+parts, so 30 of them is a large share of it.
+
 ### 2. `zoom`: expand a hit into its surroundings (built 2026-12-11)
 
 memhole's `memory_zoom` returns the full hit plus the turns around it in the
