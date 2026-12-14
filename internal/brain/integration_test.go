@@ -142,7 +142,7 @@ func (r *fakeReasoner) ReasonShapes(_ context.Context, candidates []reasoner.Sha
 	}
 	return out, nil
 }
-func (r *fakeReasoner) ReasonContradiction(context.Context, string, string, string, string, string, string) (*reasoner.ContradictionResult, error) {
+func (r *fakeReasoner) ReasonContradiction(context.Context, string, string, reasoner.Statement, reasoner.Statement) (*reasoner.ContradictionResult, error) {
 	return &reasoner.ContradictionResult{Classification: reasoner.ClassificationCompatible}, nil
 }
 func (r *fakeReasoner) ReasonCausalLinks(_ context.Context, facts []models.Fact) ([]*reasoner.StructuredCausalLink, error) {

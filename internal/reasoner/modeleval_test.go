@@ -302,7 +302,7 @@ func TestModelEval(t *testing.T) {
 	if len(in.Contradictions) > 0 {
 		res, outs := runStage("contradiction", len(in.Contradictions), func(i int) (any, error) {
 			c := in.Contradictions[i]
-			return r.ReasonContradiction(ctx, c.Entity, c.Property, c.Old, c.New, c.OldFact, c.NewFact)
+			return r.ReasonContradiction(ctx, c.Entity, c.Property, Statement{Value: c.Old, Content: c.OldFact}, Statement{Value: c.New, Content: c.NewFact})
 		})
 		counts := map[string]int{}
 		for _, o := range outs {

@@ -94,11 +94,11 @@ func (r budgetReasoner) ReasonShapes(ctx context.Context, candidates []reasoner.
 	return r.inner.ReasonShapes(ctx, candidates)
 }
 
-func (r budgetReasoner) ReasonContradiction(ctx context.Context, entity, property, oldValue, newValue, oldFact, newFact string) (*reasoner.ContradictionResult, error) {
+func (r budgetReasoner) ReasonContradiction(ctx context.Context, entity, property string, older, newer reasoner.Statement) (*reasoner.ContradictionResult, error) {
 	if err := consumeLLMCall(ctx); err != nil {
 		return nil, err
 	}
-	return r.inner.ReasonContradiction(ctx, entity, property, oldValue, newValue, oldFact, newFact)
+	return r.inner.ReasonContradiction(ctx, entity, property, older, newer)
 }
 
 func (r budgetReasoner) ReasonCausalLinks(ctx context.Context, facts []models.Fact) ([]*reasoner.StructuredCausalLink, error) {

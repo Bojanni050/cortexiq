@@ -727,3 +727,8 @@
 - Findings: de aangepaste contradictiedetectie (f62783a) stond op main maar niet op productie.
 - Conclusions: geen migratie of configuratie, dus alleen de release en `cortexiq-deploy`.
 - Actions: release `v0.1.136`, CI en Release-workflow groen, `ssh strato-vps cortexiq-deploy 0.1.136`. Backup `cortexiq-20261214T162457Z.dump`. Daarna `cortexiq version` = v0.1.136, containers draaien, geen error/panic/fatal in de app-logs van de eerste minuut. Daarnaast de 7 open `commit`-contradicties afgesloten als beide waar (#66, #67, #69, #79, #95, #96, #97). `docs/STATUS.md` bijgewerkt.
+
+## 2026-12-14 — Contradicties zelf afhandelen met datums
+- Findings: ook na f62783a zouden dubbele beweringen, momentopnames en ingehaalde standen als open melding bij de gebruiker komen; het model zag geen datums en elke vervanging onder 0,9 zekerheid ging naar de gebruiker.
+- Conclusions: beide kanten worden op tijd geordend (laatste `occurred_at` van de bron-episodes, anders `created_at`); een vervanging door een aantoonbaar nieuwere bewering wordt vanaf 0,7 zelf afgehandeld. Vragen alleen nog bij een tegenspraak die ook de datum niet beslist, of bij twijfel.
+- Actions: `reasoner.go`, `extract.go`, `llm_budget.go`, `contradiction.go`, nieuw `contradiction_eval.go` met `cortexiq eval contradictions` (schrijft niets), tests. `go test ./...` groen met database. Op het productiemodel (alleen lezen, tijdelijke binary, daarna verwijderd) 27 eerdere meldingen opnieuw beoordeeld: 20 niets, 7 vervangen, 0 vragen. #88 is twijfelachtig (een uitrolgebeurtenis als verouderd). De regels zijn op deze gevallen geschreven, dus geen onafhankelijke meting; een echte tegenspraak zat er niet bij. Niet uitgerold.

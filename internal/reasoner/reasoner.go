@@ -4,6 +4,7 @@ package reasoner
 
 import (
 	"context"
+	"time"
 
 	"github.com/Bojanni050/cortexiq/internal/models"
 )
@@ -43,6 +44,13 @@ const (
 	ClassificationContradiction ContradictionClassification = "contradiction"
 	ClassificationCompatible    ContradictionClassification = "compatible"
 )
+
+// Statement is one side of a possible contradiction.
+type Statement struct {
+	Value      string
+	Content    string    // the sentence the value came from; may be empty
+	RecordedAt time.Time // zero when unknown
+}
 
 // ContradictionResult is the LLM output for classifying two facts about the same entity+property.
 type ContradictionResult struct {
@@ -169,8 +177,8 @@ type Reasoner interface {
 	ReasonShapes(ctx context.Context, candidates []ShapeCandidate) ([]*ShapeStatement, error)
 
 	// ReasonContradiction classifies whether a new fact replaces, contradicts, or is compatible with an old fact.
-	// oldFact and newFact are the sentences the values came from; they may be empty.
-	ReasonContradiction(ctx context.Context, entity, property, oldValue, newValue, oldFact, newFact string) (*ContradictionResult, error)
+	// older and newer are ordered by the time they were recorded.
+	ReasonContradiction(ctx context.Context, entity, property string, older, newer Statement) (*ContradictionResult, error)
 
 	// ReasonCausalLinks takes a batch of facts and extracts cause-effect pairs.
 	ReasonCausalLinks(ctx context.Context, facts []models.Fact) ([]*StructuredCausalLink, error)

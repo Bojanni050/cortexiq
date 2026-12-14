@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"time"
 
 	"github.com/Bojanni050/cortexiq/internal/models"
 	"github.com/openai/openai-go"
@@ -501,30 +502,39 @@ func (o *OpenAI) ReasonPatterns(ctx context.Context, facts []models.Fact, relati
 
 // --- ReasonContradiction ---
 
-func (o *OpenAI) ReasonContradiction(ctx context.Context, entity, property, oldValue, newValue, oldFact, newFact string) (*ContradictionResult, error) {
-	if entity == "" || property == "" || oldValue == "" || newValue == "" {
-		return nil, errors.New("reasoner: entity, property, oldValue, and newValue are required")
+func (o *OpenAI) ReasonContradiction(ctx context.Context, entity, property string, older, newer Statement) (*ContradictionResult, error) {
+	if entity == "" || property == "" || older.Value == "" || newer.Value == "" {
+		return nil, errors.New("reasoner: entity, property and both values are required")
 	}
 
-	prompt := fmt.Sprintf(`Given two facts about the same entity and property, classify their relationship.
+	day := func(t time.Time) string {
+		if t.IsZero() {
+			return "unknown"
+		}
+		return t.UTC().Format("2006-01-02 15:04")
+	}
+	prompt := fmt.Sprintf(`Two statements in a memory store share an entity and a property. Classify how they relate.
 
 Entity: %s
 Property: %s
-Old value: %s
-New value: %s
-Old fact: %s
-New fact: %s
+
+Older statement (recorded %s)
+Value: %s
+Sentence: %s
+
+Newer statement (recorded %s)
+Value: %s
+Sentence: %s
 
 Output ONLY this exact JSON structure:
 {"classification": "replacement|contradiction|compatible", "confidence": 0.0, "explanation": "string"}
 
-Rules:
-- "replacement": The new value replaces the old one (e.g., changed address, updated title, new phone number). The old value is no longer true.
-- "contradiction": Both values cannot be true simultaneously, but it is unclear which is correct. Requires human resolution.
-- "compatible": Both values can be true at the same time (e.g., multiple roles, parallel attributes). No conflict.
-- Read the two facts, not only the values. If they are about different changes, events, releases or runs, the values are "compatible", even when they differ: a project has many commits, so a commit hash for one change neither replaces nor contradicts the commit hash for another.
+Rules, read the sentences and dates and not only the values:
+- "compatible": nothing has to be corrected. Use it when both say the same thing in other words; when they are about different changes, events, releases, runs or objects (a project has many commits, so one commit hash does not replace another); when each records something that happened or was measured at its own moment and stays true as history; or when both can simply hold at once.
+- "replacement": both describe the current state of the same thing (a status, a list of open items, a version in use, a setting, an address) and the newer one is what holds now. The older statement is out of date.
+- "contradiction": they cannot both be true and the dates do not settle which one is right. A person has to decide. This is rare.
 - confidence must be between 0.0 and 1.0.
-- explanation must be a brief sentence justifying the classification.`, entity, property, oldValue, newValue, oldFact, newFact)
+- explanation must be a brief sentence justifying the classification.`, entity, property, day(older.RecordedAt), older.Value, older.Content, day(newer.RecordedAt), newer.Value, newer.Content)
 
 	msgs := []openai.ChatCompletionMessageParamUnion{
 		openai.SystemMessage(systemPrompt),

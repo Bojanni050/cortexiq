@@ -406,6 +406,14 @@ func main() {
 						},
 					},
 					{
+						Name:   "contradictions",
+						Usage:  "What detection would do now with recorded contradictions (one LLM call each)",
+						Action: evalContradictionsCmd,
+						Flags: []cli.Flag{
+							&cli.IntFlag{Name: "limit", Value: 30, Usage: "Most recent contradictions to replay"},
+						},
+					},
+					{
 						Name:   "cluster",
 						Usage:  "Does the lexical arm bring a twin into the seed's cluster that cosine alone misses?",
 						Action: evalClusterCmd,

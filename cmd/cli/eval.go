@@ -68,6 +68,16 @@ func printDedupSummary(rep brain.DedupEvalReport) {
 	}
 }
 
+// evalContradictionsCmd replays recorded contradictions through the current
+// detection. Nothing is written to the database.
+func evalContradictionsCmd(ctx context.Context, cmd *cli.Command) error {
+	rep, err := getBootstrap(cmd).Brain.EvalContradictions(ctx, cmd.Int("limit"))
+	if err != nil {
+		return err
+	}
+	return printJSON(rep)
+}
+
 // evalClusterCmd scores the clustering arms against the dedup calibration set.
 // The JSON report goes to stdout, a summary to stderr. Nothing is written to the
 // database.

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The values alone cannot tell two changes apart: two commit hashes look like a
@@ -26,14 +27,16 @@ func TestReasonContradictionSendsBothFacts(t *testing.T) {
 		t.Fatal(err)
 	}
 	facts := []string{"The artist-pages change is commit 6d6daab.", "The multiselect change is commit e5d9481."}
-	got, err := o.ReasonContradiction(context.Background(), "MelodIQ", "commit", "6d6daab", "e5d9481", facts[0], facts[1])
+	got, err := o.ReasonContradiction(context.Background(), "MelodIQ", "commit",
+		Statement{Value: "6d6daab", Content: facts[0], RecordedAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)},
+		Statement{Value: "e5d9481", Content: facts[1]})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Classification != ClassificationCompatible {
 		t.Errorf("classification = %q, want compatible", got.Classification)
 	}
-	for _, want := range facts {
+	for _, want := range append(facts, "2026-12-01 09:00", "recorded unknown") {
 		if !strings.Contains(body, want) {
 			t.Errorf("request lacks fact %q", want)
 		}

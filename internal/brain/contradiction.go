@@ -32,7 +32,9 @@ func (b *Brain) DetectContradictions(ctx context.Context, nsID int64, fact *mode
 		`SELECT f.id, f.content, f.value, f.confidence,
 		        CASE WHEN f.embedding IS NULL OR n.embedding IS NULL THEN 0
 		             ELSE 1 - (f.embedding <=> n.embedding) END,
-		        coalesce(n.content, '')
+		        coalesce(n.content, ''),
+		        `+factRecordedAt("f")+`,
+		        coalesce(`+factRecordedAt("n")+`, now())
 		 FROM facts f LEFT JOIN facts n ON n.id = $4
 		 WHERE f.namespace_id = $1
 		   AND f.entity IS NOT NULL AND f.property IS NOT NULL
@@ -52,12 +54,14 @@ func (b *Brain) DetectContradictions(ctx context.Context, nsID int64, fact *mode
 		Confidence float32
 		Sim        float64
 		NewContent string
+		At         time.Time
+		NewAt      time.Time
 	}
 
 	var existing []existingFact
 	for rows.Next() {
 		var ef existingFact
-		if err := rows.Scan(&ef.ID, &ef.Content, &ef.Value, &ef.Confidence, &ef.Sim, &ef.NewContent); err != nil {
+		if err := rows.Scan(&ef.ID, &ef.Content, &ef.Value, &ef.Confidence, &ef.Sim, &ef.NewContent, &ef.At, &ef.NewAt); err != nil {
 			return 0, 0, fmt.Errorf("scan existing fact: %w", err)
 		}
 		existing = append(existing, ef)
@@ -96,36 +100,79 @@ func (b *Brain) DetectContradictions(ctx context.Context, nsID int64, fact *mode
 			}
 		}
 
-		cr, llmErr := b.reasoner.ReasonContradiction(ctx, *fact.Entity, *fact.Property, oldValue, newValue, ef.Content, newContent)
+		// Order the two by when they were recorded, not by which was consolidated
+		// last: an old conversation processed late must not expire newer news.
+		older := contradictionSide{ef.ID, reasoner.Statement{Value: oldValue, Content: ef.Content, RecordedAt: ef.At}}
+		newer := contradictionSide{fact.ID, reasoner.Statement{Value: newValue, Content: newContent, RecordedAt: ef.NewAt}}
+		if newer.RecordedAt.Before(older.RecordedAt) {
+			older, newer = newer, older
+		}
+
+		cr, llmErr := b.reasoner.ReasonContradiction(ctx, *fact.Entity, *fact.Property, older.Statement, newer.Statement)
 		if llmErr != nil {
 			continue
 		}
 
 		detected++
 
-		switch cr.Classification {
-		case reasoner.ClassificationReplacement:
-			if cr.Confidence >= 0.9 {
-				autoResolved++
-				if err := b.autoSupersede(ctx, nsID, ef.ID, fact.ID, *fact.Entity, *fact.Property, oldValue, newValue, cr.Confidence); err != nil {
-					continue
-				}
-			} else {
-				if err := b.recordContradiction(ctx, nsID, ef.ID, fact.ID, *fact.Entity, *fact.Property, oldValue, newValue, cr.Confidence, "structured"); err != nil {
-					continue
-				}
-			}
-
-		case reasoner.ClassificationContradiction:
-			if err := b.recordContradiction(ctx, nsID, ef.ID, fact.ID, *fact.Entity, *fact.Property, oldValue, newValue, cr.Confidence, "structured"); err != nil {
+		switch contradictionOutcome(cr, older.RecordedAt, newer.RecordedAt) {
+		case outcomeSupersede:
+			autoResolved++
+			if err := b.autoSupersede(ctx, nsID, older.id, newer.id, *fact.Entity, *fact.Property, older.Value, newer.Value, cr.Confidence); err != nil {
 				continue
 			}
+			// The incoming fact was the older one and has ended; nothing is left to
+			// compare it with.
+			if older.id == fact.ID {
+				return detected, autoResolved, nil
+			}
 
-		case reasoner.ClassificationCompatible:
+		case outcomeAsk:
+			if err := b.recordContradiction(ctx, nsID, older.id, newer.id, *fact.Entity, *fact.Property, older.Value, newer.Value, cr.Confidence, "structured"); err != nil {
+				continue
+			}
 		}
 	}
 
 	return detected, autoResolved, nil
+}
+
+type contradictionSide struct {
+	id int64
+	reasoner.Statement
+}
+
+// factRecordedAt is the SQL for when a fact's statement was made: the latest of
+// the episodes it rests on, or the fact's own creation without any.
+func factRecordedAt(alias string) string {
+	return `coalesce((SELECT max(e.occurred_at) FROM fact_sources s JOIN episodes e ON e.id = s.episode_id WHERE s.fact_id = ` + alias + `.id), ` + alias + `.created_at)`
+}
+
+type contradictionAction int
+
+const (
+	outcomeNothing contradictionAction = iota
+	outcomeSupersede
+	outcomeAsk
+)
+
+// A person is only asked when neither the model nor the dates can settle it.
+const (
+	supersedeConfidence      = 0.9
+	supersedeNewerConfidence = 0.7
+)
+
+func contradictionOutcome(cr *reasoner.ContradictionResult, older, newer time.Time) contradictionAction {
+	switch cr.Classification {
+	case reasoner.ClassificationReplacement:
+		if cr.Confidence >= supersedeConfidence || (cr.Confidence >= supersedeNewerConfidence && newer.After(older)) {
+			return outcomeSupersede
+		}
+		return outcomeAsk
+	case reasoner.ClassificationContradiction:
+		return outcomeAsk
+	}
+	return outcomeNothing
 }
 
 // contradictionReviewDue says whether two facts are close enough to be asked about

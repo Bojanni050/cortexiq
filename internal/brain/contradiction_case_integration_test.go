@@ -115,8 +115,8 @@ type replacingReasoner struct {
 	oldFact, newFact   string
 }
 
-func (r *replacingReasoner) ReasonContradiction(_ context.Context, _, _, _, _, oldFact, newFact string) (*reasoner.ContradictionResult, error) {
-	r.oldFact, r.newFact = oldFact, newFact
+func (r *replacingReasoner) ReasonContradiction(_ context.Context, _, _ string, older, newer reasoner.Statement) (*reasoner.ContradictionResult, error) {
+	r.oldFact, r.newFact = older.Content, newer.Content
 	r.contradictionCalls++
 	return &reasoner.ContradictionResult{Classification: reasoner.ClassificationReplacement, Confidence: 0.95}, nil
 }
