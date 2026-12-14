@@ -620,3 +620,8 @@
 - Findings: de oudere herinneringen staan in de standaard-memoryspace (1877 episodes sinds 2026-10-07), het account kreeg op 2026-12-10 een eigen lege opslag. Bo wil alles onder het hoofdaccount.
 - Conclusions: koppelen in plaats van kopiëren: OAuth, Hermes en de hooks schrijven naar de standaardopslag, en export/import neemt relaties en patronen niet mee. De standaardopslag staat niet in `account_memoryspaces`, dus account- of memoryspace-verwijdering raakt haar niet.
 - Actions: migratie `00074_account_admin.sql` (kolom `accounts.admin`, constraint `api_tokens_account_not_default` weg); `cortexiq account admin [--off]`; webui (start op default, token en openen, geen hernoemen/verwijderen); integratietest. Validated: `go test ./...` groen tegen een tijdelijke Postgres.
+
+## 2026-12-14 — v0.1.133 uitgerold, hoofdaccount gekoppeld, accountopslag overgezet
+- Findings: zie het vorige item. De eerste `gh release create` mislukte op een korte commit-id; `cortexiq-deploy` brak daarop af bij het ophalen van de image, productie bleef op 0.1.132.
+- Conclusions: de accountopslag is via de ingebouwde export/import overgezet; de accountdatabase blijft staan.
+- Actions: release `v0.1.133` op `561af52`, `cortexiq-deploy 0.1.133` (back-up `cortexiq-20261214T000907Z.dump` geverifieerd), `cortexiq account admin` voor het hoofdaccount (`active, unlimited, admin`), 53 episodes en 226 feiten geïmporteerd (0 overgeslagen, 0 mislukt), tijdelijk exportbestand verwijderd. `/healthz`, `/readyz`, `/ui/` 200 op het tailnet. Niet gedaan: inloggen en de weergave nakijken, en de Claude Code-koppeling omzetten (vraagt een token dat de eigenaar zelf maakt). Daarna de import nog een keer draaien voor wat intussen in de accountopslag is geschreven.
