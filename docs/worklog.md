@@ -634,3 +634,7 @@
 ## 2026-12-14 — nacontrole verhuizing geheugen
 - Findings: Bo vroeg of de verhuizing afgerond is. De oude account-tokens 2 t/m 5 zijn na het vorige item op Bo's verzoek ingetrokken (bron: CortexIQ-geheugen), alleen token 6 (standaardopslag) is actief.
 - Actions: nagekeken dat de lokale Claude Code-koppeling en de claude.ai-connector dezelfde opslag tonen (1997 episodes, 6994 feiten, oudste 2026-10-07). Niet opnieuw gecontroleerd: de tokenlijst en de accountopslag op de server, en of Gaia een autorisatiefout krijgt. De accountdatabase staat er nog.
+
+## 2026-12-14 — tokenlijst op de server nagekeken
+- Findings: `cortexiq token list` op `strato-vps`: tokens 2 t/m 5 ingetrokken. Actief op `default`: 1 (`test`, 2026-12-10), 6 (`claude`) en 7 (`gaia`, 2026-12-14). Het vorige item noemde alleen 6 als actief; dat klopte niet.
+- Actions: alleen gelezen. Token 1 (`test`) is niet ingetrokken.
