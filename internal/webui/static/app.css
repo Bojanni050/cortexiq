@@ -241,6 +241,10 @@ button.primary:hover { filter: brightness(1.08); }
 button:active { transform: translateY(1px); }
 button.danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--border)); }
 button.danger:hover { background: color-mix(in srgb, var(--red) 12%, transparent); border-color: var(--red); }
+/* The row and dialog button rules are more specific than the two above, so
+   the destructive colour is repeated at their weight. */
+.row-actions button.danger, dialog .actions button.danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--border)); }
+dialog .actions button.danger:hover { background: color-mix(in srgb, var(--red) 12%, transparent); border-color: var(--red); }
 .icon-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   background: none; border: 1px solid transparent; color: var(--muted);

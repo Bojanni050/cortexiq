@@ -117,6 +117,13 @@ function toast(msg, err) {
   clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 3500);
 }
 
+// Actions started from a button have no caller to hand an error to. Say what
+// failed; an open dialog keeps what was typed in it.
+window.addEventListener('unhandledrejection', e => {
+  const reason = e.reason && e.reason.message ? e.reason.message : String(e.reason);
+  toast('Action failed: ' + reason, true);
+});
+
 const TOKEN_KEY = 'cortexiq_token';
 // The namespace is part of the view, not of the URL: keep it across reloads so
 // returning to the dashboard lands where the reader left off.
@@ -2249,7 +2256,7 @@ function uiConfirm(opts) {
     document.getElementById('mui-cancel').onclick = () => finish(false);
     document.getElementById('mui-ok').onclick = () => finish(true);
     d.showModal();
-    document.getElementById('mui-ok').focus();
+    document.getElementById(opts.danger ? 'mui-cancel' : 'mui-ok').focus();
   });
 }
 
@@ -3733,7 +3740,7 @@ function drawCleanup() {
     `<td class="muted">${u.spellings.length > 1 ? u.spellings.map(esc).join(', ') : ''}</td></tr>`);
 
   body.innerHTML = `
-    <p class="cl-note">Nothing changes until you press Normalise on a group, which merges its spellings into the form the system writes; you see the total and confirm once. A group only appears when its spellings differ in capitals or by a leading "the" — the two differences the write side settles anyway — so there is nothing here to weigh, and the background sweep does the same every few hours. A note in brackets is part of the name: "Varnish (white-vision.nl server)", "Varnish cache (white-vision.nl)", "integration tests (external_test.go)" and "GTM trigger 65 (White Vision, GTM-WS8KZDBH)" each name their own thing, so those spellings are never grouped and are never folded; merging across a note is refused by the server. A separator is never treated as a duplicate either: "Google Ads" the product and "google-ads" the package are two names, as are "negative prompt" and "negative_prompt". Spelling cannot find real aliases, such as a person named in full in one place and by first name in another, so those still need your eye.</p>
+    <p class="cl-note">Nothing changes until you press Normalise on a group, which merges its spellings into the form the system writes; you see the total and confirm once. A group only appears when its spellings differ in capitals or by a leading "the" — the two differences the write side settles anyway — so there is nothing here to weigh, and the background sweep does the same every few hours. A note in brackets is part of the name: "Nginx (web-01.example.net)", "Nginx cache (example.net)", "integration tests (api_test.go)" and "Trigger 12 (Example Shop, GTM-XXXXXXX)" each name their own thing, so those spellings are never grouped and are never folded; merging across a note is refused by the server. A separator is never treated as a duplicate either: "Google Ads" the product and "google-ads" the package are two names, as are "negative prompt" and "negative_prompt". Spelling cannot find real aliases, such as a person named in full in one place and by first name in another, so those still need your eye.</p>
     <div class="cl-grid">
       ${tile('Spelled several ways', d.duplicate_total, 'groups of entity names that look like one')}
       ${tile('Entities without relations', d.island_total, `of ${t.fact_entities} entities that facts mention`)}

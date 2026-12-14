@@ -677,3 +677,8 @@
 - Findings: twee meldingen: `DESIGN.md` kan ingekort worden tot een overzicht (8074 naar 4671 bytes) en `.impeccable/config.json` had geen `buildPath`.
 - Conclusions: keuzes van Bo: `DESIGN.md` niet inkorten (besparing gering); landings- en showcasepagina's code-first, zonder gegenereerd beeld vooraf.
 - Actions: `.impeccable/config.json` aangemaakt met `"buildPath": "code"`.
+
+## 2026-12-14 — Dashboard-critique en ronde 1: veiligheid en namen
+- Findings: impeccable-critique 19/40 (32 bevindingen, rapport in `.impeccable/critique/`). Purge was even grijs als retract, de bevestigknop stond in het venster al gefocust, mislukte acties gaven geen melding en de Clean-up-uitleg noemde eigen domeinnamen en een GTM-id.
+- Conclusions: Bo wil alle bevindingen, veiligheid en namen eerst.
+- Actions: `app.css`: rode kleur voor gevaarlijke knoppen in rijen en vensters; `app.js`: focus op Cancel bij gevaarlijke bevestiging, melding bij een mislukte actie, verzonnen voorbeelden in Clean-up. Getest met `node --check`, `go test ./internal/webui/` en in de browser op verzonnen data. Niet uitgerold.
