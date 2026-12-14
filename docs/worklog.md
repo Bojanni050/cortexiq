@@ -747,3 +747,11 @@
 - Findings: de herstelling voor uitgezette namespaces stond nog niet op productie.
 - Conclusions: met akkoord uitgerold; geen migratie of configuratie.
 - Actions: commit 071692a, CI en Release-workflow groen, `ssh strato-vps cortexiq-deploy 0.1.138`. Backup `cortexiq-20261214T210620Z.dump`. Daarna `cortexiq version` = v0.1.138, containers draaien, geen error/panic/fatal in de app-logs kort na de start. Het Waiting-scherm zelf niet in de browser bekeken. `docs/STATUS.md` bijgewerkt.
+
+## 2026-12-14 — zoekmeting op LongMemEval (`eval longmemeval`)
+
+- Aanleiding: `benchmark run` antwoordt met `reflect` en gebruikt `depth=deep` niet, dus die kan het criterium uit `docs/note-memhole-lessons.md` niet meten.
+- Gebouwd: `cortexiq eval longmemeval` (`internal/brain/eval_longmemeval.go`): leest het officiële releasebestand, bewaart elke haystack in een tijdelijke `/eval/`-namespace en telt per limiet (10 en 30) of de bewijssessies terugkomen. Alleen embeddings, geen taalmodel. Abstention-vragen tellen niet mee.
+- Gecontroleerd: `go test ./...` met database groen (dekking 51,6%, ondergrens 43,5%), `go vet` en `gofmt` schoon, commando van begin tot eind gedraaid met een nep-embeddingserver en zelfgemaakte data. Nog niet gedraaid op de echte dataset.
+- Gevonden, niet opgelost: `benchmark run` geeft `question_date` door als `as_of`. Dat is kennistijd, dus net ingeladen herinneringen vallen erbuiten (getest op recall: 0 resultaten met as_of 2023, 1 zonder). Temporele scores uit die runner zijn daardoor niet te vertrouwen.
+- Gevonden, niet aangepast: `docs/design-longmemeval.md` beschrijft LongMemEval_M als 2670 vragen met korte sessies; volgens de officiële README heeft M ook 500 vragen, met ongeveer 500 sessies per vraag.

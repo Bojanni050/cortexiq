@@ -102,3 +102,31 @@ To use the [LongMemEval](https://github.com/xiaowu0162/LongMemEval) benchmark:
 2. Convert it to the format above (or use it directly — the loader accepts both
    the wrapped `{name, items}` format and a bare array of items)
 3. Run: `cortexiq benchmark run --dataset longmemeval.json --llm-judge`
+
+## Retrieval only: `eval longmemeval`
+
+Before paying for a full run, check retrieval: are the evidence sessions among
+the results, and does a larger limit find more? No language model is used, so
+it costs embeddings only.
+
+```bash
+cortexiq eval longmemeval --data eval/local/longmemeval_s_cleaned.json \
+  --type multi-session,temporal-reasoning --limit 10,30
+```
+
+`--data` takes the official release file as it is
+(`longmemeval_s_cleaned.json`, about 277 MB, MIT licence, on Hugging Face at
+`xiaowu0162/longmemeval-cleaned`); `eval/local/` is not committed. Try
+`--max-items 20` first.
+
+- **Use a throwaway database.** The run writes temporary namespaces under
+  `/eval/` and removes them, but a server sharing the database would see them
+  while they exist.
+- `10` is the normal recall limit, `30` is what `depth=deep` makes of it.
+  `any` is the share of questions with at least one evidence session among the
+  results, `all` with every one. Sessions over 9000 bytes are stored in parts,
+  so a limit counts parts, not sessions.
+- Recall runs with an open knowledge-time window, so the time wording of a
+  question is not read relative to today.
+- It does not measure answer quality, nor the follow-up instructions that
+  `depth=deep` adds for the calling agent.

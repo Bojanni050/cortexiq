@@ -384,6 +384,19 @@ func main() {
 						},
 					},
 					{
+						Name:   "longmemeval",
+						Usage:  "Are the LongMemEval evidence sessions recalled, and does a larger limit (depth=deep) add any? Embeddings only, no LLM",
+						Action: evalLongMemEvalCmd,
+						Flags: []cli.Flag{
+							&cli.StringFlag{Name: "data", Required: true, Usage: "Official release file, e.g. longmemeval_s_cleaned.json"},
+							&cli.IntSliceFlag{Name: "limit", Value: []int{10, 30}, Usage: "Result limits to compare"},
+							&cli.StringSliceFlag{Name: "type", Usage: "Question types to run (e.g. multi-session,temporal-reasoning; default all)"},
+							&cli.IntFlag{Name: "max-items", Usage: "Stop after this many items (default all)"},
+							&cli.IntFlag{Name: "concurrency", Value: 4, Usage: "Items evaluated at once"},
+							&cli.BoolFlag{Name: "keep", Usage: "Keep the temporary /eval/ namespaces afterwards"},
+						},
+					},
+					{
 						Name:   "graph",
 						Usage:  "Recall with and without the graph arm over labelled facts, entities and relationships, in a temporary namespace",
 						Action: evalGraphCmd,

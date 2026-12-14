@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 
 	"github.com/Bojanni050/cortexiq/internal/brain"
 	"github.com/urfave/cli/v3"
@@ -118,6 +120,55 @@ func evalClusterCmd(ctx context.Context, cmd *cli.Command) error {
 		fmt.Fprintf(w, "%4d %6.2f %6d/%-6d %12.2f %10.2f  %v / %v\n", r.Cap, r.Floor, r.TwinReached, rep.Seeds, r.AvgMembers, r.AvgOther, r.LexicalOnly, r.Lost)
 	}
 	fmt.Fprintf(w, "unreached by any row: %v\n", rep.Unreached)
+	return nil
+}
+
+// evalLongMemEvalCmd measures whether recall brings back the evidence sessions
+// of LongMemEval at each limit. The JSON report goes to stdout, progress and a
+// summary to stderr.
+func evalLongMemEvalCmd(ctx context.Context, cmd *cli.Command) error {
+	f, err := os.Open(cmd.String("data"))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	items, err := brain.ReadLongMemEval(f, cmd.StringSlice("type"), cmd.Int("max-items"))
+	if err != nil {
+		return fmt.Errorf("%s: %w", cmd.String("data"), err)
+	}
+
+	w := os.Stderr
+	bc := getBootstrap(cmd)
+	rep, err := bc.Brain.EvalLongMemEval(ctx, items, brain.LongMemEvalOptions{
+		Limits:      cmd.IntSlice("limit"),
+		Concurrency: cmd.Int("concurrency"),
+		Keep:        cmd.Bool("keep"),
+		Progress: func(done, total int, o brain.LongMemEvalOutcome) {
+			if o.Error != "" {
+				fmt.Fprintf(w, "%d/%d %s: %s\n", done, total, o.ID, o.Error)
+				return
+			}
+			fmt.Fprintf(w, "%d/%d %s\n", done, total, o.ID)
+		},
+	})
+	if err != nil {
+		return err
+	}
+	if err := printJSON(rep); err != nil {
+		return err
+	}
+
+	fmt.Fprintf(w, "\nmodel %s, %d items scored, %d failed\n\n", rep.Model, rep.Overall.Items, rep.Failed)
+	fmt.Fprintf(w, "%-26s %4s %6s %6s %6s %7s %5s\n", "type", "n", "limit", "any", "all", "gained", "lost")
+	row := func(name string, g brain.LongMemEvalGroup) {
+		for _, s := range g.Stats {
+			fmt.Fprintf(w, "%-26s %4d %6d %6.2f %6.2f %7d %5d\n", name, g.Items, s.Limit, s.Any, s.All, g.Gained, g.Lost)
+		}
+	}
+	for _, t := range slices.Sorted(maps.Keys(rep.Types)) {
+		row(t, rep.Types[t])
+	}
+	row("overall", rep.Overall)
 	return nil
 }
 
