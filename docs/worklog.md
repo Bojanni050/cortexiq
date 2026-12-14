@@ -651,3 +651,7 @@
 ## 2026-12-14 — v0.1.134 uitgerold; `/spaces` nog niet bereikbaar van buiten
 - Findings: na de uitrol geeft `https://cortexiq.higaia.nl/spaces` 404, terwijl de app op de server zelf 303 naar de inlogpagina geeft. De nginx-regel in `/var/www/vhosts/system/cortexiq.higaia.nl/conf/vhost_nginx.conf` stuurt alleen `/ui` en `/api/v1/` door. `/ui/spaces` en het inloggen verwijzen naar `/spaces`, dus een ingelogde gebruiker komt op een 404; `/ui`, MCP en de API werken.
 - Actions: release `v0.1.134` op `c533116` (CI en Release-workflow groen), `cortexiq-deploy 0.1.134` (vorige 0.1.133, back-up `cortexiq-20261214T010259Z.dump` geverifieerd, geen migratie). Versie v0.1.134/c533116, vier containers up, 0 fouten in de logs. Open: `spaces(/|$)` toevoegen aan de nginx-regel (wacht op akkoord van Bo), of terug naar 0.1.133.
+
+## 2026-12-14 — nginx laat `/spaces` door
+- Findings: zie het vorige item; Bo gaf akkoord om de regel aan te passen.
+- Actions: in `vhost_nginx.conf` van `cortexiq.higaia.nl` op `strato-vps` is de regel nu `location ~ ^/(ui(/|$)|api/v1/|spaces(/|$))` (kopie `vhost_nginx.conf.bak-20261214-020435`), `nginx -t` geslaagd, nginx herladen. Publiek: `/spaces`, `/spaces/main` en `/ui/spaces` geven 303 naar `/ui/login`, `/ui/` en `/ui/login` 200. Niet gecontroleerd: de pagina zelf met een ingelogde sessie op productie.
