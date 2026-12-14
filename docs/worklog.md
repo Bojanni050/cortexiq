@@ -732,3 +732,8 @@
 - Findings: ook na f62783a zouden dubbele beweringen, momentopnames en ingehaalde standen als open melding bij de gebruiker komen; het model zag geen datums en elke vervanging onder 0,9 zekerheid ging naar de gebruiker.
 - Conclusions: beide kanten worden op tijd geordend (laatste `occurred_at` van de bron-episodes, anders `created_at`); een vervanging door een aantoonbaar nieuwere bewering wordt vanaf 0,7 zelf afgehandeld. Vragen alleen nog bij een tegenspraak die ook de datum niet beslist, of bij twijfel.
 - Actions: `reasoner.go`, `extract.go`, `llm_budget.go`, `contradiction.go`, nieuw `contradiction_eval.go` met `cortexiq eval contradictions` (schrijft niets), tests. `go test ./...` groen met database. Op het productiemodel (alleen lezen, tijdelijke binary, daarna verwijderd) 27 eerdere meldingen opnieuw beoordeeld: 20 niets, 7 vervangen, 0 vragen. #88 is twijfelachtig (een uitrolgebeurtenis als verouderd). De regels zijn op deze gevallen geschreven, dus geen onafhankelijke meting; een echte tegenspraak zat er niet bij. Niet uitgerold.
+
+## 2026-12-14 — v0.1.137 uitgerold
+- Findings: het zelf afhandelen van contradicties stond nog niet op productie.
+- Conclusions: met akkoord uitgerold; geen migratie of configuratie.
+- Actions: commit d652397, CI en Release-workflow groen, `ssh strato-vps cortexiq-deploy 0.1.137`. Backup `cortexiq-20261214T171151Z.dump`. Daarna `cortexiq version` = v0.1.137, containers draaien, geen error/panic/fatal in de app-logs van de eerste minuut. `docs/STATUS.md` bijgewerkt. Nog te volgen: nieuwe automatisch vervangen feiten onder Resolved.
