@@ -667,3 +667,8 @@
 ## 2026-12-14 — Overgeslagen benchmark is nu zichtbaar
 - Findings: zonder `OPENAI_API_KEY` sloeg de benchmark alle stappen over en stond de job toch op groen.
 - Actions: in `benchmark.yml` staat de sleutelcontrole in een eigen job die een waarschuwing en een regel in de run-samenvatting geeft; de job `Memory Benchmark` hangt daarvan af en staat zonder sleutel op `skipped`.
+
+## 2026-12-14 — PRODUCT.md bijgewerkt (impeccable init)
+- Findings: `PRODUCT.md` (2026-12-07) noemde alleen de self-hostende developer en "niet multi-user"; accounts, memoryspaces en `/spaces/<naam>` zijn daarna gebouwd.
+- Conclusions: keuzes van Bo: developer blijft primair met klanten als tweede doelgroep; kern is controleerbaar geheugen, self-hosting of gehost is een keuze; dashboard en documentatie Engels, website NL en EN.
+- Actions: gebruikers, positionering, context, beperkingen, taal en één principe in `PRODUCT.md` aangepast. `DESIGN.md` niet gewijzigd.
