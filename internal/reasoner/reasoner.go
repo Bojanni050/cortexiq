@@ -169,7 +169,8 @@ type Reasoner interface {
 	ReasonShapes(ctx context.Context, candidates []ShapeCandidate) ([]*ShapeStatement, error)
 
 	// ReasonContradiction classifies whether a new fact replaces, contradicts, or is compatible with an old fact.
-	ReasonContradiction(ctx context.Context, entity, property, oldValue, newValue string) (*ContradictionResult, error)
+	// oldFact and newFact are the sentences the values came from; they may be empty.
+	ReasonContradiction(ctx context.Context, entity, property, oldValue, newValue, oldFact, newFact string) (*ContradictionResult, error)
 
 	// ReasonCausalLinks takes a batch of facts and extracts cause-effect pairs.
 	ReasonCausalLinks(ctx context.Context, facts []models.Fact) ([]*StructuredCausalLink, error)

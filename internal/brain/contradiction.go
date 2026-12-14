@@ -96,7 +96,7 @@ func (b *Brain) DetectContradictions(ctx context.Context, nsID int64, fact *mode
 			}
 		}
 
-		cr, llmErr := b.reasoner.ReasonContradiction(ctx, *fact.Entity, *fact.Property, oldValue, newValue)
+		cr, llmErr := b.reasoner.ReasonContradiction(ctx, *fact.Entity, *fact.Property, oldValue, newValue, ef.Content, newContent)
 		if llmErr != nil {
 			continue
 		}

@@ -54,6 +54,8 @@ type evalInputs struct {
 		Property string `json:"property"`
 		Old      string `json:"old_value"`
 		New      string `json:"new_value"`
+		OldFact  string `json:"old_fact_content"`
+		NewFact  string `json:"new_fact_content"`
 	} `json:"contradictions"`
 }
 
@@ -300,7 +302,7 @@ func TestModelEval(t *testing.T) {
 	if len(in.Contradictions) > 0 {
 		res, outs := runStage("contradiction", len(in.Contradictions), func(i int) (any, error) {
 			c := in.Contradictions[i]
-			return r.ReasonContradiction(ctx, c.Entity, c.Property, c.Old, c.New)
+			return r.ReasonContradiction(ctx, c.Entity, c.Property, c.Old, c.New, c.OldFact, c.NewFact)
 		})
 		counts := map[string]int{}
 		for _, o := range outs {

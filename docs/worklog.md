@@ -717,3 +717,8 @@
 - Findings: de zeven commits met de dashboard-critique stonden op main maar nog niet op productie.
 - Conclusions: geen migratie, configuratie of nieuwe omgevingsvariabele, dus alleen de release en `cortexiq-deploy`.
 - Actions: release `v0.1.135` (9f6acff), Release-workflow groen (eerste run sinds de actions op commit-SHA's staan), `ssh strato-vps cortexiq-deploy 0.1.135`. Backup `cortexiq-20261214T133824Z.dump`. Daarna `cortexiq version` = v0.1.135, containers draaien, `app.js` bevat de nieuwe code, geen error/panic/fatal in de logs van de eerste minuten. Het dashboard op productie niet in een browser nagekeken. `docs/STATUS.md` bijgewerkt.
+
+## 2026-12-14 — Vals alarm in contradictiedetectie
+- Findings: 7 van de 25 open contradicties gingen over de eigenschap `commit` (o.a. MelodIQ #97). Het model kreeg alleen entity, property en de twee waarden, en kon niet zien dat het om verschillende wijzigingen ging.
+- Conclusions: de twee feitzinnen gaan mee in de prompt, met de regel dat waarden van verschillende wijzigingen, releases of runs naast elkaar kunnen bestaan. Geen vaste uitzondering op `commit`, want dezelfde fout treft ook andere eigenschappen.
+- Actions: `reasoner.go`, `extract.go`, `llm_budget.go`, `contradiction.go` en tests. `go test ./...` groen, ook de integratietests tegen de database uit `deploy/postgres`. Niet op het echte model gemeten. Niet uitgerold; bestaande meldingen blijven open.

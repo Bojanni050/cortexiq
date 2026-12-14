@@ -501,7 +501,7 @@ func (o *OpenAI) ReasonPatterns(ctx context.Context, facts []models.Fact, relati
 
 // --- ReasonContradiction ---
 
-func (o *OpenAI) ReasonContradiction(ctx context.Context, entity, property, oldValue, newValue string) (*ContradictionResult, error) {
+func (o *OpenAI) ReasonContradiction(ctx context.Context, entity, property, oldValue, newValue, oldFact, newFact string) (*ContradictionResult, error) {
 	if entity == "" || property == "" || oldValue == "" || newValue == "" {
 		return nil, errors.New("reasoner: entity, property, oldValue, and newValue are required")
 	}
@@ -512,6 +512,8 @@ Entity: %s
 Property: %s
 Old value: %s
 New value: %s
+Old fact: %s
+New fact: %s
 
 Output ONLY this exact JSON structure:
 {"classification": "replacement|contradiction|compatible", "confidence": 0.0, "explanation": "string"}
@@ -520,8 +522,9 @@ Rules:
 - "replacement": The new value replaces the old one (e.g., changed address, updated title, new phone number). The old value is no longer true.
 - "contradiction": Both values cannot be true simultaneously, but it is unclear which is correct. Requires human resolution.
 - "compatible": Both values can be true at the same time (e.g., multiple roles, parallel attributes). No conflict.
+- Read the two facts, not only the values. If they are about different changes, events, releases or runs, the values are "compatible", even when they differ: a project has many commits, so a commit hash for one change neither replaces nor contradicts the commit hash for another.
 - confidence must be between 0.0 and 1.0.
-- explanation must be a brief sentence justifying the classification.`, entity, property, oldValue, newValue)
+- explanation must be a brief sentence justifying the classification.`, entity, property, oldValue, newValue, oldFact, newFact)
 
 	msgs := []openai.ChatCompletionMessageParamUnion{
 		openai.SystemMessage(systemPrompt),

@@ -112,9 +112,11 @@ func TestIntegrationStoreRelationshipRejectsPlaceholderTypes(t *testing.T) {
 type replacingReasoner struct {
 	*fakeReasoner
 	contradictionCalls int
+	oldFact, newFact   string
 }
 
-func (r *replacingReasoner) ReasonContradiction(context.Context, string, string, string, string) (*reasoner.ContradictionResult, error) {
+func (r *replacingReasoner) ReasonContradiction(_ context.Context, _, _, _, _, oldFact, newFact string) (*reasoner.ContradictionResult, error) {
+	r.oldFact, r.newFact = oldFact, newFact
 	r.contradictionCalls++
 	return &reasoner.ContradictionResult{Classification: reasoner.ClassificationReplacement, Confidence: 0.95}, nil
 }
@@ -170,6 +172,10 @@ func TestIntegrationContradictionReviewStillSupersedesRealChange(t *testing.T) {
 	e.sameEmbedding(t, fresh, old)
 
 	e.detect(t, fresh, "CortexIQ", "version", "v0.1.20")
+	// detect passes a fact without content, so the new sentence comes from the row.
+	if rr.oldFact != "CortexIQ version v0.1.17" || rr.newFact != "CortexIQ version v0.1.20" {
+		t.Errorf("both sentences must reach the reasoner: old=%q new=%q", rr.oldFact, rr.newFact)
+	}
 	if !e.endedFact(t, old) || rr.contradictionCalls != 1 {
 		t.Errorf("a real change must still supersede: ended=%v contradiction calls=%d", e.endedFact(t, old), rr.contradictionCalls)
 	}
