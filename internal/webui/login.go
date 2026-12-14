@@ -14,6 +14,7 @@ import (
 
 	"github.com/Bojanni050/cortexiq/internal/account"
 	"github.com/Bojanni050/cortexiq/internal/brain"
+	"github.com/Bojanni050/cortexiq/internal/memoryspace"
 	"github.com/Bojanni050/cortexiq/internal/scope"
 )
 
@@ -92,9 +93,14 @@ func (l *Login) sessionOr(token, api http.Handler) http.Handler {
 					return
 				}
 				// An account without a memoryspace of its own would land in
-				// the default one, which is the administrator's.
-				if space != "" && space != "default" {
-					p := scope.Principal{Name: a.Email, Memoryspace: space, Memoryspaces: []string{space}}
+				// the default one, which only the administrator's own account reaches.
+				if space != "" && (space != memoryspace.Default || a.Admin) {
+					name, err := memoryspace.Normalize(space)
+					if err != nil {
+						writeErr(w, http.StatusServiceUnavailable, err)
+						return
+					}
+					p := scope.Principal{Name: a.Email, Memoryspace: name, Memoryspaces: []string{name}}
 					signedIn.ServeHTTP(w, r.WithContext(scope.With(r.Context(), p)))
 					return
 				}

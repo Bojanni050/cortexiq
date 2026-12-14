@@ -614,3 +614,9 @@
 - Findings: bij de uitrol bleek uit de logs dat het hoofdaccount de 200 AI-calls van die dag op had; consolidatie van onder meer `/projects/cortexiq` en `/projects/white-vision-nl` faalde daarop.
 - Conclusions: mislukte clusters schuiven het checkpoint niet op (`consolidate_facts.go`), dus een volgende run leest ze opnieuw. Migratie 00073 voegt alleen een kolom toe.
 - Actions: release `v0.1.132` op `4d0384d` (CI en Release-workflow groen), `cortexiq-deploy 0.1.132` op `strato-vps` (vorige 0.1.131, back-up `cortexiq-20261213T234214Z.dump` geverifieerd), daarna `cortexiq account unlimited cortex@studiovanderheide.nl`. Prod: versie v0.1.132/4d0384d, `account list` toont `unlimited`, `/healthz`, `/readyz` en `/ui/` 200. Niet gecontroleerd: een consolidatie na het zetten van de vlag en de weergave op `/ui/spaces`.
+
+
+## 2026-12-14 — beheerdersaccount bereikt de standaard-memoryspace
+- Findings: de oudere herinneringen staan in de standaard-memoryspace (1877 episodes sinds 2026-10-07), het account kreeg op 2026-12-10 een eigen lege opslag. Bo wil alles onder het hoofdaccount.
+- Conclusions: koppelen in plaats van kopiëren: OAuth, Hermes en de hooks schrijven naar de standaardopslag, en export/import neemt relaties en patronen niet mee. De standaardopslag staat niet in `account_memoryspaces`, dus account- of memoryspace-verwijdering raakt haar niet.
+- Actions: migratie `00074_account_admin.sql` (kolom `accounts.admin`, constraint `api_tokens_account_not_default` weg); `cortexiq account admin [--off]`; webui (start op default, token en openen, geen hernoemen/verwijderen); integratietest. Validated: `go test ./...` groen tegen een tijdelijke Postgres.

@@ -39,6 +39,11 @@ De beheerder kan een account vrijstellen met `cortexiq account unlimited <e-mail
 (terug met `--off`). Zo'n account heeft ook geen grens op memoryspaces en tokens;
 het verbruik wordt wel geteld.
 
+Met `cortexiq account admin <e-mail>` (terug met `--off`) bereikt het eigen account
+van de beheerder ook de standaard-memoryspace: inloggen opent die, en op
+`/ui/account` is er een token voor te maken. Wie bij de mailbox van dat account
+kan, kan daarmee bij al die herinneringen. `--off` trekt de tokens weer in.
+
 Stap 5: met `CORTEXIQ_SIGNUP_OPEN=true` meldt iedereen zichzelf aan via
 `/ui/login`. Standaard staat dat uit. Het account en de database ontstaan pas als
 de link uit de mail wordt gebruikt. Per adres maximaal 3 links en per IP 10

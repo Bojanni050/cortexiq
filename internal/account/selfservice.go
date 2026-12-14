@@ -151,11 +151,16 @@ func (s *Store) CreateToken(ctx context.Context, accountID int64, name, space st
 	if err != nil {
 		return "", err
 	}
-	owns, err := s.Owns(ctx, accountID, space)
+	var may bool
+	if space == memoryspace.Default {
+		err = s.pool.QueryRow(ctx, "SELECT admin FROM accounts WHERE id = $1", accountID).Scan(&may)
+	} else {
+		may, err = s.Owns(ctx, accountID, space)
+	}
 	if err != nil {
 		return "", err
 	}
-	if !owns {
+	if !may {
 		return "", ErrNotYours
 	}
 	secret, hashed, err := auth.NewSecret()

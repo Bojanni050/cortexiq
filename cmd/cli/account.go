@@ -99,6 +99,9 @@ func accountListCmd(ctx context.Context, cmd *cli.Command) error {
 		if a.Unlimited {
 			state += ", unlimited"
 		}
+		if a.Admin {
+			state += ", admin"
+		}
 		fmt.Printf("%d\t%s\t%s\tcreated %s\t%s\n", a.ID, a.Email, a.Memoryspace, a.CreatedAt.Format(time.DateOnly), state)
 	}
 	return nil
@@ -117,6 +120,23 @@ func accountUnlimitedCmd(ctx context.Context, cmd *cli.Command) error {
 		fmt.Println("The limits apply to this account again.")
 	} else {
 		fmt.Println("This account has no limits any more.")
+	}
+	return nil
+}
+
+func accountAdminCmd(ctx context.Context, cmd *cli.Command) error {
+	email := strings.TrimSpace(cmd.Args().First())
+	if email == "" {
+		return errors.New("usage: cortexiq account admin [--off] <e-mail>")
+	}
+	off := cmd.Bool("off")
+	if err := account.NewStore(getBootstrap(cmd).Pool).SetAdmin(ctx, email, !off); err != nil {
+		return err
+	}
+	if off {
+		fmt.Println("This account no longer reaches the default memoryspace.")
+	} else {
+		fmt.Println("This account now reaches the default memoryspace.")
 	}
 	return nil
 }

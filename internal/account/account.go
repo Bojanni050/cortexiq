@@ -49,6 +49,10 @@ type Account struct {
 	DisabledAt  *time.Time `json:"disabled_at,omitempty"`
 	// Unlimited accounts are not held to the limits.
 	Unlimited bool `json:"unlimited,omitempty"`
+	// Admin is the administrator's own account: it also reaches the default
+	// memoryspace. That one is not among its Spaces, so nothing that removes the
+	// account or a memoryspace can touch it.
+	Admin bool `json:"admin,omitempty"`
 }
 
 // Store reads and writes accounts in the main database.
@@ -121,7 +125,7 @@ func newSpaceName() (string, error) {
 
 // List returns every account, disabled ones included, oldest first.
 func (s *Store) List(ctx context.Context) ([]Account, error) {
-	rows, err := s.pool.Query(ctx, "SELECT id, email, memoryspace, created_at, disabled_at, unlimited FROM accounts ORDER BY id")
+	rows, err := s.pool.Query(ctx, "SELECT id, email, memoryspace, created_at, disabled_at, unlimited, admin FROM accounts ORDER BY id")
 	if err != nil {
 		return nil, fmt.Errorf("list accounts: %w", err)
 	}
@@ -143,6 +147,37 @@ func (s *Store) SetUnlimited(ctx context.Context, email string, unlimited bool) 
 		return ErrNotFound
 	}
 	return nil
+}
+
+// SetAdmin makes an account the administrator's own, or takes that away again,
+// with the tokens it made for the default memoryspace.
+func (s *Store) SetAdmin(ctx context.Context, email string, admin bool) error {
+	email, err := NormalizeEmail(email)
+	if err != nil {
+		return err
+	}
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var id int64
+		err := tx.QueryRow(ctx,
+			"UPDATE accounts SET admin = $2 WHERE email = $1 AND disabled_at IS NULL RETURNING id", email, admin,
+		).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("change account: %w", err)
+		}
+		if admin {
+			return nil
+		}
+		if _, err := tx.Exec(ctx,
+			"UPDATE api_tokens SET revoked_at = now() WHERE account_id = $1 AND revoked_at IS NULL AND $2 = ANY (memoryspaces)",
+			id, memoryspace.Default,
+		); err != nil {
+			return fmt.Errorf("revoke tokens of the default memoryspace: %w", err)
+		}
+		return nil
+	})
 }
 
 // Disable signs the account out everywhere, revokes its tokens and stops new
@@ -243,11 +278,11 @@ func (s *Store) Redeem(ctx context.Context, link string) (session string, a Acco
 func (s *Store) Session(ctx context.Context, session string) (Account, bool, error) {
 	var a Account
 	err := s.pool.QueryRow(ctx, `
-		SELECT a.id, a.email, a.memoryspace, a.created_at, a.unlimited
+		SELECT a.id, a.email, a.memoryspace, a.created_at, a.unlimited, a.admin
 		FROM sessions s JOIN accounts a ON a.id = s.account_id
 		WHERE s.hash = $1 AND s.expires_at > now() AND a.disabled_at IS NULL`,
 		hash(session),
-	).Scan(&a.ID, &a.Email, &a.Memoryspace, &a.CreatedAt, &a.Unlimited)
+	).Scan(&a.ID, &a.Email, &a.Memoryspace, &a.CreatedAt, &a.Unlimited, &a.Admin)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Account{}, false, nil
 	}

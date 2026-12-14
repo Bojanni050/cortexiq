@@ -15,6 +15,7 @@ import (
 
 	"github.com/Bojanni050/cortexiq/internal/account"
 	"github.com/Bojanni050/cortexiq/internal/brain"
+	"github.com/Bojanni050/cortexiq/internal/memoryspace"
 )
 
 const recentFactsPerSpace = 5
@@ -40,6 +41,8 @@ type spaceOverview struct {
 	Name, Label string
 	Total       int
 	Facts       []overviewFact
+	// Default is the default memoryspace, which cannot be renamed or deleted here.
+	Default bool
 	// Unreadable keeps one broken database from hiding the other memoryspaces.
 	Unreadable bool
 }
@@ -73,8 +76,11 @@ func (l *Login) renderSpaces(w http.ResponseWriter, r *http.Request, a account.A
 		http.Error(w, "your memoryspaces cannot be shown right now", http.StatusServiceUnavailable)
 		return
 	}
+	if a.Admin {
+		owned = append([]account.Space{{Name: memoryspace.Default, Label: memoryspace.Default}}, owned...)
+	}
 	for _, s := range owned {
-		o := spaceOverview{Name: s.Name, Label: s.Label}
+		o := spaceOverview{Name: s.Name, Label: s.Label, Default: s.Name == memoryspace.Default}
 		if err := l.recentFacts(r.Context(), &o); err != nil {
 			log.Printf("account %d: recent facts of %s: %v", a.ID, s.Name, err)
 			o.Unreadable = true
@@ -133,8 +139,8 @@ func (l *Login) createSpace(w http.ResponseWriter, r *http.Request, a account.Ac
 
 func (l *Login) openSpace(w http.ResponseWriter, r *http.Request, a account.Account) {
 	space := r.PostFormValue("space")
-	owns, err := l.accounts.Owns(r.Context(), a.ID, space)
-	if err == nil && !owns {
+	may, err := l.mayUse(r.Context(), a, space)
+	if err == nil && !may {
 		err = account.ErrNotYours
 	}
 	if err != nil {
@@ -276,6 +282,7 @@ details form.row { justify-content: flex-start; align-items: flex-end; margin-bo
 {{else}}
 <p>No facts yet. They appear after your AI app has stored memories and these are processed.</p>
 {{end}}
+{{if not .Default}}
 <details>
 <summary>Rename{{if $.CanDelete}} or delete{{end}}</summary>
 <form method="post" action="/ui/account/spaces/rename" class="row">
@@ -292,6 +299,7 @@ details form.row { justify-content: flex-start; align-items: flex-end; margin-bo
 </form>
 {{end}}
 </details>
+{{end}}
 </section>
 {{end}}
 

@@ -564,6 +564,51 @@ func TestAccountSignInIntegration(t *testing.T) {
 		t.Errorf("limited again: %d %s, want 429", rec.Code, rec.Body)
 	}
 
+	// The default memoryspace is out of reach until the account is the administrator's.
+	inDefault := func(content string) (n int) {
+		t.Helper()
+		if err := bc.Pool.QueryRow(ctx, "SELECT count(*) FROM episodes WHERE content = $1", content).Scan(&n); err != nil {
+			t.Fatalf("count: %v", err)
+		}
+		return n
+	}
+	if rec := post(anna, "/ui/account/tokens", "same-origin", url.Values{"name": {"d"}, "space": {"default"}}); rec.Code != http.StatusNotFound {
+		t.Errorf("token for default without being admin: %d, want 404", rec.Code)
+	}
+	if rec := post(anna, "/ui/account/open", "same-origin", url.Values{"space": {"default"}}); rec.Code != http.StatusNotFound {
+		t.Errorf("open default without being admin: %d, want 404", rec.Code)
+	}
+	if err := accounts.SetAdmin(ctx, "anna@example.com", true); err != nil {
+		t.Fatalf("set admin: %v", err)
+	}
+	if rec := call(anna, http.MethodPost, "/api/v1/remember", `{"content":"Anna beheert de gedeelde opslag.","namespace":"/zelfde/pad"}`); rec.Code != http.StatusCreated {
+		t.Errorf("admin writing by sign-in: %d %s", rec.Code, rec.Body)
+	}
+	if n := inDefault("Anna beheert de gedeelde opslag."); n != 1 {
+		t.Errorf("admin sign-in wrote %d rows to default, want 1", n)
+	}
+	page := call(anna, http.MethodGet, "/ui/spaces", "").Body.String()
+	if !strings.Contains(page, "Open default") || strings.Contains(page, `value="default"><div><label for="delete-`) {
+		t.Errorf("admin overview: %s", page)
+	}
+	// As in production: the administrator is also unlimited, so tokens fit.
+	if err := accounts.SetUnlimited(ctx, "anna@example.com", true); err != nil {
+		t.Fatalf("set unlimited: %v", err)
+	}
+	adminToken := newToken(anna, "default", nil)
+	if rec := withToken(adminToken, http.MethodPost, "/api/v1/remember", `{"content":"Anna schrijft met een token in de gedeelde opslag.","namespace":"/zelfde/pad"}`); rec.Code != http.StatusCreated {
+		t.Errorf("admin token writing: %d %s", rec.Code, rec.Body)
+	}
+	if n := inDefault("Anna schrijft met een token in de gedeelde opslag."); n != 1 {
+		t.Errorf("admin token wrote %d rows to default, want 1", n)
+	}
+	if err := accounts.SetAdmin(ctx, "anna@example.com", false); err != nil {
+		t.Fatalf("unset admin: %v", err)
+	}
+	if rec := withToken(adminToken, http.MethodGet, "/api/v1/stats", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("default token after losing admin: %d, want 401", rec.Code)
+	}
+
 	if rec := form("/ui/logout", nil, "same-origin"); rec.Code != http.StatusSeeOther {
 		t.Errorf("logout without a session: %d", rec.Code)
 	}

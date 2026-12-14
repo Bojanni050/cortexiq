@@ -16,6 +16,7 @@ import (
 	"github.com/Bojanni050/cortexiq/internal/account"
 	"github.com/Bojanni050/cortexiq/internal/auth"
 	"github.com/Bojanni050/cortexiq/internal/clients"
+	"github.com/Bojanni050/cortexiq/internal/memoryspace"
 )
 
 // spaceCookie remembers which of its memoryspaces an account has open in the
@@ -78,19 +79,32 @@ func (l *Login) deleteAccount(w http.ResponseWriter, r *http.Request, a account.
 	render(w, http.StatusOK, loginPage{Title: "Account deleted", Message: "Your account and all its memories are deleted."})
 }
 
-// currentSpace is the memoryspace this request's dashboard works on: the one
-// chosen, if it is the account's, and otherwise the one it started with.
-func (l *Login) currentSpace(r *http.Request, a account.Account) (string, error) {
-	c, err := r.Cookie(spaceCookie)
-	if err != nil || c.Value == a.Memoryspace {
-		return a.Memoryspace, nil
+// mayUse reports whether the account reaches the memoryspace.
+func (l *Login) mayUse(ctx context.Context, a account.Account, space string) (bool, error) {
+	if space == memoryspace.Default {
+		return a.Admin, nil
 	}
-	owns, err := l.accounts.Owns(r.Context(), a.ID, c.Value)
+	return l.accounts.Owns(ctx, a.ID, space)
+}
+
+// currentSpace is the memoryspace this request's dashboard works on: the one
+// chosen, if the account reaches it, and otherwise the one it started with. The
+// administrator starts in the default memoryspace.
+func (l *Login) currentSpace(r *http.Request, a account.Account) (string, error) {
+	start := a.Memoryspace
+	if a.Admin {
+		start = memoryspace.Default
+	}
+	c, err := r.Cookie(spaceCookie)
+	if err != nil {
+		return start, nil
+	}
+	may, err := l.mayUse(r.Context(), a, c.Value)
 	if err != nil {
 		return "", err
 	}
-	if !owns {
-		return a.Memoryspace, nil
+	if !may {
+		return start, nil
 	}
 	return c.Value, nil
 }
@@ -192,6 +206,9 @@ func (l *Login) renderAccount(w http.ResponseWriter, r *http.Request, a account.
 		log.Printf("account %d: %v", a.ID, err)
 		http.Error(w, "your account cannot be shown right now", http.StatusServiceUnavailable)
 		return
+	}
+	if a.Admin {
+		spaces = append([]account.Space{{Name: memoryspace.Default, Label: memoryspace.Default}}, spaces...)
 	}
 	labels := map[string]string{}
 	for _, s := range spaces {
