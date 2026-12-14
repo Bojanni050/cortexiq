@@ -346,8 +346,8 @@ func TestAccountSignInIntegration(t *testing.T) {
 		t.Fatalf("anna's memoryspaces: %+v, %v", own, err)
 	}
 	work := own[1].Name
-	opened := post(anna, "/ui/account/open", "same-origin", url.Values{"space": {work}})
-	if opened.Code != http.StatusSeeOther || len(opened.Result().Cookies()) != 1 {
+	opened := call(anna, http.MethodGet, "/spaces/werk", "")
+	if opened.Code != http.StatusOK || len(opened.Result().Cookies()) != 1 {
 		t.Fatalf("open memoryspace: %d %s", opened.Code, opened.Body)
 	}
 	sees := func(space *http.Cookie) string {
@@ -371,8 +371,19 @@ func TestAccountSignInIntegration(t *testing.T) {
 			t.Errorf("cookie naming %q: %s", name, got)
 		}
 	}
-	if rec := post(anna, "/ui/account/open", "same-origin", url.Values{"space": {bramSpace}}); rec.Code != http.StatusNotFound {
-		t.Errorf("opening someone else's memoryspace: %d, want 404", rec.Code)
+	// An address is looked up among the account's own memoryspaces only.
+	for _, path := range []string{"/spaces/" + bramSpace, "/spaces/default", "/spaces/nergens"} {
+		if rec := call(anna, http.MethodGet, path, ""); rec.Code != http.StatusNotFound || len(rec.Result().Cookies()) != 0 {
+			t.Errorf("%s: %d, want 404 without a cookie", path, rec.Code)
+		}
+	}
+	if rec := do(httptest.NewRequest(http.MethodGet, "/spaces/main", nil)); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/ui/login" {
+		t.Errorf("memoryspace page without a session: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	for _, label := range []string{"default", ".", ".."} {
+		if rec := post(anna, "/ui/account/spaces", "same-origin", url.Values{"label": {label}}); rec.Code != http.StatusBadRequest {
+			t.Errorf("a memoryspace named %q: %d, want 400", label, rec.Code)
+		}
 	}
 	if rec := post(anna, "/ui/account/spaces", "same-origin", url.Values{"label": {"werk"}}); rec.Code != http.StatusBadRequest {
 		t.Errorf("a label used twice: %d, want 400", rec.Code)
@@ -382,10 +393,10 @@ func TestAccountSignInIntegration(t *testing.T) {
 		t.Errorf("a fourth memoryspace: %d, want 400", rec.Code)
 	}
 
-	// The overview after signing in, and managing memoryspaces from it.
+	// The page per memoryspace after signing in, and managing memoryspaces from it.
 	overview := func(session *http.Cookie) string {
 		t.Helper()
-		rec := call(session, http.MethodGet, "/ui/spaces", "")
+		rec := call(session, http.MethodGet, "/spaces/main", "")
 		if rec.Code != http.StatusOK {
 			t.Fatalf("overview: %d %s", rec.Code, rec.Body)
 		}
@@ -393,6 +404,11 @@ func TestAccountSignInIntegration(t *testing.T) {
 	}
 	if rec := do(httptest.NewRequest(http.MethodGet, "/ui/spaces", nil)); rec.Code != http.StatusSeeOther {
 		t.Errorf("overview without a session: %d, want 303", rec.Code)
+	}
+	for _, path := range []string{"/spaces", "/ui/spaces"} {
+		if rec := call(anna, http.MethodGet, path, ""); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/spaces/main" {
+			t.Errorf("%s: %d %s, want /spaces/main", path, rec.Code, rec.Header().Get("Location"))
+		}
 	}
 	factIn := func(space, content string) {
 		t.Helper()
@@ -535,7 +551,7 @@ func TestAccountSignInIntegration(t *testing.T) {
 		t.Errorf("the administrator asking: %d %s", rec.Code, rec.Body)
 	}
 	wanted := fmt.Sprintf("%d of %d", account.MaxLLMCallsPerDay, account.MaxLLMCallsPerDay)
-	if rec := call(anna, http.MethodGet, "/ui/spaces", ""); !strings.Contains(rec.Body.String(), wanted) {
+	if rec := call(anna, http.MethodGet, "/spaces/main", ""); !strings.Contains(rec.Body.String(), wanted) {
 		t.Errorf("overview without %q: %s", wanted, rec.Body)
 	}
 
@@ -554,7 +570,7 @@ func TestAccountSignInIntegration(t *testing.T) {
 		t.Errorf("unlimited use is still counted: %+v, %v", u, err)
 	}
 	newToken(anna, work, nil) // one over MaxTokens
-	if rec := call(anna, http.MethodGet, "/ui/spaces", ""); !strings.Contains(rec.Body.String(), "of unlimited") {
+	if rec := call(anna, http.MethodGet, "/spaces/main", ""); !strings.Contains(rec.Body.String(), "of unlimited") {
 		t.Errorf("overview of an unlimited account: %s", rec.Body)
 	}
 	if err := accounts.SetUnlimited(ctx, "anna@example.com", false); err != nil {
@@ -575,7 +591,7 @@ func TestAccountSignInIntegration(t *testing.T) {
 	if rec := post(anna, "/ui/account/tokens", "same-origin", url.Values{"name": {"d"}, "space": {"default"}}); rec.Code != http.StatusNotFound {
 		t.Errorf("token for default without being admin: %d, want 404", rec.Code)
 	}
-	if rec := post(anna, "/ui/account/open", "same-origin", url.Values{"space": {"default"}}); rec.Code != http.StatusNotFound {
+	if rec := call(anna, http.MethodGet, "/spaces/default", ""); rec.Code != http.StatusNotFound {
 		t.Errorf("open default without being admin: %d, want 404", rec.Code)
 	}
 	if err := accounts.SetAdmin(ctx, "anna@example.com", true); err != nil {
@@ -587,8 +603,8 @@ func TestAccountSignInIntegration(t *testing.T) {
 	if n := inDefault("Anna beheert de gedeelde opslag."); n != 1 {
 		t.Errorf("admin sign-in wrote %d rows to default, want 1", n)
 	}
-	page := call(anna, http.MethodGet, "/ui/spaces", "").Body.String()
-	if !strings.Contains(page, "Open default") || strings.Contains(page, `value="default"><div><label for="delete-`) {
+	page := call(anna, http.MethodGet, "/spaces/default", "").Body.String()
+	if !strings.Contains(page, "Space: default") || !strings.Contains(page, `href="/spaces/main"`) || strings.Contains(page, `value="default"`) {
 		t.Errorf("admin overview: %s", page)
 	}
 	// As in production: the administrator is also unlimited, so tokens fit.

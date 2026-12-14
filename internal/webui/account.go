@@ -39,14 +39,16 @@ func (l *Login) registerAccount(mux *http.ServeMux) {
 			h(w, r, a)
 		}))))
 	}
-	signedIn("GET /ui/spaces", l.spaces)
+	signedIn("GET /ui/spaces", l.spacesHome)
+	signedIn("GET /spaces", l.spacesHome)
+	signedIn("GET /spaces/{$}", l.spacesHome)
+	signedIn("GET /spaces/{name}", l.space)
 	signedIn("GET /ui/account", func(w http.ResponseWriter, r *http.Request, a account.Account) {
 		l.renderAccount(w, r, a, http.StatusOK, accountPage{})
 	})
 	signedIn("POST /ui/account/spaces", l.createSpace)
 	signedIn("POST /ui/account/spaces/rename", l.renameSpace)
 	signedIn("POST /ui/account/spaces/delete", l.deleteSpace)
-	signedIn("POST /ui/account/open", l.openSpace)
 	signedIn("POST /ui/account/tokens", l.createToken)
 	signedIn("POST /ui/account/tokens/revoke", l.revokeToken)
 	signedIn("POST /ui/account/delete", l.deleteAccount)
@@ -268,7 +270,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; backgrou
 <header>
 <div><h1>Your account</h1><div>{{.Email}}</div></div>
 <div class="row">
-<a href="/ui/spaces">Your memoryspaces</a>
+<a href="/spaces">Your memoryspaces</a>
 <a href="/ui">Open the dashboard</a>
 <form method="post" action="/ui/logout"><button class="quiet">Sign out</button></form>
 </div>

@@ -642,3 +642,8 @@
 ## 2026-12-14 — token `test` ingetrokken
 - Findings: token 1 (`test`, standaardopslag) stond nog actief; Bo vroeg het in te trekken.
 - Actions: `cortexiq token revoke 1` op `strato-vps`; `token list` daarna: alleen 6 (`claude`) en 7 (`gaia`) actief.
+
+## 2026-12-14 — pagina per memoryspace op `/spaces/<naam>`
+- Findings: Bo schetste een dashboard per memoryspace in plaats van de lijst op `/ui/spaces`. Elke tegel had al een gegevensbron; "Waiting for You" is het aantal corroborated hypotheses, zoals op het dashboard.
+- Conclusions: geen gebruiker in de URL. De sessie weet wie het is en namen zijn uniek per account (`UNIQUE (account_id, label)`); e-mail of id in de URL zet alleen persoonsgegevens in logs. De naam in de URL is het label van het account zelf; `default`, `.` en `..` zijn daarom gereserveerd. Een pagina openen kiest die space ook voor `/ui`. Een space hernoemen verandert de URL.
+- Actions: `internal/webui/spaces.go` (nieuwe pagina: tegels, Latest Facts, Knowledge, verbruik, dropdown, beheer), `spacegraph.go` (nieuw, grafiek als SVG zonder script), `account.go` (routes `/spaces`, `/spaces/{name}`; `/ui/spaces` stuurt door; `POST /ui/account/open` vervallen), `login.go` en `index.html` (links), `internal/account/selfservice.go` (`ErrReservedName`), integratietest aangepast. `go test ./...` met `CORTEXIQ_TEST_DSN` groen; bekeken in de browser, desktop licht en mobiel 375 px donker, met testdata. Niet uitgerold.

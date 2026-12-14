@@ -144,3 +144,12 @@ nieuwe dependency.
 Na het inloggen toont `/ui/spaces` het verbruik en de memoryspaces met hun nieuwste
 feiten, en daar worden ruimtes aangemaakt, hernoemd en verwijderd. `/ui/account`
 gaat alleen nog over tokens en het account zelf.
+
+## Pagina per memoryspace (2026-12-14)
+
+Vervangt de lijst hierboven. `/spaces/<naam>` toont één memoryspace (status,
+aantallen, nieuwste feiten, kennisgraaf, verbruik), met een dropdown om te
+wisselen; `/spaces` en `/ui/spaces` sturen door naar de gekozen space. De naam is
+het label van het account en staat er zonder gebruiker in: wie vraagt volgt uit
+de sessie. `default` bestaat alleen voor de beheerder en is als eigen naam
+gereserveerd, net als `.` en `..`.

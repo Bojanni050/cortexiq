@@ -344,15 +344,15 @@ button { border: 0; background: #2f4fd1; color: #fff; cursor: pointer; }
 {{end}}
 {{if .Account}}
 <p>You are signed in as {{.Account}}.</p>
-<p><a href="/ui/spaces">Your memoryspaces</a></p>
+<p><a href="/spaces">Your memoryspaces</a></p>
 <p><a href="/ui/account">Account and tokens</a></p>
 <form method="post" action="/ui/logout"><button>Sign out</button></form>
 {{end}}
 {{if .Enter}}
-<p><a href="/ui/spaces">Your memoryspaces</a></p>
+<p><a href="/spaces">Your memoryspaces</a></p>
 <script>
 try { localStorage.removeItem('cortexiq_token'); localStorage.setItem('cq.account', '1'); } catch (e) {}
-location.replace('/ui/spaces');
+location.replace('/spaces');
 </script>
 {{end}}
 </main>

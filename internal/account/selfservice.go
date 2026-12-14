@@ -30,6 +30,9 @@ const (
 var (
 	// ErrName means a label or token name is empty, too long or not plain text.
 	ErrName = fmt.Errorf("a name has 1 to %d characters", maxName)
+	// ErrReservedName means a label cannot be used in the address of a
+	// memoryspace: "." and ".." are lost there, and "default" is the default one.
+	ErrReservedName = errors.New("this name is reserved")
 	// ErrLabelTaken means the account already has a memoryspace with this label.
 	ErrLabelTaken = errors.New("you already have a memoryspace with this name")
 	// ErrTooMany means the account is at its limit.
@@ -51,6 +54,14 @@ func cleanName(s string) (string, error) {
 		return "", ErrName
 	}
 	return s, nil
+}
+
+func cleanLabel(s string) (string, error) {
+	s, err := cleanName(s)
+	if err == nil && (s == "." || s == ".." || s == memoryspace.Default) {
+		err = ErrReservedName
+	}
+	return s, err
 }
 
 // Spaces lists the account's memoryspaces, oldest first.
@@ -77,7 +88,7 @@ func (s *Store) Owns(ctx context.Context, accountID int64, space string) (bool, 
 
 // CreateSpace makes another memoryspace for the account.
 func (s *Store) CreateSpace(ctx context.Context, accountID int64, label string) (Space, error) {
-	label, err := cleanName(label)
+	label, err := cleanLabel(label)
 	if err != nil {
 		return Space{}, err
 	}
@@ -218,7 +229,7 @@ var ErrLastSpace = errors.New("this is your only memoryspace")
 
 // RenameSpace changes what the account calls one of its memoryspaces.
 func (s *Store) RenameSpace(ctx context.Context, accountID int64, space, label string) error {
-	label, err := cleanName(label)
+	label, err := cleanLabel(label)
 	if err != nil {
 		return err
 	}
