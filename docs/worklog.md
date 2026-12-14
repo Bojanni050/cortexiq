@@ -692,3 +692,8 @@
 - Findings: een foute herinnering kon alleen via de lijstregel worden ingetrokken; in de geopende herinnering, Recall en Reflect stond geen actie (F3), vensters noemden alleen het id (F11) en contradicties waren niet te openen (F12).
 - Conclusions: acties in de zijkolom, die Facts, Episodes, Recall, Reflect en Overview delen. Geen serverwijziging: de ingetrokken staat komt uit `/api/v1/retractions`. Ongedaan maken en het opslaan van de juiste bewering vallen erbuiten.
 - Actions: `app.js`, `app.css`: Retract en Purge in de zijkolom, ingetrokken weergave met reden en bron-/feitkaarten, doorgestreepte regels, `#facts/<id>` en `#episodes/<id>`, aanklikbare contradictiezijden, geciteerde tekst in vensters. Getest met `go test ./internal/webui/` en in de browser op 1440 en 1100 px met verzonnen data. Niet uitgerold.
+
+## 2026-12-14 — Dashboard-critique: overzicht zet bovenaan wat op je wacht
+- Findings: het overzicht toonde acht gelijke tellers en rangschikte niets (F20).
+- Conclusions: bovenaan staan de dingen zelf, niet alleen aantallen: open contradicties, hypotheses met status corroborated en actieve doelen waarvan de laatste gebeurtenis `suggested_complete` is, elk met de actie ernaast. Geen serverwijziging.
+- Actions: `app.js` (`renderOverview`, `needsGroup`), `app.css` (knoppen onder de tekst onder 560 px). De tellers voor contradicties en "Waiting for you" zijn vervangen door dit blok. Getest met `go test ./internal/webui/` en in de browser op 1440, 1100 (licht thema) en 390 px met verzonnen data. Niet uitgerold.

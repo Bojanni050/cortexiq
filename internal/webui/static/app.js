@@ -1103,25 +1103,69 @@ function goTab(id) {
   refresh();
 }
 
+// How many of each kind the overview lists before pointing at the full tab.
+const NEEDS = 5;
+// needsGroup is one kind of thing waiting on the reader: what it is, how many
+// there are, and the first few with the action that settles them.
+function needsGroup(title, total, tab, rows) {
+  if (!rows.length) return '';
+  return `<div class="needs-group">
+    <div class="card-head">
+      <h3>${title} <span class="muted">${Number(total).toLocaleString()}</span></h3>
+      <button class="ctx-link" onclick="goTab('${tab}')">${total > rows.length ? 'View all' : 'Open tab'}</button>
+    </div>
+    <div class="tablewrap"><table><tbody>${rows.join('')}</tbody></table></div>
+  </div>`;
+}
+// A side of a contradiction opens the fact it came from; one that has left
+// memory is only text.
+function needsSide(value, id, text) {
+  return id && text
+    ? `<button type="button" class="ctx-link" onclick="pickFact(${id}, null)">${esc(value)}</button>`
+    : `<span>${esc(value)}</span>`;
+}
+function needsRow(body, actions) {
+  return `<tr><td class="wrap">${body}</td><td class="row-actions">${actions}</td></tr>`;
+}
+
 async function renderOverview() {
   // Totals come from X-Total-Count (one row per request), not from the length of
   // a capped page: the old cards silently said "1000" once a list grew past the
   // API's page size.
   const countOf = async (res, extra) => (await apiPage(`/${res}` + nsQS('&limit=1' + (extra || '')))).total;
-  const [episodes, facts, activeGoals, mental, proposed, testing, corroborated, cons, fails, recent, backlog] = await Promise.all([
-    countOf('episodes'), countOf('facts'), countOf('goals', '&status=active'),
-    countOf('mental-models'),
-    countOf('hypotheses', '&status=proposed'), countOf('hypotheses', '&status=testing'), countOf('hypotheses', '&status=corroborated'),
-    countOf('contradictions'), countOf('failures'),
+  const [episodes, facts, mental, proposed, testing, fails, cons, hypos, goals, recent, backlog] = await Promise.all([
+    countOf('episodes'), countOf('facts'), countOf('mental-models'),
+    countOf('hypotheses', '&status=proposed'), countOf('hypotheses', '&status=testing'),
+    countOf('failures'),
+    apiPage('/contradictions' + nsQS('&status=open&limit=' + NEEDS)),
+    apiPage('/hypotheses' + nsQS('&status=corroborated&limit=' + NEEDS)),
+    // Whether a goal looks finished is its latest event, not its status, so the
+    // active ones are read and filtered here.
+    apiPage('/goals' + nsQS('&status=active&limit=1000')),
     apiPage('/facts' + qs(0)), api('/consolidation' + nsQS('')),
   ]);
   const num = v => (v === null || v === undefined) ? '-' : Number(v).toLocaleString();
-  const hypo = (proposed === null || testing === null || corroborated === null) ? null : proposed + testing + corroborated;
+  const testingNow = (proposed === null || testing === null) ? null : proposed + testing;
+  const done = goals.items.filter(g => g.latest_event && g.latest_event.event === 'suggested_complete');
+  const conTotal = cons.total ?? cons.items.length, hypoTotal = hypos.total ?? hypos.items.length;
+  const needs = needsGroup('Contradictions', conTotal, 'contradictions', cons.items.map(c => needsRow(
+      `<b>${esc(c.entity)}</b> <span class="muted">${esc(c.property)}</span><div>${needsSide(c.old_value, c.old_fact_id, c.old_fact_content)} → ${needsSide(c.new_value, c.new_fact_id, c.new_fact_content)}</div>`,
+      `<button onclick="conResolve(${c.id})">resolve</button>`)))
+    + needsGroup('Hypotheses to confirm', hypoTotal, 'hypotheses', hypos.items.map(h => needsRow(
+      `${esc(h.content)}${h.verification_plan ? `<div class="muted">${esc(h.verification_plan)}</div>` : ''}`,
+      `<button onclick="hypoConfirm(${h.id})">confirm</button> <button onclick="hypoReject(${h.id})">reject</button>`)))
+    + needsGroup('Goals that look finished', done.length, 'goals', done.slice(0, NEEDS).map(g => needsRow(
+      `${esc(g.content)}${g.latest_event.note ? `<div class="muted">${esc(g.latest_event.note)}</div>` : ''}`,
+      `<button onclick="goalComplete(${g.id})">complete</button>`)));
   const pending = backlog.pending_episodes || 0;
   const backlogLine = `Last consolidation <b>${ago(backlog.last_run)}</b> · ` + (pending
     ? `<b>${pending}</b> episode${pending === 1 ? '' : 's'} waiting for extraction`
     : 'all episodes consolidated');
   document.getElementById('content').innerHTML = `
+    <div class="card needs">
+      <h2>Needs you</h2>
+      ${needs || '<p class="muted">Nothing is waiting for you. Open contradictions, hypotheses ready to confirm and goals that look finished show up here.</p>'}
+    </div>
     <div class="ov-pulse">
       <span class="pulse-dot${pending ? ' busy' : ''}"></span>
       <span>${backlogLine}</span>
@@ -1130,11 +1174,9 @@ async function renderOverview() {
     <div class="stats">
       ${stat(num(facts), 'Facts', 'facts')}
       ${stat(num(episodes), 'Episodes', 'episodes')}
-      ${stat(num(cons), 'Unresolved contradictions', 'contradictions')}
-      ${stat(num(hypo), 'Pending hypotheses', 'hypotheses')}
-      ${stat(num(corroborated), 'Waiting for you', 'hypotheses')}
-      ${stat(num(activeGoals), 'Active goals', 'goals')}
       ${stat(num(mental), 'Mental models', 'mental')}
+      ${stat(num(goals.total ?? goals.items.length), 'Active goals', 'goals')}
+      ${stat(num(testingNow), 'Hypotheses in testing', 'hypotheses')}
       ${stat(num(fails), 'Failures', 'failures')}
     </div>
     <div class="card reading">
