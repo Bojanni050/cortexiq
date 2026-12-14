@@ -46,3 +46,6 @@ opencode.jsonc.openchamber.backup
 
 __pycache__/
 *.pyc
+
+# Compiled test binaries (go test -c)
+*.test

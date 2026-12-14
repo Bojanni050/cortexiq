@@ -655,3 +655,7 @@
 ## 2026-12-14 — nginx laat `/spaces` door
 - Findings: zie het vorige item; Bo gaf akkoord om de regel aan te passen.
 - Actions: in `vhost_nginx.conf` van `cortexiq.higaia.nl` op `strato-vps` is de regel nu `location ~ ^/(ui(/|$)|api/v1/|spaces(/|$))` (kopie `vhost_nginx.conf.bak-20261214-020435`), `nginx -t` geslaagd, nginx herladen. Publiek: `/spaces`, `/spaces/main` en `/ui/spaces` geven 303 naar `/ui/login`, `/ui/` en `/ui/login` 200. Niet gecontroleerd: de pagina zelf met een ingelogde sessie op productie.
+
+## 2026-12-14 — CI: Actions op commit-SHA, time-outs, `*.test` genegeerd
+- Findings: een proefdraai van procoder op een kopie van de repo meldde dat de workflows Actions op verplaatsbare tags gebruikten, dat jobs geen `timeout-minutes` hadden en dat `.gitignore` geen `*.test` had.
+- Actions: in `ci.yml`, `release.yml` en `benchmark.yml` elke externe Action vastgezet op de commit-SHA van de huidige tag (versie als commentaar); time-outs: CI en binaries 15 min, Docker-jobs en benchmark 30 min (recente maxima 0,8 tot 2,8 min); `*.test` aan `.gitignore`. Er is geen Dependabot-config, dus de SHA's werken niet vanzelf bij.

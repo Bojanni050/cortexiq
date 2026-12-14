@@ -17,12 +17,13 @@ jobs:
   build-test:
     name: Build, vet and test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # Real Postgres 17 + pgvector + pg_textsearch for the integration tests in
     # internal/brain, started by the composite action below (it needs the image from
     # deploy/postgres, so a service container cannot do it).
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Start Postgres 17 with BM25
         uses: ./.github/actions/postgres-bm25
@@ -30,7 +31,7 @@ jobs:
           database: cortexiq_test
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           # Reads the go directive from go.mod (currently 1.25.5).
           go-version-file: go.mod
@@ -92,9 +93,10 @@ jobs:
   race:
     name: Race detector
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Start Postgres 17 with BM25
         uses: ./.github/actions/postgres-bm25
@@ -102,7 +104,7 @@ jobs:
           database: cortexiq_test
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
