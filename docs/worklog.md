@@ -672,3 +672,8 @@
 - Findings: `PRODUCT.md` (2026-12-07) noemde alleen de self-hostende developer en "niet multi-user"; accounts, memoryspaces en `/spaces/<naam>` zijn daarna gebouwd.
 - Conclusions: keuzes van Bo: developer blijft primair met klanten als tweede doelgroep; kern is controleerbaar geheugen, self-hosting of gehost is een keuze; dashboard en documentatie Engels, website NL en EN.
 - Actions: gebruikers, positionering, context, beperkingen, taal en één principe in `PRODUCT.md` aangepast. `DESIGN.md` niet gewijzigd.
+
+## 2026-12-14 — Impeccable doctor
+- Findings: twee meldingen: `DESIGN.md` kan ingekort worden tot een overzicht (8074 naar 4671 bytes) en `.impeccable/config.json` had geen `buildPath`.
+- Conclusions: keuzes van Bo: `DESIGN.md` niet inkorten (besparing gering); landings- en showcasepagina's code-first, zonder gegenereerd beeld vooraf.
+- Actions: `.impeccable/config.json` aangemaakt met `"buildPath": "code"`.
