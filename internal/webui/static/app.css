@@ -820,3 +820,12 @@ dialog.cmdk { max-width: 580px; padding: 0; overflow: hidden; border-radius: 16p
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- correcting from the context column ---------- */
+.ctx-withdrawn { border: 1px solid color-mix(in srgb, var(--red) 45%, var(--border)); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; font-size: 14px; overflow-wrap: anywhere; }
+.ctx-quote.struck { text-decoration: line-through; color: var(--muted); }
+.ctx-record { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 30px; }
+.ctx-link.danger { color: var(--red); }
+.ctx-also { display: block; margin: -10px 0 18px; min-height: 24px; }
+tr.withdrawn .mem-text, tr.withdrawn td.wrap [data-open] { text-decoration: line-through; color: var(--muted); }
+tr.withdrawn .row-actions button { visibility: hidden; }

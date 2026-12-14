@@ -843,6 +843,11 @@ function selectTr(tr) {
 // own rows.
 function markRows() {
   document.querySelectorAll('#content tr.rowlink').forEach(tr => {
+    const m = /pick(Fact|Episode)\((\d+)/.exec(tr.getAttribute('onclick') || '');
+    if (m && withdrawn.has(m[1].toLowerCase() + ':' + m[2]) && !tr.classList.contains('withdrawn')) {
+      tr.classList.add('withdrawn');
+      tr.setAttribute('aria-description', 'retracted');
+    }
     if (tr.querySelector('[data-open]')) return;
     let el = tr.querySelector('.mem-text');
     if (!el) {
@@ -921,6 +926,34 @@ function episodeMini(e) {
   </button>`;
 }
 
+// Memories retracted since the page loaded. Their rows stay where they are,
+// struck through, so the reader sees what they just did.
+const withdrawn = new Set();
+
+// The retraction log is what says a memory was withdrawn, and why.
+async function withdrawalOf(type, id) {
+  try {
+    const list = await apiList('/retractions?namespaces=%2F&limit=1000');
+    return list.find(r => r.judged && r.target_type === type && r.target_id === id) || null;
+  } catch (e) { return null; }
+}
+function withdrawnNote(w) {
+  return `<div class="ctx-withdrawn"><b>Retracted</b> <span class="muted">${ts(w.created_at)} · ${esc(w.retracted_by)}</span><div>${esc(w.reason)}</div></div>`;
+}
+function correctButton(kind, id) {
+  return `<div class="ctx-actions"><button class="btn" type="button" onclick="retractDialog('${kind}', ${id})">Retract</button></div>`;
+}
+function recordActions(kind, id) {
+  return `<div class="ctx-record"><a class="ctx-link" href="#${kind}/${id}">Link to this ${kind.slice(0, -1)}</a>
+    <button type="button" class="ctx-link danger" onclick="purge('${kind}', ${id})">Purge permanently…</button></div>`;
+}
+// Cards for the memories a retracted one is tied to, each with its own retract:
+// neither side takes the other with it.
+function relatedToCorrect(items, card, kind) {
+  return sourceLine(items.map(x => card(x) +
+    `<button type="button" class="ctx-link ctx-also" onclick="retractDialog('${kind}', ${x.id}, true)">Retract this ${kind.slice(0, -1)} too</button>`).join(''));
+}
+
 async function pickEpisode(id, tr) {
   selectTr(tr);
   ctx.kind = 'episode';
@@ -930,15 +963,15 @@ async function pickEpisode(id, tr) {
   ctxTitle('Episode #' + id);
   ctxShow(CTX_SKELETON);
   try {
-    const d = await api('/episodes/' + id);
+    const [d, w] = await Promise.all([api('/episodes/' + id), withdrawalOf('episode', id)]);
     if (req !== ctx.req) return;
-    renderEpisodeCtx(d);
+    renderEpisodeCtx(d, w);
   } catch (e) {
     if (req === ctx.req) ctxShow(`<div class="ctx-note err">${esc(e.message)}</div>`);
   }
 }
 
-function renderEpisodeCtx(d) {
+function renderEpisodeCtx(d, w) {
   const e = d.episode || {};
   const facts = d.facts || [];
   ctxTitle('Episode #' + e.id);
@@ -948,7 +981,9 @@ function renderEpisodeCtx(d) {
   const backlog = facts.length ? '' : `<div class="ctx-note">Nothing has been extracted from this episode yet. It may still be waiting for a consolidation run, or the run found nothing worth keeping.</div>`;
   ctxShow(`
     <div class="ctx-section">
-      <div class="ctx-quote lead">${esc(e.content)}</div>
+      ${w ? withdrawnNote(w) : ''}
+      <div class="ctx-quote lead${w ? ' struck' : ''}">${esc(e.content)}</div>
+      ${w ? '' : correctButton('episodes', e.id)}
       <div class="ctx-note">An episode is immutable: consolidation reads it and writes facts, but never edits the memory itself.</div>
     </div>
     <div class="ctx-section">
@@ -964,8 +999,10 @@ function renderEpisodeCtx(d) {
     </div>
     <div class="ctx-section">
       <div class="ctx-section-head"><h3>Facts from this episode</h3><span class="count">${facts.length}</span></div>
-      ${facts.length ? sourceLine(facts.map(factMini).join('')) : ''}${backlog}
-    </div>`);
+      ${w && facts.length ? '<div class="ctx-note" style="margin-bottom:10px">Retracting the episode leaves these facts in memory.</div>' : ''}
+      ${facts.length ? (w ? relatedToCorrect(facts, factMini, 'facts') : sourceLine(facts.map(factMini).join(''))) : ''}${backlog}
+    </div>
+    ${recordActions('episodes', e.id)}`);
 }
 
 // sessionDialog shows every episode sharing this one's session ref as one
@@ -1003,15 +1040,15 @@ async function pickFact(id, tr) {
   ctxTitle('Fact #' + id);
   ctxShow(CTX_SKELETON);
   try {
-    const [f, src] = await Promise.all([api('/facts/' + id), api('/facts/' + id + '/sources')]);
+    const [f, src, w] = await Promise.all([api('/facts/' + id), api('/facts/' + id + '/sources'), withdrawalOf('fact', id)]);
     if (req !== ctx.req) return;
-    renderFactCtx(f, (src && src.episodes) || []);
+    renderFactCtx(f, (src && src.episodes) || [], w);
   } catch (e) {
     if (req === ctx.req) ctxShow(`<div class="ctx-note err">${esc(e.message)}</div>`);
   }
 }
 
-function renderFactCtx(f, episodes) {
+function renderFactCtx(f, episodes, w) {
   ctxTitle('Fact #' + f.id);
   const now = Date.now();
   const st = f.valid_until && new Date(f.valid_until) < now ? 'abandoned'
@@ -1025,11 +1062,14 @@ function renderFactCtx(f, episodes) {
     ? `<div class="ctx-tags">${f.tags.map(t => `<span class="badge">${esc(t)}</span>`).join('')}</div>`
     : '<span class="muted">-</span>';
   const sources = episodes.length
-    ? sourceLine(episodes.map(episodeMini).join(''))
-    : `<div class="ctx-note">No source episodes recorded. The fact survived a purge or was merged without keeping its provenance.</div>`;
+    ? (w ? '<div class="ctx-note" style="margin-bottom:10px">Retracting the fact leaves its sources in memory, and they can still come up in Recall.</div>' +
+        relatedToCorrect(episodes, episodeMini, 'episodes') : sourceLine(episodes.map(episodeMini).join('')))
+    : `<div class="ctx-note">No source episodes in memory: none was recorded, or they have since been retracted or purged.</div>`;
   ctxShow(`
     <div class="ctx-section">
-      <div class="ctx-quote lead">${esc(f.content)}</div>
+      ${w ? withdrawnNote(w) : ''}
+      <div class="ctx-quote lead${w ? ' struck' : ''}">${esc(f.content)}</div>
+      ${w ? '' : correctButton('facts', f.id)}
     </div>
     <div class="ctx-section">
       <div class="ctx-section-head"><h3>Source episodes</h3><span class="count">${episodes.length}</span></div>
@@ -1040,12 +1080,13 @@ function renderFactCtx(f, episodes) {
       <dl class="metagrid">
         <dt>Tags</dt><dd>${tags}</dd>
         <dt>Namespace</dt><dd class="mono">${esc(nsSlug(f.namespace_id))}</dd>
-        <dt>Validity</dt><dd><span class="badge ${st}">${stLabel}</span><span class="muted">${esc(range)}</span></dd>
+        <dt>Validity</dt><dd><span class="badge ${w ? 'abandoned' : st}">${w ? 'retracted' : stLabel}</span><span class="muted">${esc(range)}</span></dd>
         <dt>Confidence</dt><dd>${pctCompact(f.confidence)}</dd>
         ${triple}
         <dt>Created</dt><dd>${ts(f.created_at)}</dd>
       </dl>
-    </div>`);
+    </div>
+    ${recordActions('facts', f.id)}`);
 }
 
 function stat(num, lbl, tab) {
@@ -1805,6 +1846,12 @@ async function renderContradictions() {
   // past that page as missing.
   const side = (value, id, text) => `<div><b>${esc(value)}</b></div>` + (id
     ? `<div class="muted"><span class="mono">#${id}</span> ${text ? esc(text) : '(fact no longer in memory)'}</div>` : '');
+  const card = (label, value, id, text, style) => {
+    const body = `<div class="meta" style="margin:0 0 6px"><span class="mono">${label}</span></div>${side(value, id, text)}`;
+    return id && text
+      ? `<button type="button" class="ctx-fact" style="${style}" onclick="pickFact(${id}, null)">${body}</button>`
+      : `<div class="ctx-fact" style="${style}">${body}</div>`;
+  };
   const state_ = c => c.resolved
     ? `<span class="badge completed">resolved</span>${c.resolution ? `<div>${esc(c.resolution)}</div>` : ''}${c.resolved_at ? `<div class="muted">${ts(c.resolved_at)}</div>` : ''}`
     : '<span class="badge pending">open</span>';
@@ -1822,8 +1869,8 @@ async function renderContradictions() {
       <div class="ctx-section">
         <div class="ctx-section-head"><h3>${esc(c.entity)}</h3><span class="count">#${c.id}</span></div>
         <div><div class="muted" style="font-size:12.5px;margin-bottom:6px">${esc(c.property)}</div>
-          <div class="ctx-fact"><div class="meta" style="margin:0 0 6px"><span class="mono">old</span></div>${side(c.old_value, c.old_fact_id, c.old_fact_content)}</div>
-          <div class="ctx-fact" style="margin-top:8px"><div class="meta" style="margin:0 0 6px"><span class="mono">new</span></div>${side(c.new_value, c.new_fact_id, c.new_fact_content)}</div>
+          ${card('old', c.old_value, c.old_fact_id, c.old_fact_content, '')}
+          ${card('new', c.new_value, c.new_fact_id, c.new_fact_content, 'margin-top:8px')}
         </div>
       </div>
       ${ctxSection('Metadata', metaGrid([
@@ -2247,35 +2294,56 @@ async function nsConfigUnset(encSlug, key) {
   dlgClose(); await nsConfigDialog(encSlug); toast('Override reset');
 }
 
+async function memoryText(kind, id) {
+  try {
+    const d = await api(`/${kind}/${id}`);
+    return (d.episode || d).content || '';
+  } catch (e) { return ''; }
+}
 async function purge(kind, id) {
   const ok = await uiConfirm({
     title: `Purge ${kind.slice(0, -1)} #${id}`,
+    details: await memoryText(kind, id),
     message: 'This permanently removes the record and its embeddings from memory. This cannot be undone.',
     confirmLabel: 'Purge permanently',
     danger: true,
   });
   if (!ok) return;
-  await api(`/${kind}/${id}`, { method: 'DELETE' }); refresh(); toast('Purged');
+  await api(`/${kind}/${id}`, { method: 'DELETE' });
+  if (ctx.kind === kind.slice(0, -1) && ctx.id === id) { ctx.req++; ctxIdle(); closeCtx(); }
+  refresh(); toast('Purged');
 }
 // retractDialog asks what was wrong before anything is touched: the reason is
 // the part that makes a retraction worth more than a delete.
-function retractDialog(kind, id) {
+// related: the memory being retracted is shown beside another one, which stays
+// open afterwards.
+async function retractDialog(kind, id, related) {
+  const text = await memoryText(kind, id);
   const d = document.getElementById('dlg');
   d.innerHTML = `<h3>Retract ${kind.slice(0, -1)} #${id}</h3>
+    <div class="ctx-quote lead" style="max-height:30vh;overflow:auto;margin:0 0 12px">${esc(text)}</div>
     <p class="muted" style="margin:0 0 12px">The memory stops being recalled, but the claim and what you
       write here stay in the record, so a later reader finds the correction instead of a hole.
       If it was not wrong and you just want it gone, purge it instead.</p>
     <label>What was wrong, and what is true instead?</label><textarea id="rt-reason"></textarea>
-    <div class="actions"><button onclick="dlgClose()">Cancel</button><button class="primary" onclick="retract('${kind}', ${id})">Retract</button></div>`;
+    <div class="actions"><button onclick="dlgClose()">Cancel</button><button class="primary" onclick="retract('${kind}', ${id}, ${!!related})">Retract</button></div>`;
   d.showModal();
   document.getElementById('rt-reason').focus();
 }
-async function retract(kind, id) {
+async function retract(kind, id, related) {
   const reason = document.getElementById('rt-reason').value.trim();
   if (!reason) { toast('A retraction needs a reason', true); return; }
   try {
     await api(`/${kind}/${id}/retract`, { method: 'POST', body: JSON.stringify({ reason }) });
-    dlgClose(); refresh(); toast('Retracted');
+    dlgClose();
+    withdrawn.add(kind.slice(0, -1) + ':' + id);
+    markRows();
+    // Repaint the column instead of the page: the list keeps the struck row.
+    const [show, showID] = related && ctx.id ? [ctx.kind, ctx.id] : [kind.slice(0, -1), id];
+    const pick = show === 'fact' ? pickFact : pickEpisode;
+    await pick(showID, document.querySelector(`#content tr[onclick*="${show === 'fact' ? 'pickFact' : 'pickEpisode'}(${showID},"]`));
+    document.getElementById('ctx-title').focus();
+    toast('Retracted');
   } catch (e) { toast(e.message, true); }
 }
 async function del(kind, id) {
@@ -4378,15 +4446,22 @@ async function refresh(opts) {
     document.getElementById('loading').style.display = 'none';
   }
 }
+// #facts/10 and #episodes/5 open one memory on its list.
+function openFromHash() {
+  const m = /^#(facts|episodes)\/(\d+)$/.exec(location.hash);
+  if (m) (m[1] === 'facts' ? pickFact : pickEpisode)(Number(m[2]), null);
+}
 function tabFromHash() {
-  const id = location.hash.replace(/^#/, '');
+  const id = location.hash.replace(/^#/, '').split('/')[0];
   return tabs.some(([t]) => t === id) ? id : 'overview';
 }
-window.addEventListener('hashchange', () => {
+window.addEventListener('hashchange', async () => {
   const id = tabFromHash();
-  if (id === state.tab) return;
-  state.tab = id;
-  refresh();
+  if (id !== state.tab) {
+    state.tab = id;
+    await refresh();
+  }
+  openFromHash();
 });
 document.addEventListener('keydown', e => {
   const cmdk = document.getElementById('cmdk');
@@ -4411,4 +4486,4 @@ if (navigator.platform && /mac/i.test(navigator.platform)) {
 }
 state.tab = tabFromHash();
 syncCtxToggle();
-refresh();
+refresh().then(openFromHash);

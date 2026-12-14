@@ -687,3 +687,8 @@
 - Findings: lijstrijen waren alleen met de muis te openen (F1); een trage pagina kon onder de titel van een andere verschijnen (F2); de lade had geen focusbeheer (F15); fout- en filtermeldingen waren zwak (F18); toast, twee keuzelijsten en kopniveaus (F30-F32).
 - Conclusions: centraal opgelost (een observer op de inhoudskolom, een weergavecontrole in `api`/`apiPage`) zodat nieuwe lijsten vanzelf meedoen.
 - Actions: `app.js`, `app.css`, `index.html`. Getest met `go test ./internal/webui/` en in de browser op 1440 en 1100 px met verzonnen data. Geen schermlezer getest. Niet uitgerold.
+
+## 2026-12-14 — Dashboard-critique ronde 3: corrigeren waar je de fout leest
+- Findings: een foute herinnering kon alleen via de lijstregel worden ingetrokken; in de geopende herinnering, Recall en Reflect stond geen actie (F3), vensters noemden alleen het id (F11) en contradicties waren niet te openen (F12).
+- Conclusions: acties in de zijkolom, die Facts, Episodes, Recall, Reflect en Overview delen. Geen serverwijziging: de ingetrokken staat komt uit `/api/v1/retractions`. Ongedaan maken en het opslaan van de juiste bewering vallen erbuiten.
+- Actions: `app.js`, `app.css`: Retract en Purge in de zijkolom, ingetrokken weergave met reden en bron-/feitkaarten, doorgestreepte regels, `#facts/<id>` en `#episodes/<id>`, aanklikbare contradictiezijden, geciteerde tekst in vensters. Getest met `go test ./internal/webui/` en in de browser op 1440 en 1100 px met verzonnen data. Niet uitgerold.
