@@ -638,3 +638,7 @@
 ## 2026-12-14 — tokenlijst op de server nagekeken
 - Findings: `cortexiq token list` op `strato-vps`: tokens 2 t/m 5 ingetrokken. Actief op `default`: 1 (`test`, 2026-12-10), 6 (`claude`) en 7 (`gaia`, 2026-12-14). Het vorige item noemde alleen 6 als actief; dat klopte niet.
 - Actions: alleen gelezen. Token 1 (`test`) is niet ingetrokken.
+
+## 2026-12-14 — token `test` ingetrokken
+- Findings: token 1 (`test`, standaardopslag) stond nog actief; Bo vroeg het in te trekken.
+- Actions: `cortexiq token revoke 1` op `strato-vps`; `token list` daarna: alleen 6 (`claude`) en 7 (`gaia`) actief.
