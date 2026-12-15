@@ -772,3 +772,12 @@
 - Nagespeeld op 1.5.1 (testimage, `autovacuum_naptime=1`, `pgbench -c 8`: 60 rijen invoegen in een nieuwe namespace, de recall-query, rijen verwijderen): binnen enkele minuten brak elk van de 8 clients op deze fout, `magic=0x54504650` (vrijgegeven pagina).
 - Tijdelijk, geen blijvende schade: daarna werken invoegen en zoeken op dezelfde index weer. Geen REINDEX nodig voor deze fout.
 - Niet gedaan: 1.6.1 niet getest en niets gewijzigd aan `deploy/postgres/Dockerfile` of productie. De versie op de productieserver is niet nagekeken; het Dockerfile pint 1.5.1.
+
+## 2026-12-15 — pg_textsearch 1.6.1 getest
+
+- Testimage gebouwd uit `deploy/postgres` met build-args voor 1.6.1 (SHA-256 van de release-asset, gecontroleerd door de build). Postgres 17.12.
+- Zelfde belastingtest als op 1.5.1, nu 20 minuten: 4496 transacties, 0 mislukt, geen `invalid segment header`, autovacuum liep 33 keer. Op 1.5.1 brak elk van de 8 clients binnen enkele minuten. Het is een stresstest, geen bewijs dat de fout onmogelijk is.
+- Upgradetest: database op 1.5.1, image gewisseld, `ALTER EXTENSION pg_textsearch UPDATE TO '1.6.1'`; een bestaande BM25-index bleef bruikbaar zonder REINDEX. `go test ./...` groen vóór en na de upgrade.
+- Let op bij productie: volgens de release-notes van 1.6.0 moeten indexen die al door de eerdere parallel-build/HOT- of onderbroken-VACUUM-fouten beschadigd zijn met REINDEX hersteld worden; upgraden alleen repareert dat niet.
+- Niet gemeten: snelheid ten opzichte van 1.5.1. De testindex was na 270.000 ingevoegde en weer verwijderde rijen 3,1 GB; niet vergeleken met 1.5.1.
+- `deploy/postgres/Dockerfile` en productie zijn niet gewijzigd.
