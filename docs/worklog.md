@@ -781,3 +781,10 @@
 - Let op bij productie: volgens de release-notes van 1.6.0 moeten indexen die al door de eerdere parallel-build/HOT- of onderbroken-VACUUM-fouten beschadigd zijn met REINDEX hersteld worden; upgraden alleen repareert dat niet.
 - Niet gemeten: snelheid ten opzichte van 1.5.1. De testindex was na 270.000 ingevoegde en weer verwijderde rijen 3,1 GB; niet vergeleken met 1.5.1.
 - `deploy/postgres/Dockerfile` en productie zijn niet gewijzigd.
+
+## 2026-12-15 — Dockerfile naar pg_textsearch 1.6.1
+
+- `deploy/postgres/Dockerfile`: versie 1.6.1 met de SHA-256 van beide release-assets. amd64-image gebouwd; voor arm64 alleen de download en checksum gecontroleerd.
+- Ook getest: database op 1.5.1 met de nieuwe library zonder `ALTER EXTENSION` (catalog 1.5.1, library 1.6.1): de tests van `internal/db` en `internal/brain` groen.
+- `docs/postgres-17-upgrade.md`: upgradestap voor bestaande databases toegevoegd.
+- Productie niet gewijzigd; de gepubliceerde image verandert pas bij de volgende release.

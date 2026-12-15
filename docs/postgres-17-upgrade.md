@@ -189,3 +189,18 @@ Keep the old volume for at least a week of normal use before removing it.
   for any other architecture instead of producing an image that cannot start.
 - PostgreSQL 18 is supported by the extension too, but this image pins 17. Moving
   to 18 is the same dump and restore with a different base image.
+
+## Upgrading pg_textsearch on an existing database (1.5.1 to 1.6.1)
+
+`deploy/postgres` installs 1.6.1 since 2026-12-15; it fixes the transient
+`invalid segment header` error in keyword recall (upstream issue #640). A new
+database gets 1.6.1 by itself. An existing one keeps the 1.5.1 SQL objects until
+you run, once, in the CortexIQ database, after the container runs the new image:
+
+```sql
+ALTER EXTENSION pg_textsearch UPDATE TO '1.6.1';
+```
+
+The application does not run this. Indexes that were already damaged by older
+`pg_textsearch` bugs (parallel build with HOT updates, interrupted VACUUM) also
+need a `REINDEX`; the upgrade does not repair them.
