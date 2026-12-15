@@ -204,3 +204,40 @@ ALTER EXTENSION pg_textsearch UPDATE TO '1.6.1';
 The application does not run this. Indexes that were already damaged by older
 `pg_textsearch` bugs (parallel build with HOT updates, interrupted VACUUM) also
 need a `REINDEX`; the upgrade does not repair them.
+
+### Production rollout (prepared for release 0.1.139, not yet run)
+
+State read on 2026-12-15: PostgreSQL 17.11, `pg_textsearch` 1.5.1, `vector`
+0.8.7, database 267 MB, BM25 indexes 3.4 MB and 4.6 MB, no `invalid segment
+header` in the database container's log. The server runs a locally built image,
+`cortexiq-postgres:17-bm25`; `cortexiq-deploy` only replaces the application.
+
+1. `cortexiq-deploy 0.1.139` (application; takes and verifies a dump).
+2. In `/opt/cortexiq`, switch the database to the published image. Keyword and
+   vector recall are unavailable while it restarts.
+
+   ```sh
+   cp docker-compose.prod.yml docker-compose.prod.yml.bak-pre-pgts161
+   sed -i 's#image: cortexiq-postgres:17-bm25$#image: ghcr.io/bojanni050/cortexiq-postgres:0.1.139#' docker-compose.prod.yml
+   docker compose -f docker-compose.prod.yml pull postgres
+   docker compose -f docker-compose.prod.yml up -d postgres
+   ```
+
+3. When the container is healthy, update the extension and rebuild the two BM25
+   indexes (they are small, so the rebuild is a precaution that costs seconds):
+
+   ```sh
+   docker compose -f docker-compose.prod.yml exec -T postgres psql -U cortexiq -d cortexiq -v ON_ERROR_STOP=1 \
+     -c "ALTER EXTENSION pg_textsearch UPDATE TO '1.6.1';" \
+     -c "REINDEX INDEX facts_content_bm25;" \
+     -c "REINDEX INDEX episodes_content_bm25;"
+   ```
+
+4. Check: `extversion` is 1.6.1, one recall returns hybrid matches, no new
+   errors in the database and application logs.
+
+Going back: restore the compose backup and run `up -d postgres`; keep the old
+image until the new one has run for a while. The extension has no downgrade path,
+so the catalog stays at 1.6.1. In a local test the 1.5.1 library still answered
+ranked and standalone BM25 queries on such a catalog; that was a small test, so
+the dump from step 1 remains the real fallback.
