@@ -763,3 +763,12 @@
 - Betekenis: `depth=deep` vervalt niet op grond van het zoeken. Het criterium (meer goed beantwoorde vragen) is hiermee niet gemeten. Een haystack is maar zo'n 79 delen, dus 30 resultaten is ongeveer 38% ervan, en kost drie keer zoveel context.
 - 1 vraag mislukte: `invalid segment header at block 588 (SQLSTATE XX001)` in de trefwoordzoekopdracht, bij 4 gelijktijdige vragen die schrijven en verwijderen. Niet onderzocht; de database is weg. Vermoeden (niet bewezen): de BM25-index van `pg_textsearch`, die productie ook gebruikt.
 - Ruwe uitkomsten: `eval/local/longmemeval/full-multi-temporal.json` (niet in git).
+
+## 2026-12-15 — onderzoek XX001 `invalid segment header` (pg_textsearch 1.5.1)
+
+- Aanleiding: 1 van 248 vragen in de zoekmeting faalde in de trefwoordzoekopdracht.
+- Oorzaak: bekende fout in `pg_textsearch`, [upstream #640](https://github.com/timescale/pg_textsearch/issues/640) (gesloten 2026-12-03). Scoren met `<@>` buiten de BM25-indexscan kan een segmentpagina lezen die autovacuum of een spill/merge al heeft vrijgegeven. 1.6.1 noemt de reparatie.
+- Wij zitten op dat pad: bij een filter op namespace kiest Postgres de btree-index op `namespace_id` en scoort de rijen daarna los (gezien in `EXPLAIN`). Een mislukte trefwoordarm laat de hele recall mislukken.
+- Nagespeeld op 1.5.1 (testimage, `autovacuum_naptime=1`, `pgbench -c 8`: 60 rijen invoegen in een nieuwe namespace, de recall-query, rijen verwijderen): binnen enkele minuten brak elk van de 8 clients op deze fout, `magic=0x54504650` (vrijgegeven pagina).
+- Tijdelijk, geen blijvende schade: daarna werken invoegen en zoeken op dezelfde index weer. Geen REINDEX nodig voor deze fout.
+- Niet gedaan: 1.6.1 niet getest en niets gewijzigd aan `deploy/postgres/Dockerfile` of productie. De versie op de productieserver is niet nagekeken; het Dockerfile pint 1.5.1.
