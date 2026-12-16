@@ -43,6 +43,7 @@ func (l *Login) registerAccount(mux *http.ServeMux) {
 	signedIn("GET /spaces", l.spacesHome)
 	signedIn("GET /spaces/{$}", l.spacesHome)
 	signedIn("GET /spaces/{name}", l.space)
+	signedIn("GET /ui/admin", l.admin)
 	signedIn("GET /ui/account", func(w http.ResponseWriter, r *http.Request, a account.Account) {
 		l.renderAccount(w, r, a, http.StatusOK, accountPage{})
 	})
@@ -171,6 +172,7 @@ func (l *Login) accountError(w http.ResponseWriter, r *http.Request, a account.A
 
 type accountPage struct {
 	Email   string
+	Admin   bool
 	Message string
 	// Secret, Command and Config are set right after a token is made.
 	Secret  string
@@ -223,7 +225,7 @@ func (l *Login) renderAccount(w http.ResponseWriter, r *http.Request, a account.
 			Space: labels[t.Memoryspace], Created: t.CreatedAt.Format("2 Jan 2006"),
 		})
 	}
-	p.Email = a.Email
+	p.Email, p.Admin = a.Email, a.Admin
 	p.MaxTokenCount = account.MaxTokens
 	p.CanAddToken = a.Unlimited || len(tokens) < account.MaxTokens
 
@@ -270,6 +272,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; backgrou
 <header>
 <div><h1>Your account</h1><div>{{.Email}}</div></div>
 <div class="row">
+{{if .Admin}}<a href="/ui/admin">Customers</a>{{end}}
 <a href="/spaces">Your memoryspaces</a>
 <a href="/ui">Open the dashboard</a>
 <form method="post" action="/ui/logout"><button class="quiet">Sign out</button></form>

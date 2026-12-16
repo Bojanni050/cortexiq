@@ -865,3 +865,10 @@
 - **Aanleiding**: elk `evidence`-event zette de klok van 30 dagen terug, ook steun van 0,89. Op productie zaten alle 190 evidence-events onder de drempel en was 1 van de 14 `testing` stil; zonder die reset waren het er 10.
 - **Wijziging**: `LapseHypotheses` slaat naast `counter` ook `evidence` over. Bewijs dat de status verandert schrijft een eigen event en reset de klok dus nog wel. Reden in het logboek is nu `no progress for N days`. Terughalen is ongewijzigd (maximaal twee keer automatisch).
 - **Verificatie**: nieuwe integratietest (steun 0,89, verzwakking, zwakke tegenspraak) faalde voor de fix en slaagt erna. Niet uitgerold; de eerste vervalronde na uitrol laat naar schatting 13 hypotheses vervallen.
+
+## 2026-12-16 — Klantenoverzicht voor de beheerder (`/ui/admin`)
+- **Aanleiding**: Bo wil in één scherm alle klanten en hun memoryspaces kunnen zien.
+- **Wijziging**: `GET /ui/admin` toont per account e-mail, sinds, admin/onbeperkt/uitgeschakeld, herinneringen, AI-calls vandaag, werkende tokens en de memoryspaces (naam, interne naam, host, herinneringen), plus geregistreerde memoryspaces zonder account. Link "Customers" op `/spaces/<naam>` en `/ui/account`, alleen voor de beheerder.
+- **Keuzes**: alleen lezen en alleen tellingen, geen inhoud van klantgeheugen. Wie geen beheerder is krijgt 404. Geen migratie. Herinneringen komen uit `account_memoryspaces.memories` (stand bij de laatste schrijfactie), zodat de pagina geen database per klant hoeft te openen.
+- **Bestanden**: `internal/webui/admin.go`, `internal/account/overview.go`, `internal/webui/account.go`, `internal/webui/spaces.go`, `cmd/cli/account_integration_test.go`.
+- **Verificatie**: `go test ./...` groen, `TestAccountSignInIntegration` groen tegen een wegwerp-Postgres, pagina bekeken op desktop en op 375 px donker. Contrast en toegankelijkheid niet gemeten. Niet uitgerold.

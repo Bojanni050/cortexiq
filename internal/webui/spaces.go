@@ -409,6 +409,7 @@ a.tile:hover, a.tile:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); 
 </div>
 <nav aria-label="Account">
 <a href="/ui">Open dashboard</a>
+{{if .Admin}}<a href="/ui/admin">Customers</a>{{end}}
 <a href="/ui/account">{{if .Admin}}Admin{{else}}Account{{end}}</a>
 <form method="post" action="/ui/logout"><button class="quiet">Sign out</button></form>
 <small>{{.Email}}</small>

@@ -594,6 +594,12 @@ func TestAccountSignInIntegration(t *testing.T) {
 	if rec := call(anna, http.MethodGet, "/spaces/default", ""); rec.Code != http.StatusNotFound {
 		t.Errorf("open default without being admin: %d, want 404", rec.Code)
 	}
+	if rec := call(anna, http.MethodGet, "/ui/admin", ""); rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "bram@example.com") {
+		t.Errorf("customer overview without being admin: %d %s, want 404", rec.Code, rec.Body)
+	}
+	if rec := call(nil, http.MethodGet, "/ui/admin", ""); rec.Code != http.StatusSeeOther {
+		t.Errorf("customer overview without signing in: %d, want 303", rec.Code)
+	}
 	if err := accounts.SetAdmin(ctx, "anna@example.com", true); err != nil {
 		t.Fatalf("set admin: %v", err)
 	}
@@ -606,6 +612,24 @@ func TestAccountSignInIntegration(t *testing.T) {
 	page := call(anna, http.MethodGet, "/spaces/default", "").Body.String()
 	if !strings.Contains(page, "Space: default") || !strings.Contains(page, `href="/spaces/main"`) || strings.Contains(page, `value="default"`) {
 		t.Errorf("admin overview: %s", page)
+	}
+	if !strings.Contains(page, `href="/ui/admin"`) {
+		t.Errorf("admin overview without a link to the customers: %s", page)
+	}
+	if _, err := bc.Pool.Exec(ctx, "INSERT INTO memoryspaces (name, database) VALUES ('los', 'unused_los')"); err != nil {
+		t.Fatalf("register a memoryspace without an account: %v", err)
+	}
+	customers := call(anna, http.MethodGet, "/ui/admin", "")
+	for _, wanted := range []string{"anna@example.com", "bram@example.com", "<code>" + spaces[1] + "</code>", "<code>" + spaces[2] + "</code>", "Memoryspaces without an account", "<b>los</b>"} {
+		if customers.Code != http.StatusOK || !strings.Contains(customers.Body.String(), wanted) {
+			t.Errorf("customer overview without %q: %d %s", wanted, customers.Code, customers.Body)
+		}
+	}
+	if strings.Contains(customers.Body.String(), "Anna beheert de gedeelde opslag.") {
+		t.Error("customer overview shows what is stored in a memoryspace")
+	}
+	if _, err := bc.Pool.Exec(ctx, "DELETE FROM memoryspaces WHERE name = 'los'"); err != nil {
+		t.Fatalf("unregister: %v", err)
 	}
 	// As in production: the administrator is also unlimited, so tokens fit.
 	if err := accounts.SetUnlimited(ctx, "anna@example.com", true); err != nil {
