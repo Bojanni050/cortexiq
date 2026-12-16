@@ -859,3 +859,4 @@
 - **Scripts**: `backup-prod.sh` bereikt alleen de eigen Postgres en eindigt met een fout als een memoryspace elders staat; `restore-prod.sh` weigert zo'n memoryspace.
 - **Niet gebouwd**: een commando om een memoryspace te verhuizen, en back-up van een andere server. `host` wordt voorlopig met de hand gezet, en een draaiende server leest hem pas na een herstart.
 - **Verificatie**: `go build`, `go test ./...` groen, `bash -n` op beide scripts. `TestMemoryspaceHostIntegration` draait alleen met `CORTEXIQ_TEST_DSN` (CI), lokaal niet gedraaid. Niet uitgerold.
+- **Uitgerold als v0.1.142**: commit `c1a9d90`, `cortexiq-deploy 0.1.142` na een volledige back-up (`cortexiq-20261216T105124Z`). Beide databases op schema 75, `memoryspace status` ok, `host` leeg. Nieuwe `backup-prod.sh` en `restore-prod.sh` op de server gezet; de back-up is daarna een keer gedraaid en geverifieerd (`cortexiq-20261216T105215Z`).
