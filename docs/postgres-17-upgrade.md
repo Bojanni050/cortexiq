@@ -207,6 +207,26 @@ The application does not run this. Indexes that were already damaged by older
 `pg_textsearch` bugs (parallel build with HOT updates, interrupted VACUUM) also
 need a `REINDEX`; the upgrade does not repair them.
 
+### All databases at once
+
+From the first release after 0.1.140 the steps above do not have to be typed per
+database. In `/opt/cortexiq`:
+
+```sh
+dc="docker compose -f docker-compose.prod.yml exec -T cortexiq /cortexiq"
+$dc memoryspace status             # read-only; exits non-zero if a database is behind
+bash scripts/backup-prod.sh        # before upgrade, always
+$dc memoryspace upgrade            # add --reindex to rebuild the BM25 indexes regardless
+```
+
+`status` shows, for the main database and every memoryspace: the schema version,
+the installed against the available version of `pg_textsearch` and `vector`, and
+invalid indexes. `upgrade` runs the migrations and `ALTER EXTENSION ... UPDATE`
+where needed, and rebuilds the BM25 indexes when `pg_textsearch` changed or one is
+invalid. The main database goes first; after that, a memoryspace that fails is
+reported and the others still run. Running it twice is safe. `REINDEX` blocks
+writes to the table while it runs.
+
 ### Production rollout (run on 2026-12-16)
 
 State read on 2026-12-15: PostgreSQL 17.11, `pg_textsearch` 1.5.1, `vector`

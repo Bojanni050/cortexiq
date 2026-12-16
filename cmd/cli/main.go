@@ -29,7 +29,7 @@ func main() {
 			// database and possibly no CortexIQ server at all: `connect` is
 			// what an operator runs on their own laptop, `hook` runs inside the agent client
 			// what they run before the server knows the token.
-			if skipBootstrap(firstCommand(os.Args[1:])) || isOfflineTokenCmd(os.Args[1:]) {
+			if skipBootstrap(firstCommand(os.Args[1:])) || isOfflineTokenCmd(os.Args[1:]) || isMaintenanceCmd(os.Args[1:]) {
 				return ctx, nil
 			}
 			if _, ok := cmd.Root().Metadata["bootstrapCtx"]; ok {
@@ -104,6 +104,17 @@ func main() {
 						Name:   "list",
 						Usage:  "List memoryspaces",
 						Action: memoryspaceListCmd,
+					},
+					{
+						Name:   "status",
+						Usage:  "Show schema, extension and index state of every memoryspace database; changes nothing",
+						Action: memoryspaceStatusCmd,
+					},
+					{
+						Name:   "upgrade",
+						Usage:  "Run migrations and extension updates in every memoryspace database; take a backup first",
+						Flags:  []cli.Flag{&cli.BoolFlag{Name: "reindex", Usage: "Also rebuild the BM25 indexes where nothing else changed"}},
+						Action: memoryspaceUpgradeCmd,
 					},
 				},
 			},

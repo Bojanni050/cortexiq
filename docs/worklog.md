@@ -825,3 +825,11 @@
 - Postgres draait `cortexiq-postgres:0.1.139`. Hoofddatabase en memoryspace-database `cortexiq_ms_a_d6572dd5a4650184` staan op 1.6.1, beide BM25-indexen per database opnieuw opgebouwd en geldig. Dump vóór de memoryspace-stap: `backups/cortexiq-20261216T090211Z.*`.
 - Het draaiboek noemde alleen de hoofddatabase, waardoor de memoryspace eerst was overgeslagen; `docs/postgres-17-upgrade.md` loopt nu over alle memoryspace-databases.
 - Nog niet vastgesteld: of `invalid segment header` wegblijft; dat blijkt pas na een paar dagen verkeer.
+
+## 2026-12-16 — `memoryspace status` en `memoryspace upgrade`
+
+- Aanleiding: de pg_textsearch-upgrade sloeg een memoryspace-database over; met meer klanten is handwerk per database niet houdbaar.
+- `cortexiq memoryspace status` toont per database schemaversie, extensieversies en ongeldige indexen en wijzigt niets (draait daarom zonder bootstrap, die zou migreren).
+- `cortexiq memoryspace upgrade [--reindex]` draait migraties, `ALTER EXTENSION UPDATE` en waar nodig REINDEX van de BM25-indexen; extensie-update en REINDEX zitten in één transactie zodat een mislukte run bij de volgende weer opvalt.
+- Bestanden: `internal/db/maintain.go`, `cmd/cli/memoryspace_maintain.go`, `cmd/cli/main.go`, tests ernaast, `docs/postgres-17-upgrade.md`.
+- Integratietests geslaagd tegen een wegwerp-container met `cortexiq-postgres:0.1.139`. Niet getest: een echte versiesprong van een extensie. Nog niet uitgerold.
