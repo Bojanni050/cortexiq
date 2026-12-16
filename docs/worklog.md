@@ -839,3 +839,10 @@
 - Release v0.1.141 (`fce2aad`) uitgerold van 0.1.140; dump vooraf: `backups/cortexiq-20261216T092044Z.dump`.
 - `memoryspace status` op productie werkt en meldt voor beide databases: `vector` 0.8.7 geïnstalleerd, server biedt 1.0.0. Meegekomen met image `cortexiq-postgres:0.1.139`, want `deploy/postgres/Dockerfile` bouwt op de zwevende tag `pgvector/pgvector:pg17-trixie`.
 - `memoryspace upgrade` is niet gedraaid; de sprong naar vector 1.0.0 is een apart besluit.
+
+## 2026-12-16 — pgvector 1.0.0 getest op een kopie
+
+- Productiedumps (`cortexiq-20261216T092044Z`, beide databases) teruggezet in een wegwerp-container op `cortexiq-postgres:17-bm25` (vector 0.8.7), daarna dezelfde data op `cortexiq-postgres:0.1.139` en `memoryspace upgrade` uit v0.1.141.
+- Upgrade slaagde in 1s: vector 0.8.7 -> 1.0.0 en pg_textsearch 1.5.1 -> 1.6.1 in beide databases, `status` daarna ok.
+- Top-10 vectorzoekopdrachten (exact en via HNSW, feiten en episodes, tot 200 per tabel) identiek aan 0.8.7, zowel vóór als na de SQL-upgrade.
+- Productie niet gewijzigd.
