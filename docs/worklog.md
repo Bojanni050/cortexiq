@@ -814,3 +814,8 @@
 - Het namespaces-scherm telde in de browser over lijsten van maximaal 1000 rijen (vandaar de `+`), en telde onderliggende namespaces niet mee terwijl de tekst dat wel zei.
 - `GET /api/v1/namespace-counts` telt in de database per namespace inclusief alles eronder, met dezelfde filters als de lijsten zelf (goals: alleen top-level). `app.js` gebruikt dit endpoint; de `+` is weg.
 - Integratietest `TestIntegrationNamespaceCountsFollowTheTree` (draait in CI). Het scherm is niet in een browser bekeken. Nog niet uitgerold.
+
+## 2026-12-16 — v0.1.140 uitgerold
+
+- Release `v0.1.140` (4777d8c): namespace-tellingen in het dashboard. Geen migratie.
+- `cortexiq-deploy 0.1.140` op strato-vps, van 0.1.139. Geverifieerde dump `backups/cortexiq-20261216T081203Z.dump`. Versie antwoordt als v0.1.140 en de geserveerde `app.js` gebruikt `/namespace-counts`. Het ingelogde scherm is niet bekeken.
