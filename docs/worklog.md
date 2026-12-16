@@ -802,3 +802,9 @@
 - `consolidateEpisodesToFacts` geeft het aantal clusters terug, `ConsolidationResult.ClustersFound` (`clusters_found`) draagt het naar de metric.
 - Integratietest `TestIntegrationConsolidationCountsClusters`. Lokaal build en `go test ./...` groen; integratietests zijn lokaal overgeslagen (geen database) en draaien in CI.
 - Nog niet uitgerold. Tag-scoped runs exporteren geen metrics, dat is niet veranderd.
+
+## 2026-12-16 — v0.1.139 uitgerold
+
+- Release `v0.1.139` (ed22e2f): tellerfix, back-ups alleen leesbaar voor de eigenaar, LongMemEval-eval. Geen migratie.
+- `cortexiq-deploy 0.1.139` op strato-vps, van 0.1.138. Geverifieerde dump `backups/cortexiq-20261216T072515Z.dump`, rechten 600. Versie antwoordt als v0.1.139.
+- Niet gedaan: de aparte Postgres-stap naar pg_textsearch 1.6.1 (`docs/postgres-17-upgrade.md`); productie draait nog de oude extensie.
