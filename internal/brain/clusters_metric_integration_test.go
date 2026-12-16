@@ -31,7 +31,7 @@ func clustersFoundCounter(t *testing.T, namespace string) float64 {
 // read 0 however much was consolidated.
 func TestIntegrationConsolidationCountsClusters(t *testing.T) {
 	e := newEnv(t, nil)
-	if _, err := e.b.Remember(e.ctx, e.ns, "NOFACT", nil); err != nil {
+	if _, err := e.b.Remember(e.ctx, e.ns, "alpha beta gamma delta epsilon", nil); err != nil {
 		t.Fatal(err)
 	}
 	before := clustersFoundCounter(t, e.ns)
