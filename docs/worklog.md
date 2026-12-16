@@ -846,3 +846,8 @@
 - Upgrade slaagde in 1s: vector 0.8.7 -> 1.0.0 en pg_textsearch 1.5.1 -> 1.6.1 in beide databases, `status` daarna ok.
 - Top-10 vectorzoekopdrachten (exact en via HNSW, feiten en episodes, tot 200 per tabel) identiek aan 0.8.7, zowel vóór als na de SQL-upgrade.
 - Productie niet gewijzigd.
+
+## 2026-12-16 — pgvector 1.0.0 op productie, basis-image gepind
+
+- `memoryspace upgrade` op productie: vector 0.8.7 -> 1.0.0 in beide databases, `status` daarna ok, hybride recall werkt. Dump vooraf: `backups/cortexiq-20261216T092455Z.*`.
+- `deploy/postgres/Dockerfile` bouwt nu op `pgvector/pgvector:1.0.0-pg17-trixie` met digest, in plaats van de zwevende tag `pg17-trixie`.

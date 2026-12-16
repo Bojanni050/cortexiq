@@ -28,7 +28,10 @@ RUN set -eu; \
 # Trixie, not the default bookworm tag: the prebuilt package needs glibc >= 2.38
 # and bookworm ships 2.36, so the server refuses to start with
 # "GLIBC_2.38 not found".
-FROM pgvector/pgvector:pg17-trixie
+# pgvector is pinned too, by version and digest: the floating pg17 tag brought a new
+# major in with an ordinary rebuild. After raising it, run `cortexiq memoryspace
+# upgrade` on existing installations.
+FROM pgvector/pgvector:1.0.0-pg17-trixie@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
 COPY --from=fetch /out/*.deb /tmp/
 # dpkg, not apt: the image carries no package lists and the only dependency
 # (postgresql-17) is already installed, so nothing needs the network.
