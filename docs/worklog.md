@@ -860,3 +860,8 @@
 - **Niet gebouwd**: een commando om een memoryspace te verhuizen, en back-up van een andere server. `host` wordt voorlopig met de hand gezet, en een draaiende server leest hem pas na een herstart.
 - **Verificatie**: `go build`, `go test ./...` groen, `bash -n` op beide scripts. `TestMemoryspaceHostIntegration` draait alleen met `CORTEXIQ_TEST_DSN` (CI), lokaal niet gedraaid. Niet uitgerold.
 - **Uitgerold als v0.1.142**: commit `c1a9d90`, `cortexiq-deploy 0.1.142` na een volledige back-up (`cortexiq-20261216T105124Z`). Beide databases op schema 75, `memoryspace status` ok, `host` leeg. Nieuwe `backup-prod.sh` en `restore-prod.sh` op de server gezet; de back-up is daarna een keer gedraaid en geverifieerd (`cortexiq-20261216T105215Z`).
+
+## 2026-12-16 — Bewijs onder de drempel reset de vervalklok niet meer
+- **Aanleiding**: elk `evidence`-event zette de klok van 30 dagen terug, ook steun van 0,89. Op productie zaten alle 190 evidence-events onder de drempel en was 1 van de 14 `testing` stil; zonder die reset waren het er 10.
+- **Wijziging**: `LapseHypotheses` slaat naast `counter` ook `evidence` over. Bewijs dat de status verandert schrijft een eigen event en reset de klok dus nog wel. Reden in het logboek is nu `no progress for N days`. Terughalen is ongewijzigd (maximaal twee keer automatisch).
+- **Verificatie**: nieuwe integratietest (steun 0,89, verzwakking, zwakke tegenspraak) faalde voor de fix en slaagt erna. Niet uitgerold; de eerste vervalronde na uitrol laat naar schatting 13 hypotheses vervallen.

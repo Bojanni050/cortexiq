@@ -77,6 +77,61 @@ func TestIntegrationSilentHypothesesLapse(t *testing.T) {
 	}
 }
 
+// Evidence that leaves the status where it was is not progress: it is logged,
+// but it must not keep a belief open forever.
+func TestIntegrationEvidenceBelowThresholdDoesNotResetTheLapseClock(t *testing.T) {
+	for name, tc := range map[string]struct {
+		verdict    string
+		confidence float32
+	}{
+		"support just short": {"supports", 0.89},
+		"weakens":            {"weakens", 0.6},
+		"weak contradiction": {"contradicts", 0.6},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t, func(c *Config) {
+				c.HypothesisLapseDays = 30
+				c.HypothesisAutoConfirmThreshold = 0.9
+				c.HypothesisAutoRejectThreshold = 0.9
+			})
+			id := e.hypothesis(t, "the staging database rebuild happens every friday")
+			if _, err := e.b.UpdateHypothesisStatus(e.ctx, id, "testing"); err != nil {
+				t.Fatal(err)
+			}
+			e.age(t, id)
+
+			cp := &models.ConsolidationProgress{LastHypothesisFactID: e.insertFact(t, "marker", nil)}
+			e.insertFact(t, "the staging database rebuild ran on friday", nil)
+			e.r.evidence = []*reasoner.HypothesisEvidenceResult{
+				{HypothesisID: id, Verdict: tc.verdict, Confidence: tc.confidence, NewConfidence: 0.7},
+			}
+			if _, _, _, _, errs := e.b.consolidateHypothesisEvidence(e.ctx, e.nsID, cp); len(errs) > 0 {
+				t.Fatalf("errors: %v", errs)
+			}
+			if got := e.status(t, id); got != "testing" {
+				t.Fatalf("setup: status = %s, want testing", got)
+			}
+			var fresh int
+			if err := e.b.pool.QueryRow(e.ctx,
+				`SELECT count(*) FROM hypothesis_events
+				  WHERE hypothesis_id = $1 AND event = 'evidence' AND created_at > now() - interval '1 day'`,
+				id).Scan(&fresh); err != nil {
+				t.Fatal(err)
+			}
+			if fresh != 1 {
+				t.Fatalf("setup: %d fresh evidence events, want 1", fresh)
+			}
+
+			if n, err := e.b.LapseHypotheses(e.ctx, []string{e.ns}); err != nil || n != 1 {
+				t.Fatalf("lapsed %d (err %v), want 1", n, err)
+			}
+			if got := e.status(t, id); got != "lapsed" {
+				t.Fatalf("status = %s, want lapsed", got)
+			}
+		})
+	}
+}
+
 func TestIntegrationLapseIsOffByDefault(t *testing.T) {
 	e := newEnv(t, nil)
 	id := e.hypothesis(t, "staging is rebuilt weekly")

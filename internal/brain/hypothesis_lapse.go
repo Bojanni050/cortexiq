@@ -9,7 +9,7 @@ import (
 	"github.com/Bojanni050/cortexiq/internal/models"
 )
 
-// A hypothesis nobody hears anything about is set aside rather than decided:
+// A hypothesis that makes no progress is set aside rather than decided:
 // "lapsed" says neither true nor false, and new evidence brings it back. See
 // docs/design-lapse.md.
 
@@ -28,10 +28,12 @@ const (
 	maxAutoRevivals = 2
 )
 
-// LapseHypotheses sets aside every open hypothesis that has had no event about
-// itself for Config.HypothesisLapseDays days, and returns how many. A counter
-// being proposed against it says nothing about the belief, so that event does
-// not reset the clock. corroborated ones wait for a person, not for evidence,
+// LapseHypotheses sets aside every open hypothesis that has made no progress for
+// Config.HypothesisLapseDays days, and returns how many. The clock restarts on a
+// change of state (proposed, testing, refined, revived). It does not restart on
+// evidence: evidence strong enough to move the belief writes its own status
+// event, and the rest would keep the belief open forever. Nor on a counter being
+// proposed against it. corroborated ones wait for a person, not for evidence,
 // and are left alone, as are namespaces with consolidation switched off.
 func (b *Brain) LapseHypotheses(ctx context.Context, namespaceSlugs []string) (int, error) {
 	days := b.config.HypothesisLapseDays
@@ -47,11 +49,11 @@ func (b *Brain) LapseHypotheses(ctx context.Context, namespaceSlugs []string) (i
 	rows, err := b.pool.Query(ctx,
 		`SELECT h.id, h.namespace_id, h.status, h.counter_of, COALESCE(max(e.created_at), h.created_at)
 		   FROM hypotheses h
-		   LEFT JOIN hypothesis_events e ON e.hypothesis_id = h.id AND e.event <> $3
+		   LEFT JOIN hypothesis_events e ON e.hypothesis_id = h.id AND e.event NOT IN ($3, $4)
 		  WHERE h.namespace_id = ANY($1) AND h.deleted_at IS NULL AND h.status IN ('proposed', 'testing')
 		  GROUP BY h.id
 		 HAVING COALESCE(max(e.created_at), h.created_at) < now() - make_interval(days => $2)`,
-		nsIDs, days, HypothesisEventCounter,
+		nsIDs, days, HypothesisEventCounter, HypothesisEventEvidence,
 	)
 	if err != nil {
 		return 0, fmt.Errorf("find silent hypotheses: %w", err)
@@ -91,7 +93,7 @@ func (b *Brain) LapseHypotheses(ctx context.Context, namespaceSlugs []string) (i
 			continue
 		}
 
-		reason := fmt.Sprintf("no evidence for %d days (last: %s)", days, s.heard.UTC().Format("2006-01-02"))
+		reason := fmt.Sprintf("no progress for %d days (last: %s)", days, s.heard.UTC().Format("2006-01-02"))
 		var detail any
 		if s.counterOf != nil {
 			detail = map[string]any{"counter_of": *s.counterOf}

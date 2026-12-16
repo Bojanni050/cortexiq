@@ -176,7 +176,7 @@ func runMemoryspaceSchedule(ctx context.Context, bc *bootstrap.Context, interval
 	return sched.Run(ctx)
 }
 
-// sweepLapse sets aside hypotheses nothing has been heard about. It has its own
+// sweepLapse sets aside hypotheses that make no progress. It has its own
 // clock because a namespace without new episodes is never consolidated, and
 // those are exactly the ones that go silent.
 func sweepLapse(ctx context.Context, bc *bootstrap.Context, namespaces []string) {

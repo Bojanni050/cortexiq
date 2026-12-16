@@ -1124,7 +1124,7 @@ STATUS FILTERS:
 - "corroborated": Strong support in the evidence, but nobody has confirmed it. Not a fact.
 - "confirmed": Explicitly confirmed by a user or agent (these also have an associated fact)
 - "rejected": Disproven hypotheses (kept to prevent re-proposing)
-- "lapsed": No evidence for a long time. Set aside, not disproven; new evidence brings one back to proposed, at most twice (after that manual_revival_only is true)
+- "lapsed": No progress for a long time. Set aside, not disproven; new evidence brings one back to proposed, at most twice (after that manual_revival_only is true)
 
 DO NOT CALL THIS WHEN:
 - You need established facts — use query_facts instead
@@ -1170,7 +1170,7 @@ READING IT:
 - "corroborated" → the consolidator found strong support; no fact was made
 - "confirmed" → someone confirmed it (actor says who) and it became a fact; fact_id points at the row in facts. Older entries with actor "consolidator" were confirmed automatically
 - "rejected" → reason says why
-- "lapsed" → nothing was heard about it for a while; nothing was decided
+- "lapsed" → it made no progress for a while (weak evidence does not count); nothing was decided
 - "revived" → a lapsed one went back to proposed
 - "refined" → content, plan or confidence was rewritten and it went back to proposed
 - "deleted" → soft-deleted; the history stays

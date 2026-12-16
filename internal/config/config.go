@@ -269,7 +269,7 @@ type Config struct {
 	HypothesisAutoPropose  bool `env:"CORTEXIQ_HYPOTHESIS_AUTO_PROPOSE" envDefault:"false"`
 	HypothesisMaxProposals int  `env:"CORTEXIQ_HYPOTHESIS_MAX_PROPOSALS" envDefault:"2"`
 	// HypothesisLapseDays sets aside open hypotheses after this many days
-	// without evidence. 0 = off.
+	// without progress (a change of status). 0 = off.
 	HypothesisLapseDays int `env:"CORTEXIQ_HYPOTHESIS_LAPSE_DAYS" envDefault:"0"`
 }
 

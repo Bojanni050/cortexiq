@@ -31,12 +31,19 @@ testing ──┘
 
 ### Wat "stil" is
 
-De tijd sinds het laatste event in het logboek dat over deze hypothese zelf iets
-zegt: `proposed`, `testing`, `evidence` (ook zwakke tegenspraak), `refined`,
-`revived`.
+De tijd sinds de laatste vooruitgang: het laatste event dat de toestand van de
+hypothese verandert (`proposed`, `testing`, `refined`, `revived`).
 
-Niet meegeteld: `counter`. Dat event zegt alleen dat er een tegenhypothese is
-gemaakt. Neutrale oordelen staan niet in het logboek en tellen dus ook niet.
+Niet meegeteld: `evidence` en `counter`. Bewijs dat sterk genoeg is om de status
+te veranderen, schrijft zelf een statusevent. Al het andere (steun onder de
+drempel, verzwakking, zwakke tegenspraak, steun die door een tegenhypothese wordt
+geblokkeerd) laat de hypothese waar ze was. `counter` zegt alleen dat er een
+tegenhypothese is gemaakt.
+
+Gewijzigd op 2026-12-16. Tot dan telde `evidence` mee, waardoor een hypothese met
+steeds terugkerende steun van 0,89 nooit verviel: op productie zaten alle 190
+evidence-events onder de drempel en was 1 van de 14 `testing` stil, waar het er
+zonder die reset 10 waren.
 
 ### Wanneer het gebeurt
 
@@ -48,7 +55,7 @@ Namespaces met `consolidation.enabled: false` worden overgeslagen.
 ### Logboek
 
 Event `lapsed`, actor `consolidator`, met als reden
-`no evidence for 30 days (last: <datum>)`. Bij een tegenhypothese staat in
+`no progress for 30 days (last: <datum>)`. Bij een tegenhypothese staat in
 `detail` ook `counter_of`.
 
 Een vervallen tegenhypothese maakt geen blokkade vrij: alleen een
@@ -133,7 +140,7 @@ de stille `proposed` en `testing`:
 ```sql
 SELECT count(*) FROM (
   SELECT h.id FROM hypotheses h
-  LEFT JOIN hypothesis_events e ON e.hypothesis_id = h.id AND e.event <> 'counter'
+  LEFT JOIN hypothesis_events e ON e.hypothesis_id = h.id AND e.event NOT IN ('counter', 'evidence')
   WHERE h.deleted_at IS NULL AND h.status IN ('proposed', 'testing')
   GROUP BY h.id
   HAVING COALESCE(max(e.created_at), h.created_at) < now() - interval '30 days'
