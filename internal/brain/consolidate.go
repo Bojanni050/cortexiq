@@ -16,6 +16,7 @@ type ConsolidationResult struct {
 	Duration          time.Duration `json:"duration"`
 	EpisodesRead      int           `json:"episodes_read"`
 	EpisodesSkipped   int           `json:"episodes_skipped"`
+	ClustersFound     int           `json:"clusters_found"`
 	FactsCreated      int           `json:"facts_created"`
 	FactsDeduplicated int           `json:"facts_deduplicated"`
 	// FactsRefused counts facts not stored because their value was rejected
@@ -141,11 +142,12 @@ func (b *Brain) consolidateTagScoped(ctx context.Context, nsID int64, tags []str
 
 	result := ConsolidationResult{Namespace: namespaceSlug, TagFilter: tags}
 
-	created, deduped, read, skipped, nearMisses, refused, llmCalls, contFound, contAuto, errs := b.consolidateEpisodesToFacts(ctx, nsID, nil, tags)
+	created, deduped, read, skipped, clustersFound, nearMisses, refused, llmCalls, contFound, contAuto, errs := b.consolidateEpisodesToFacts(ctx, nsID, nil, tags)
 	result.FactsCreated = created
 	result.FactsDeduplicated = deduped
 	result.EpisodesRead = read
 	result.EpisodesSkipped = skipped
+	result.ClustersFound = clustersFound
 	result.DedupNearMisses = nearMisses
 	result.FactsRefused = refused
 	result.LLMCalls = llmCalls
@@ -177,11 +179,12 @@ func (b *Brain) consolidateNamespace(ctx context.Context, nsID int64) (Consolida
 
 	// Stage 1: Episodes -> Facts (+ Stage 4: Contradiction detection)
 	if ctx.Err() == nil && !llmBudgetExhausted(ctx) {
-		factsCreated, factsDeduped, episodesRead, episodesSkipped, nearMisses, refused, llmCalls, contFound, contAuto, errs := b.consolidateEpisodesToFacts(ctx, nsID, cp, nil)
+		factsCreated, factsDeduped, episodesRead, episodesSkipped, clustersFound, nearMisses, refused, llmCalls, contFound, contAuto, errs := b.consolidateEpisodesToFacts(ctx, nsID, cp, nil)
 		result.FactsCreated = factsCreated
 		result.FactsDeduplicated = factsDeduped
 		result.EpisodesRead = episodesRead
 		result.EpisodesSkipped = episodesSkipped
+		result.ClustersFound = clustersFound
 		result.DedupNearMisses = nearMisses
 		result.FactsRefused = refused
 		result.LLMCalls += llmCalls
@@ -319,6 +322,7 @@ func (b *Brain) consolidateNamespace(ctx context.Context, nsID int64) (Consolida
 		Namespace:          namespaceSlug,
 		EventsRead:         result.EpisodesRead,
 		EventsProcessed:    result.EpisodesRead,
+		ClustersFound:      result.ClustersFound,
 		FactsCreated:       result.FactsCreated,
 		FactsDeduplicated:  result.FactsDeduplicated,
 		RelationshipsFound: result.RelationshipsFound,

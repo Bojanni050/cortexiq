@@ -21,7 +21,7 @@ import (
 // from the start of the namespace, so this is how many one run will look at.
 const taggedConsolidationLimit = 500
 
-func (b *Brain) consolidateEpisodesToFacts(ctx context.Context, nsID int64, cp *models.ConsolidationProgress, tags []string) (created, deduped, read, skipped, nearMisses, refused, llmCalls, contradictionsFound, contradictionsAutoResolved int, errs []string) {
+func (b *Brain) consolidateEpisodesToFacts(ctx context.Context, nsID int64, cp *models.ConsolidationProgress, tags []string) (created, deduped, read, skipped, clustersFound, nearMisses, refused, llmCalls, contradictionsFound, contradictionsAutoResolved int, errs []string) {
 	nsCfg := b.namespaceRunConfig(ctx, nsID)
 	var sql string
 	var args []any
@@ -87,6 +87,7 @@ func (b *Brain) consolidateEpisodesToFacts(ctx context.Context, nsID int64, cp *
 
 	// Cluster by vector similarity
 	clusters := clusterEpisodes(extractable, nsCfg)
+	clustersFound = len(clusters)
 
 	scanErrs := len(errs)
 

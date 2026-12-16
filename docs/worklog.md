@@ -795,3 +795,10 @@
 - `scripts/backup-prod.sh`: `umask 077`. `docs/BACKUP.md`: eenmalige chmod voor bestaande mappen.
 - Productie: script vervangen (enige verschil was de umask), `backups/` naar 700 en `chmod -R go-rwx`. `cortexiq-backup.service` daarna gedraaid: geslaagd, nieuwe dumps 600, niets in de map nog open voor groep of anderen.
 - Niet gedaan: `CORTEXIQ_ENCRYPTION_KEY` en een versleutelde externe back-up.
+
+## 2026-12-16 — `consolidation_clusters_found_total` aangesloten
+
+- De teller stond altijd op 0: `Observation.ClustersFound` werd nergens ingevuld.
+- `consolidateEpisodesToFacts` geeft het aantal clusters terug, `ConsolidationResult.ClustersFound` (`clusters_found`) draagt het naar de metric.
+- Integratietest `TestIntegrationConsolidationCountsClusters`. Lokaal build en `go test ./...` groen; integratietests zijn lokaal overgeslagen (geen database) en draaien in CI.
+- Nog niet uitgerold. Tag-scoped runs exporteren geen metrics, dat is niet veranderd.
