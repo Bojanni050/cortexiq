@@ -833,3 +833,9 @@
 - `cortexiq memoryspace upgrade [--reindex]` draait migraties, `ALTER EXTENSION UPDATE` en waar nodig REINDEX van de BM25-indexen; extensie-update en REINDEX zitten in één transactie zodat een mislukte run bij de volgende weer opvalt.
 - Bestanden: `internal/db/maintain.go`, `cmd/cli/memoryspace_maintain.go`, `cmd/cli/main.go`, tests ernaast, `docs/postgres-17-upgrade.md`.
 - Integratietests geslaagd tegen een wegwerp-container met `cortexiq-postgres:0.1.139`. Niet getest: een echte versiesprong van een extensie. Nog niet uitgerold.
+
+## 2026-12-16 — v0.1.141 uitgerold
+
+- Release v0.1.141 (`fce2aad`) uitgerold van 0.1.140; dump vooraf: `backups/cortexiq-20261216T092044Z.dump`.
+- `memoryspace status` op productie werkt en meldt voor beide databases: `vector` 0.8.7 geïnstalleerd, server biedt 1.0.0. Meegekomen met image `cortexiq-postgres:0.1.139`, want `deploy/postgres/Dockerfile` bouwt op de zwevende tag `pgvector/pgvector:pg17-trixie`.
+- `memoryspace upgrade` is niet gedraaid; de sprong naar vector 1.0.0 is een apart besluit.
