@@ -872,3 +872,8 @@
 - **Keuzes**: alleen lezen en alleen tellingen, geen inhoud van klantgeheugen. Wie geen beheerder is krijgt 404. Geen migratie. Herinneringen komen uit `account_memoryspaces.memories` (stand bij de laatste schrijfactie), zodat de pagina geen database per klant hoeft te openen.
 - **Bestanden**: `internal/webui/admin.go`, `internal/account/overview.go`, `internal/webui/account.go`, `internal/webui/spaces.go`, `cmd/cli/account_integration_test.go`.
 - **Verificatie**: `go test ./...` groen, `TestAccountSignInIntegration` groen tegen een wegwerp-Postgres, pagina bekeken op desktop en op 375 px donker. Contrast en toegankelijkheid niet gemeten. Niet uitgerold.
+
+## 2026-12-16 — v0.1.143 uitgerold
+- Release v0.1.143 (`5858cb0`) uitgerold van 0.1.142 met `cortexiq-deploy`; dump vooraf: `backups/cortexiq-20261216T131121Z.dump`.
+- Bevat het klantenoverzicht `/ui/admin` en de fix voor de vervalklok (`592d02a`).
+- Na uitrol: `version` meldt v0.1.143, `memoryspace status` ok op beide databases (schema 75), geen fouten in de logs, `/ui/admin` zonder inlog geeft 303 naar `/ui/login`. De ingelogde pagina is op productie niet bekeken.
