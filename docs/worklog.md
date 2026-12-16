@@ -808,3 +808,9 @@
 - Release `v0.1.139` (ed22e2f): tellerfix, back-ups alleen leesbaar voor de eigenaar, LongMemEval-eval. Geen migratie.
 - `cortexiq-deploy 0.1.139` op strato-vps, van 0.1.138. Geverifieerde dump `backups/cortexiq-20261216T072515Z.dump`, rechten 600. Versie antwoordt als v0.1.139.
 - Niet gedaan: de aparte Postgres-stap naar pg_textsearch 1.6.1 (`docs/postgres-17-upgrade.md`); productie draait nog de oude extensie.
+
+## 2026-12-16 — namespace-tellingen in het dashboard
+
+- Het namespaces-scherm telde in de browser over lijsten van maximaal 1000 rijen (vandaar de `+`), en telde onderliggende namespaces niet mee terwijl de tekst dat wel zei.
+- `GET /api/v1/namespace-counts` telt in de database per namespace inclusief alles eronder, met dezelfde filters als de lijsten zelf (goals: alleen top-level). `app.js` gebruikt dit endpoint; de `+` is weg.
+- Integratietest `TestIntegrationNamespaceCountsFollowTheTree` (draait in CI). Het scherm is niet in een browser bekeken. Nog niet uitgerold.

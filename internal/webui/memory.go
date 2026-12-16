@@ -517,3 +517,17 @@ func (h *Handler) namespaceConfig(w http.ResponseWriter, r *http.Request, slug s
 		writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 	}
 }
+
+// namespaceCounts serves what each namespace holds, counted in the database.
+// The namespaces screen used to count list pages, which stop at 1000 rows.
+func (h *Handler) namespaceCounts(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+		return
+	}
+	counts, err := h.Brain.NamespaceCounts(r.Context())
+	if !hdl(w, err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, counts)
+}

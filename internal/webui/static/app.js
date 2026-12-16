@@ -2257,14 +2257,12 @@ async function renderLinks() {
 
 async function renderNamespaces() {
   const kinds = ['episodes', 'facts', 'goals', 'hypotheses', 'failures'];
-  // Counts are global (everything under "/"), not paged: they are footnotes to
-  // the namespace list, not rows of it. The '+' marks a list that hit the API's
-  // 1000-row cap.
-  let counts = new Map(), capped = [];
+  // Counted by the server, per namespace including everything under it.
+  let counts = {};
   const depth = n => n.slug.split('/').filter(Boolean).length - 1;
   const cell = (id, i) => {
-    const v = (counts.get(id) || {})[kinds[i]] || 0;
-    return v ? `${v}${capped[i] ? '+' : ''}` : '<span class="muted">-</span>';
+    const v = (counts[id] || {})[kinds[i]] || 0;
+    return v ? String(v) : '<span class="muted">-</span>';
   };
   await listTab('namespaces', {
     path: o => `/namespaces?limit=${PAGE}&offset=${o}`,
@@ -2272,13 +2270,7 @@ async function renderNamespaces() {
     fields: ['slug', 'name', 'description'],
     actions: '<button class="primary" onclick="nsDialog()">+ New namespace</button>',
     enrich: async () => {
-      const lists = await Promise.all([apiList('/namespaces?limit=1000'),
-        ...kinds.map(k => apiList(`/${k}?namespaces=${encodeURIComponent('/')}&limit=1000`))]);
-      counts = new Map(lists[0].map(n => [n.id, {}]));
-      lists.slice(1).forEach((list, i) => list.forEach(x => {
-        const c = counts.get(x.namespace_id); if (c) c[kinds[i]] = (c[kinds[i]] || 0) + 1;
-      }));
-      capped = lists.slice(1).map(l => l.length >= 1000);
+      counts = (await api('/namespace-counts')) || {};
     },
     row: n => `<tr class="rowlink" onclick="pickRow('namespaces', ${n.id}, this)">
         <td class="nsname" style="--depth:${depth(n)}"><b>${esc(n.name || n.slug)}</b><div class="mono">${esc(n.slug)}</div></td>
@@ -2292,7 +2284,7 @@ async function renderNamespaces() {
         ...kinds.map((k, i) => [k.charAt(0).toUpperCase() + k.slice(1), cell(n.id, i)]),
         ['Created', ts(n.created_at)],
       ]))}
-      <div class="ctx-note">Counts are global and follow the tree: this namespace plus everything under it. A “+” means the list hit the API's 1000-row cap.</div>`,
+      <div class="ctx-note">Counts include this namespace and everything under it.</div>`,
   });
 }
 async function renderMetrics() {
