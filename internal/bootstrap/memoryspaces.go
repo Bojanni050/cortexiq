@@ -69,7 +69,11 @@ func (c *Context) openMemoryspace(ctx context.Context, name string) (*Context, e
 	}
 	// The request that happens to come first must not cancel a migration halfway.
 	ctx = context.WithoutCancel(ctx)
-	pool, err := db.OpenDatabase(ctx, c.Config.StoreDSN, m.Database, c.Config.EmbeddingModel, c.Config.VectorDim)
+	dsn, err := db.ForHost(c.Config.StoreDSN, m.Host)
+	if err != nil {
+		return nil, fmt.Errorf("open memoryspace %q: %w", name, err)
+	}
+	pool, err := db.OpenDatabase(ctx, dsn, m.Database, c.Config.EmbeddingModel, c.Config.VectorDim)
 	if err != nil {
 		return nil, fmt.Errorf("open memoryspace %q: %w", name, err)
 	}

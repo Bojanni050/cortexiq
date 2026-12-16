@@ -851,3 +851,11 @@
 
 - `memoryspace upgrade` op productie: vector 0.8.7 -> 1.0.0 in beide databases, `status` daarna ok, hybride recall werkt. Dump vooraf: `backups/cortexiq-20261216T092455Z.*`.
 - `deploy/postgres/Dockerfile` bouwt nu op `pgvector/pgvector:1.0.0-pg17-trixie` met digest, in plaats van de zwevende tag `pg17-trixie`.
+
+## 2026-12-16 — Een memoryspace kan op een andere Postgres-server staan
+- **Aanleiding**: voorbereiding op groei met betalende klanten: een grote of drukke memoryspace moet naar een eigen server kunnen zonder het model van een database per memoryspace te veranderen. Bo: "voeg nu de host-kolom toe aan de memoryspaces-tabel".
+- **Migratie 75**: `memoryspaces.host TEXT NOT NULL DEFAULT ''`. Leeg is de server van de hoofddatabase; anders `host` of `host:port`, met de credentials uit `CORTEXIQ_STORE_DSN`. Bestaande rijen veranderen niet van gedrag.
+- **Routering**: `db.ForHost` past de DSN aan; openen (`bootstrap`), `memoryspace status`, `memoryspace upgrade` en `Store.Delete` gebruiken hem. Delete moest mee: `DROP DATABASE IF EXISTS` op de hoofdserver zou slagen en de data op de andere server laten staan.
+- **Scripts**: `backup-prod.sh` bereikt alleen de eigen Postgres en eindigt met een fout als een memoryspace elders staat; `restore-prod.sh` weigert zo'n memoryspace.
+- **Niet gebouwd**: een commando om een memoryspace te verhuizen, en back-up van een andere server. `host` wordt voorlopig met de hand gezet, en een draaiende server leest hem pas na een herstart.
+- **Verificatie**: `go build`, `go test ./...` groen, `bash -n` op beide scripts. `TestMemoryspaceHostIntegration` draait alleen met `CORTEXIQ_TEST_DSN` (CI), lokaal niet gedraaid. Niet uitgerold.

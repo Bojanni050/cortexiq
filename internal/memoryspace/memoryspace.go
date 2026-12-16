@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Bojanni050/cortexiq/internal/db"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -44,8 +45,11 @@ func Normalize(name string) (string, error) {
 
 // Memoryspace is one registered memoryspace.
 type Memoryspace struct {
-	Name      string    `json:"name"`
-	Database  string    `json:"database"`
+	Name     string `json:"name"`
+	Database string `json:"database"`
+	// Host is the Postgres server the database lives on; empty means the server
+	// of the main database.
+	Host      string    `json:"host,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -106,8 +110,8 @@ func (s *Store) Create(ctx context.Context, name string) (Memoryspace, error) {
 func (s *Store) Get(ctx context.Context, name string) (Memoryspace, error) {
 	m := Memoryspace{Name: name}
 	err := s.pool.QueryRow(ctx,
-		"SELECT database, created_at FROM memoryspaces WHERE name = $1", name,
-	).Scan(&m.Database, &m.CreatedAt)
+		"SELECT database, host, created_at FROM memoryspaces WHERE name = $1", name,
+	).Scan(&m.Database, &m.Host, &m.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Memoryspace{}, fmt.Errorf("%q: %w", name, ErrNotFound)
 	}
@@ -119,11 +123,43 @@ func (s *Store) Get(ctx context.Context, name string) (Memoryspace, error) {
 
 // List returns the registered memoryspaces by name, without the default one.
 func (s *Store) List(ctx context.Context) ([]Memoryspace, error) {
-	rows, err := s.pool.Query(ctx, "SELECT name, database, created_at FROM memoryspaces ORDER BY name")
+	// Read through to_jsonb: `memoryspace status` lists before the main database
+	// is migrated, when the host column may not exist yet.
+	rows, err := s.pool.Query(ctx,
+		"SELECT name, database, coalesce(to_jsonb(m)->>'host', ''), created_at FROM memoryspaces m ORDER BY name")
 	if err != nil {
 		return nil, fmt.Errorf("list memoryspaces: %w", err)
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Memoryspace])
+}
+
+// drop removes the database on the server it lives on. On the main server
+// "IF EXISTS" would succeed for a database that is elsewhere and leave it there.
+func (s *Store) drop(ctx context.Context, m Memoryspace) error {
+	stmt := "DROP DATABASE IF EXISTS " + pgx.Identifier{m.Database}.Sanitize() + " WITH (FORCE)"
+	if m.Host == "" {
+		_, err := s.pool.Exec(ctx, stmt)
+		return err
+	}
+	dsn, err := db.ForHost(s.pool.Config().ConnString(), m.Host)
+	if err != nil {
+		return err
+	}
+	config, err := pgx.ParseConfig(dsn)
+	if err != nil {
+		return err
+	}
+	// A database cannot be dropped from a connection to itself, and the main one
+	// need not exist on that server.
+	config.Database = "postgres"
+	config.ConnectTimeout = 10 * time.Second
+	conn, err := pgx.ConnectConfig(ctx, config)
+	if err != nil {
+		return err
+	}
+	defer conn.Close(context.WithoutCancel(ctx))
+	_, err = conn.Exec(ctx, stmt)
+	return err
 }
 
 // Delete drops the database of a memoryspace and takes it off the list:
@@ -146,7 +182,7 @@ func (s *Store) Delete(ctx context.Context, name string) error {
 	}
 	// The database goes first: when that fails the row is still there to try
 	// again. FORCE closes the connections a running server holds.
-	if _, err := s.pool.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{m.Database}.Sanitize()+" WITH (FORCE)"); err != nil {
+	if err := s.drop(ctx, m); err != nil {
 		return fmt.Errorf("drop database %s: %w", m.Database, err)
 	}
 	if _, err := s.pool.Exec(ctx, "DELETE FROM memoryspaces WHERE name = $1", normalized); err != nil {

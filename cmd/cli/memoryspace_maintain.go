@@ -68,9 +68,13 @@ func memoryspaceStatusCmd(ctx context.Context, cmd *cli.Command) error {
 
 func statusAll(ctx context.Context, out io.Writer, dsn string) error {
 	behind, total := 0, 0
-	report := func(name, database string) {
+	report := func(name, database, host string) {
 		total++
-		s, err := db.Inspect(ctx, dsn, database)
+		var s db.Status
+		target, err := db.ForHost(dsn, host)
+		if err == nil {
+			s, err = db.Inspect(ctx, target, database)
+		}
 		if err != nil {
 			behind++
 			fmt.Fprintf(out, "%-30s ERROR  %v\n", name, err)
@@ -88,13 +92,13 @@ func statusAll(ctx context.Context, out io.Writer, dsn string) error {
 		fmt.Fprintf(out, "%-30s ok     %s\n", name, strings.Join(versions, ", "))
 	}
 
-	report(memoryspace.Default, "")
+	report(memoryspace.Default, "", "")
 	list, err := registeredMemoryspaces(ctx, dsn)
 	if err != nil {
 		return err
 	}
 	for _, m := range list {
-		report(m.Name, m.Database)
+		report(m.Name, m.Database, m.Host)
 	}
 	if behind > 0 {
 		return fmt.Errorf("%d of %d databases need attention", behind, total)
@@ -112,9 +116,13 @@ func memoryspaceUpgradeCmd(ctx context.Context, cmd *cli.Command) error {
 
 func upgradeAll(ctx context.Context, out io.Writer, cfg *config.Config, reindex bool) error {
 	failed, total := 0, 0
-	run := func(name, database string) bool {
+	run := func(name, database, host string) bool {
 		total++
-		done, err := db.Upgrade(ctx, cfg.StoreDSN, database, cfg.EmbeddingModel, cfg.VectorDim, reindex)
+		var done []string
+		target, err := db.ForHost(cfg.StoreDSN, host)
+		if err == nil {
+			done, err = db.Upgrade(ctx, target, database, cfg.EmbeddingModel, cfg.VectorDim, reindex)
+		}
 		switch {
 		case err != nil:
 			failed++
@@ -130,7 +138,7 @@ func upgradeAll(ctx context.Context, out io.Writer, cfg *config.Config, reindex 
 
 	// The main database first: it holds the list of the others, and a problem
 	// there is a reason not to touch the rest.
-	if !run(memoryspace.Default, "") {
+	if !run(memoryspace.Default, "", "") {
 		return errors.New("the main database could not be upgraded; the memoryspaces were not touched")
 	}
 	list, err := registeredMemoryspaces(ctx, cfg.StoreDSN)
@@ -142,7 +150,7 @@ func upgradeAll(ctx context.Context, out io.Writer, cfg *config.Config, reindex 
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		run(m.Name, m.Database)
+		run(m.Name, m.Database, m.Host)
 	}
 	if failed > 0 {
 		return fmt.Errorf("%d of %d databases failed", failed, total)

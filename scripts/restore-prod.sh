@@ -48,7 +48,7 @@ restore_database() {
 # restore_memoryspace <dump> puts one memoryspace back, creating its database if
 # it is gone. The main database says which database a name belongs to.
 restore_memoryspace() {
-  local name database
+  local name database host
   name="${1##*.memoryspace-}"
   name="${name%.dump}"
   if [[ ! "$name" =~ ^[a-z][a-z0-9-]*$ ]]; then
@@ -58,6 +58,11 @@ restore_memoryspace() {
   database="$(query "SELECT database FROM memoryspaces WHERE name = '$name'")"
   if [[ -z "$database" ]]; then
     echo "Memoryspace $name is not registered in the main database; restore the main dump of the same time first" >&2
+    return 1
+  fi
+  host="$(query "SELECT coalesce(to_jsonb(m)->>'host', '') FROM memoryspaces m WHERE name = '$name'")"
+  if [[ -n "$host" ]]; then
+    echo "Memoryspace $name lives on $host; this script only restores to the Postgres of this deployment. Restore it there by hand, or clear its host first" >&2
     return 1
   fi
   if [[ -z "$(query "SELECT 1 FROM pg_database WHERE datname = '$database'")" ]]; then

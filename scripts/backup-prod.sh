@@ -68,14 +68,20 @@ dump_database() {
 
 dump_database "$DB_NAME" "$backup"
 
-# The memoryspaces, one "name|database" per line. A deployment from before they
-# existed has no table, which is not an error.
+# The memoryspaces, one "name|database|host" per line. A deployment from before
+# they existed has no table, and one from before they could live on another
+# server has no host column; neither is an error.
 spaces=""
 if [[ "$(query "SELECT to_regclass('public.memoryspaces') IS NOT NULL")" == "t" ]]; then
-  spaces="$(query "SELECT name, database FROM memoryspaces ORDER BY name")"
+  spaces="$(query "SELECT name, database, coalesce(to_jsonb(m)->>'host', '') FROM memoryspaces m ORDER BY name")"
 fi
-while IFS='|' read -r name database; do
+elsewhere=()
+while IFS='|' read -r name database host; do
   [[ -n "$name" ]] || continue
+  if [[ -n "$host" ]]; then
+    elsewhere+=("$name on $host")
+    continue
+  fi
   file="$BACKUP_DIR/cortexiq-$timestamp.memoryspace-$name.dump"
   dump_database "$database" "$file"
   echo "Memoryspace $name backed up: $file"
@@ -86,6 +92,13 @@ if [[ "$RETENTION_DAYS" -gt 0 ]]; then
   find "$BACKUP_DIR" -maxdepth 1 -type f \
     \( -name 'cortexiq-*.dump*' \) -mtime +"$RETENTION_DAYS" -delete
   echo "Pruned local backups older than ${RETENTION_DAYS}d"
+fi
+
+# This script reaches only the Postgres of this deployment. Everything it can
+# back up is done by now; what it cannot must not pass for a complete backup.
+if [[ ${#elsewhere[@]} -gt 0 ]]; then
+  printf 'ERROR: memoryspace %s is on another server and was NOT backed up\n' "${elsewhere[@]}" >&2
+  exit 1
 fi
 
 echo "Backup verified: $backup"
