@@ -27,6 +27,10 @@ It writes `cortexiq-<timestamp>.dump` (Postgres custom format), plus a `.toc`
 contents listing and a `.sha256` checksum, into `/opt/cortexiq/backups`. It fails
 if the dump is empty, which catches a `pg_dump` that died mid-run.
 
+A dump holds the whole memory, so the script writes with `umask 077` (files
+`600`). A backup directory from before that is still open; close it once with
+`chmod 700 /opt/cortexiq/backups && chmod -R go-rwx /opt/cortexiq/backups`.
+
 Each memoryspace is a database of its own and gets its own file next to the main
 one, with the same timestamp: `cortexiq-<timestamp>.memoryspace-<name>.dump`.
 

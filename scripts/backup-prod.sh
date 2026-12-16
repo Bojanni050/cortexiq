@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# A dump holds the whole memory: only the user running the backup may read it.
+umask 077
+
 # Full logical backup of the production Postgres database, and of every
 # memoryspace (each is a database of its own).
 # Run on the VPS from the deployment directory, or set CORTEXIQ_DIR.

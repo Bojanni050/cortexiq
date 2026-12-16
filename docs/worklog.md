@@ -788,3 +788,10 @@
 - Ook getest: database op 1.5.1 met de nieuwe library zonder `ALTER EXTENSION` (catalog 1.5.1, library 1.6.1): de tests van `internal/db` en `internal/brain` groen.
 - `docs/postgres-17-upgrade.md`: upgradestap voor bestaande databases toegevoegd.
 - Productie niet gewijzigd; de gepubliceerde image verandert pas bij de volgende release.
+
+## 2026-12-16 — back-ups afgeschermd
+
+- Aanleiding: op productie stond `backups/` op 755 en de dumps op 644, dus elke gebruiker op de VPS kon het hele geheugen lezen.
+- `scripts/backup-prod.sh`: `umask 077`. `docs/BACKUP.md`: eenmalige chmod voor bestaande mappen.
+- Productie: script vervangen (enige verschil was de umask), `backups/` naar 700 en `chmod -R go-rwx`. `cortexiq-backup.service` daarna gedraaid: geslaagd, nieuwe dumps 600, niets in de map nog open voor groep of anderen.
+- Niet gedaan: `CORTEXIQ_ENCRYPTION_KEY` en een versleutelde externe back-up.
