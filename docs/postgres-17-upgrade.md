@@ -195,7 +195,9 @@ Keep the old volume for at least a week of normal use before removing it.
 `deploy/postgres` installs 1.6.1 since 2026-12-15; it fixes the transient
 `invalid segment header` error in keyword recall (upstream issue #640). A new
 database gets 1.6.1 by itself. An existing one keeps the 1.5.1 SQL objects until
-you run, once, in the CortexIQ database, after the container runs the new image:
+you run, after the container runs the new image, once in the CortexIQ database
+**and once in every memoryspace database** (each memoryspace is a database of its
+own, listed by `SELECT database FROM memoryspaces`):
 
 ```sql
 ALTER EXTENSION pg_textsearch UPDATE TO '1.6.1';
@@ -205,7 +207,7 @@ The application does not run this. Indexes that were already damaged by older
 `pg_textsearch` bugs (parallel build with HOT updates, interrupted VACUUM) also
 need a `REINDEX`; the upgrade does not repair them.
 
-### Production rollout (prepared for release 0.1.139, not yet run)
+### Production rollout (run on 2026-12-16)
 
 State read on 2026-12-15: PostgreSQL 17.11, `pg_textsearch` 1.5.1, `vector`
 0.8.7, database 267 MB, BM25 indexes 3.4 MB and 4.6 MB, no `invalid segment
@@ -224,16 +226,20 @@ header` in the database container's log. The server runs a locally built image,
    ```
 
 3. When the container is healthy, update the extension and rebuild the two BM25
-   indexes (they are small, so the rebuild is a precaution that costs seconds):
+   indexes (they are small, so the rebuild is a precaution that costs seconds),
+   in the main database and in every memoryspace database:
 
    ```sh
-   docker compose -f docker-compose.prod.yml exec -T postgres psql -U cortexiq -d cortexiq -v ON_ERROR_STOP=1 \
-     -c "ALTER EXTENSION pg_textsearch UPDATE TO '1.6.1';" \
-     -c "REINDEX INDEX facts_content_bm25;" \
-     -c "REINDEX INDEX episodes_content_bm25;"
+   dc="docker compose -f docker-compose.prod.yml exec -T postgres psql -U cortexiq -v ON_ERROR_STOP=1"
+   for db in cortexiq $($dc -d cortexiq -At -c "SELECT database FROM memoryspaces" </dev/null); do
+     $dc -d "$db" </dev/null \
+       -c "ALTER EXTENSION pg_textsearch UPDATE TO '1.6.1';" \
+       -c "REINDEX INDEX facts_content_bm25;" \
+       -c "REINDEX INDEX episodes_content_bm25;"
+   done
    ```
 
-4. Check: `extversion` is 1.6.1, one recall returns hybrid matches, no new
+4. Check: in every one of those databases `extversion` is 1.6.1, one recall returns hybrid matches, no new
    errors in the database and application logs.
 
 Going back: restore the compose backup and run `up -d postgres`; keep the old

@@ -819,3 +819,9 @@
 
 - Release `v0.1.140` (4777d8c): namespace-tellingen in het dashboard. Geen migratie.
 - `cortexiq-deploy 0.1.140` op strato-vps, van 0.1.139. Geverifieerde dump `backups/cortexiq-20261216T081203Z.dump`. Versie antwoordt als v0.1.140 en de geserveerde `app.js` gebruikt `/namespace-counts`. Het ingelogde scherm is niet bekeken.
+
+## 2026-12-16 — pg_textsearch 1.6.1 op productie
+
+- Postgres draait `cortexiq-postgres:0.1.139`. Hoofddatabase en memoryspace-database `cortexiq_ms_a_d6572dd5a4650184` staan op 1.6.1, beide BM25-indexen per database opnieuw opgebouwd en geldig. Dump vóór de memoryspace-stap: `backups/cortexiq-20261216T090211Z.*`.
+- Het draaiboek noemde alleen de hoofddatabase, waardoor de memoryspace eerst was overgeslagen; `docs/postgres-17-upgrade.md` loopt nu over alle memoryspace-databases.
+- Nog niet vastgesteld: of `invalid segment header` wegblijft; dat blijkt pas na een paar dagen verkeer.
