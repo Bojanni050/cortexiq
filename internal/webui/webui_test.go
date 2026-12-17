@@ -309,7 +309,7 @@ func TestErrStatus(t *testing.T) {
 		{brain.ErrEmptyContent, http.StatusBadRequest},
 		{brain.ErrInvalidPath, http.StatusBadRequest},
 		{brain.ErrNamespacesRequired, http.StatusBadRequest},
-		{brain.ErrNamespaceNotFound, http.StatusBadRequest},
+		{brain.ErrNamespaceNotFound, http.StatusNotFound},
 		{brain.ErrReasonRequired, http.StatusBadRequest},
 		{brain.ErrAlreadyRetracted, http.StatusConflict},
 		{brain.ErrExternalKeyExists, http.StatusConflict},

@@ -272,7 +272,8 @@ func errStatus(err error) int {
 		errors.Is(err, brain.ErrContradictionNotFound),
 		errors.Is(err, brain.ErrCausalLinkNotFound),
 		errors.Is(err, brain.ErrHypothesisNotFound),
-		errors.Is(err, brain.ErrMentalModelNotFound):
+		errors.Is(err, brain.ErrMentalModelNotFound),
+		errors.Is(err, brain.ErrNamespaceNotFound):
 		return http.StatusNotFound
 	// The request itself is wrong, so a client can tell its own mistake from a
 	// server failure.
@@ -281,7 +282,6 @@ func errStatus(err error) int {
 		errors.Is(err, brain.ErrUnknownSourceFacts),
 		errors.Is(err, brain.ErrInvalidPath),
 		errors.Is(err, brain.ErrNamespacesRequired),
-		errors.Is(err, brain.ErrNamespaceNotFound),
 		errors.Is(err, brain.ErrMentalModelNotGrounded),
 		errors.Is(err, brain.ErrMentalModelRefreshInFlight),
 		errors.Is(err, brain.ErrReasonRequired),

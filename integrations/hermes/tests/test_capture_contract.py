@@ -118,6 +118,32 @@ class StorePayload(unittest.TestCase):
         self.assertTrue(p._ingest_ok)        # capture blijft aan
         self.assertFalse(getattr(p, "_ingest_warned", False))   # geen waarschuwing waard
 
+    def _store_with_first_error(self, code, body):
+        p = self._provider()
+        err = urllib.error.HTTPError("u", code, "err", {}, io.BytesIO(body))
+        with mock.patch.object(plugin, "_post", side_effect=[err, {}]) as post, \
+                mock.patch.object(plugin, "_ensure_namespace", return_value=True) as ensure, \
+                mock.patch.object(plugin, "_write_status"), \
+                mock.patch.object(plugin, "_counters_bump"), \
+                mock.patch.object(plugin, "_ingest_namespace", lambda home=None: "/hermes/test"):
+            p._store("user: hoi", "turn", "sess-9")
+        return p, post, ensure
+
+    def test_unknown_namespace_is_created_and_retried(self):
+        body = b'{"error":"brain: namespace not found"}'
+        for code in (404, 400):
+            with self.subTest(code=code):
+                p, post, ensure = self._store_with_first_error(code, body)
+                ensure.assert_called_once_with("/hermes/test")
+                self.assertEqual(post.call_count, 2)
+                self.assertTrue(p._ingest_ok)
+
+    def test_plain_404_still_disables_capture(self):
+        p, post, ensure = self._store_with_first_error(404, b"404 page not found")
+        ensure.assert_not_called()
+        self.assertEqual(post.call_count, 1)
+        self.assertFalse(p._ingest_ok)
+
 
 if __name__ == "__main__":
     unittest.main()

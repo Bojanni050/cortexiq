@@ -850,13 +850,17 @@ class CortexIQProvider(MemoryProvider):
                 # voorkomen, en zou nooit een turn mogen blokkeren. Bevestigd.
                 _counters_bump("capture_ok")
                 return
-            if exc.code in (404, 405):
+            # Een onbekende namespace is 404 (oudere servers: 400). Zonder deze
+            # uitzondering zou die 404 lezen als "geen ingest-endpoint".
+            namespace_missing = (exc.code in (400, 404)
+                                 and "namespace not found" in detail.lower())
+            if exc.code in (404, 405) and not namespace_missing:
                 self._ingest_ok = False
                 _counters_bump("capture_disabled", error=f"HTTP {exc.code} op {path}")
                 logger.info("%s: geen ingest-endpoint op %s (HTTP %s) — capture staat uit "
                             "tot je die route toevoegt. Recall blijft werken.",
                             PROVIDER_NAME, path, exc.code)
-            elif exc.code == 400 and "namespace not found" in detail.lower():
+            elif namespace_missing:
                 # Per-profiel namespaces kun je niet vooraf voor elk profiel
                 # aanmaken; doe het bij de eerste write en probeer één keer opnieuw.
                 if _ensure_namespace(payload["namespace"]):

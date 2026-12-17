@@ -9,3 +9,9 @@
 - Findings: Uitsluiten op term (bijvoorbeeld een klantnaam) kon alleen lokaal in een capture-hook, dus niet door een klant zelf en niet voor MCP of andere clients.
 - Conclusions: Filter op de server als namespace-instelling, zodat het voor elke client geldt. Lijsten tellen op over de ouders, anders kan een kindnamespace een verbod van de ouder laten vervallen.
 - Actions: `internal/brain/namespace_config.go` (`remember.skip_terms`, `mergeOverrides`, `checkSkipTerms`), `internal/brain/episode.go`, `internal/brain/write_jobs.go`, `internal/brain/write_filter.go` (`ErrSkipTerm`), `internal/webui/static/app.js`, tests in `internal/brain/skip_terms_test.go`; unit tests en dashboard gevalideerd, integratietest draait in CI.
+
+## 2026-12-17 (Onbekende namespace geeft 404)
+
+- Findings: De API gaf 400 bij een namespace die niet bestaat; de Hermes-plugin leunde op die 400 en leest een 404 als "geen ingest-endpoint".
+- Conclusions: Server en plugin samen aanpassen, de plugin compatibel met beide codes, zodat hij vóór de serveruitrol bijgewerkt kan worden.
+- Actions: `internal/webui/webui.go` (`errStatus`), `internal/webui/webui_test.go`, `integrations/hermes/src/cortexiq_hermes/__init__.py` (`_store`), `integrations/hermes/tests/test_capture_contract.py`; validated.

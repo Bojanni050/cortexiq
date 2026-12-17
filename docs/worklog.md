@@ -904,3 +904,8 @@
 - Release v0.1.145 (`6df3ff2`) uitgerold van 0.1.144 met `cortexiq-deploy`; dump vooraf: `backups/cortexiq-20261217T161940Z.dump`. Geen migratie.
 - Bevat `remember.skip_terms` (`f878492`) en de confidence bij hypothese-promoties (`71206ae`).
 - Na uitrol: `version` meldt v0.1.145, `/ui/` 200, `app.js` bevat het nieuwe veld, geen foutregels in de logs. Daarna op productie geprobeerd in een wegwerpnamespace onder `/eval/` (9 gevallen: treffer, hoofdletters, tag, overerving, eigen term van een kind, async, na weghalen), alles zoals verwacht; namespace gepurged.
+
+## 2026-12-17 — Onbekende namespace geeft 404
+- **Aanleiding**: de dashboard-API antwoordde 400 op een namespace die niet bestaat.
+- **Wijziging**: `brain.ErrNamespaceNotFound` mapt in `errStatus` naar 404. De Hermes-plugin maakte een ontbrekende namespace alleen aan bij 400 en zette capture uit bij 404; hij herkent nu `namespace not found` bij beide codes.
+- **Verificatie**: `go test ./...` groen; `py -3 -m unittest discover -s integrations/hermes/tests` groen (12 tests, twee nieuw). Nog niet uitgerold: werk vóór de uitrol geïnstalleerde kopieën van de Hermes-plugin bij.
