@@ -883,3 +883,8 @@
 - **Wijziging**: `consolidateHypothesisEvidence` geeft elke hypothese alleen de feiten uit de batch met een latere `created_at` (bronfeiten nooit), in één modelcall per set feiten. Automatisch terughalen matcht ook alleen op latere feiten. De cursor slaat feiten over die ouder zijn dan alle hypotheses.
 - **Niet gewijzigd**: de drempel van 0,90 en de hypotheses die al `testing` staan.
 - **Verificatie**: drie nieuwe integratietests faalden voor de fix en slagen erna; drie bestaande tests toetsten tegen het eigen bronfeit en kregen een later feit. `go test ./...` groen tegen een wegwerp-Postgres. Niet uitgerold.
+
+## 2026-12-17 — v0.1.144 uitgerold
+- Release v0.1.144 (`3ca90a7`) uitgerold van 0.1.143 met `cortexiq-deploy`; dump vooraf: `backups/cortexiq-20261217T015131Z.dump`. Geen migratie.
+- Bevat de fix dat een hypothese alleen wordt beoordeeld op feiten van na haar aanmaak.
+- Na uitrol: `version` meldt v0.1.144, `memoryspace status` ok op beide databases (schema 75), geen fouten in de logs, `/ui/` publiek 200. Het effect op promoties naar `testing` is nog niet gemeten; promoties van vóór deze uitrol niet meetellen.
