@@ -79,9 +79,16 @@ func (b *Brain) AdmitWrite(ctx context.Context, namespaceSlug, content string, i
 	}
 
 	socialFilter := b.config.SocialFilter
-	if eff, err := b.EffectiveNamespaceConfig(ctx, namespaceSlug); err == nil && eff != nil {
-		socialFilter = eff.SocialFilter()
+	// Checked before queueing, not only in the worker: a queued payload is the
+	// text itself, stored in write_jobs.
+	eff, err := b.EffectiveNamespaceConfig(ctx, namespaceSlug)
+	if err != nil {
+		return payload, decision, err
 	}
+	if err := eff.checkSkipTerms(content, normTags); err != nil {
+		return payload, decision, err
+	}
+	socialFilter = eff.SocialFilter()
 	if socialFilter && socialCloser(content) {
 		return payload, decision, ErrSocialCloser
 	}

@@ -2442,6 +2442,7 @@ const NS_CONFIG_KEYS = [
   ['recall.recency_weight', 'number', 'Recall recency weight'],
   ['remember.social_filter', 'boolean', 'Remember social filter'],
   ['remember.min_episode_length', 'integer', 'Remember min episode length'],
+  ['remember.skip_terms', 'terms', 'Do not store text containing (one term per line)'],
   ['consolidation.fact_mission', 'string', 'Fact extraction mission'],
   ['consolidation.pattern_mission', 'string', 'Pattern mission'],
   ['reflect.mission', 'string', 'Reflect mission'],
@@ -2464,6 +2465,17 @@ async function nsConfigDialog(encSlug) {
     const name = `<b>${esc(label)}</b><div class="mono">${esc(key)}</div>`;
     // Free text needs the full width. What applies here is in the field itself:
     // as the value when set here, as the placeholder when inherited.
+    // Skip terms add up over the ancestors, so what applies here is listed
+    // separately from what this namespace sets itself.
+    if (type === 'terms') {
+      const applies = String(cfg.effective[key] || '').split('\n').map(t => t.trim()).filter(Boolean);
+      return `<tr>
+      <td colspan="3">${name}<textarea class="cfg-input" rows="3" style="width:100%" data-key="${esc(key)}" data-type="${type}" placeholder="Familie De Vries">${value}</textarea>
+        <div class="muted">New memories containing one of these terms are not stored, in this namespace and everything below it. Case is ignored; a short term also matches inside longer words. Memories already stored stay where they are.</div>
+        ${applies.length ? `<div class="muted">Applies here, parents included: ${esc(applies.join(', '))}</div>` : ''}</td>
+      <td class="row-actions">${reset}</td>
+    </tr>`;
+    }
     if (type === 'string') {
       const off = own && cfg.overrides[key] === '';
       const hint = off ? 'switched off here' : own ? '' : eff ? `inherited: ${eff}` : 'inherit';
@@ -2506,7 +2518,7 @@ async function nsConfigSave(encSlug) {
       if (inp.dataset.empty) overrides[key] = '';
       return;
     }
-    if (type === 'string') {
+    if (type === 'string' || type === 'terms') {
       overrides[key] = raw;
     } else if (type === 'boolean') {
       if (raw !== 'true' && raw !== 'false') { toast(`"${key}" must be true or false`, true); throw new Error('invalid'); }

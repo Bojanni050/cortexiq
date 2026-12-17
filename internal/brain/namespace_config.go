@@ -27,6 +27,10 @@ const (
 	KeyRecallRecencyWeight              = "recall.recency_weight"
 	KeyRememberSocialFilter             = "remember.social_filter"
 	KeyRememberMinEpisodeLength         = "remember.min_episode_length"
+	// One term per line. A write whose content or tags contain a term is refused.
+	// Unlike every other key the lists of a namespace and its ancestors add up, so
+	// a child namespace cannot drop a term its parent refuses.
+	KeyRememberSkipTerms = "remember.skip_terms"
 	// The missions and directives are free text written into reasoner prompts.
 	// An empty string is a real override: it switches an inherited one off.
 	KeyConsolidationFactMission    = "consolidation.fact_mission"
@@ -53,6 +57,7 @@ var namespaceConfigKeyTypes = map[string]string{
 	KeyRecallRecencyWeight:              "number",
 	KeyRememberSocialFilter:             "boolean",
 	KeyRememberMinEpisodeLength:         "integer",
+	KeyRememberSkipTerms:                "string",
 	KeyConsolidationFactMission:         "string",
 	KeyConsolidationPatternMission:      "string",
 	KeyReflectMission:                   "string",
@@ -166,7 +171,7 @@ func (e *EffectiveNamespaceConfig) get(key string) any {
 	case KeyRememberMinEpisodeLength:
 		return e.defaults.MinEpisodeLength
 	case KeyConsolidationFactMission, KeyConsolidationPatternMission,
-		KeyReflectMission, KeyReflectDirectives:
+		KeyReflectMission, KeyReflectDirectives, KeyRememberSkipTerms:
 		return ""
 	}
 	return nil
@@ -257,6 +262,45 @@ func (e *EffectiveNamespaceConfig) MinEpisodeLength() int {
 	return e.defaults.MinEpisodeLength
 }
 
+// mergeOverrides layers the overrides of an ancestor chain, root first. The
+// nearest value wins, except for skip terms, which accumulate.
+func mergeOverrides(paths []string, bySlug map[string]map[string]any) map[string]any {
+	merged := map[string]any{}
+	var terms []string
+	for _, p := range paths {
+		for k, v := range bySlug[p] {
+			if k == KeyRememberSkipTerms {
+				if s, _ := v.(string); strings.TrimSpace(s) != "" {
+					terms = append(terms, strings.TrimSpace(s))
+				}
+				continue
+			}
+			merged[k] = v
+		}
+	}
+	if len(terms) > 0 {
+		merged[KeyRememberSkipTerms] = strings.Join(terms, "\n")
+	}
+	return merged
+}
+
+// checkSkipTerms returns ErrSkipTerm when the content or one of the tags
+// contains a term this namespace refuses to store. Case is ignored.
+func (e *EffectiveNamespaceConfig) checkSkipTerms(content string, tags []string) error {
+	list := e.text(KeyRememberSkipTerms)
+	if list == "" {
+		return nil
+	}
+	haystack := strings.ToLower(content + "\n" + strings.Join(tags, "\n"))
+	for _, line := range strings.Split(list, "\n") {
+		term := strings.ToLower(strings.TrimSpace(line))
+		if term != "" && strings.Contains(haystack, term) {
+			return ErrSkipTerm
+		}
+	}
+	return nil
+}
+
 // consolidationEnabled is ConsolidationEnabled by namespace ID. A lookup
 // failure is an error, not "on": extracting facts from a namespace that was
 // switched off cannot be undone by the next run, waiting a run can.
@@ -345,13 +389,7 @@ func (b *Brain) EffectiveNamespaceConfig(ctx context.Context, slug string) (*Eff
 		return nil, fmt.Errorf("namespace config: read overrides: %w", err)
 	}
 
-	merged := map[string]any{}
-	for _, p := range paths {
-		for k, v := range bySlug[p] {
-			merged[k] = v
-		}
-	}
-	return &EffectiveNamespaceConfig{overrides: merged, defaults: b.config}, nil
+	return &EffectiveNamespaceConfig{overrides: mergeOverrides(paths, bySlug), defaults: b.config}, nil
 }
 
 // GetNamespaceConfig returns the effective configuration and the namespace's

@@ -40,6 +40,11 @@ func (b *Brain) WriteFilterSettings() (mode string, redactSecrets bool) {
 // in the error message; the caller reports it as skipped, not as a failure.
 var ErrWriteFiltered = fmt.Errorf("brain: write refused by filter")
 
+// ErrSkipTerm means the content matched remember.skip_terms. It wraps
+// ErrWriteFiltered, so every caller reports it as a skipped write. It does not
+// name the term: the message is logged and stored on write jobs.
+var ErrSkipTerm = fmt.Errorf("%w: contains a term this namespace does not store", ErrWriteFiltered)
+
 // WriteDecision is what the filter concluded about one write. Callers inspect
 // it before persisting: Action says what to do, Reasons says why.
 type WriteDecision struct {

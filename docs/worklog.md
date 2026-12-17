@@ -893,3 +893,9 @@
 - **Aanleiding**: een oordeel boven de drempel wordt een statusevent en die droeg geen `llm_confidence`, dus de evidence-log liet per constructie alleen oordelen onder 0,90 zien. Voor het besluit over de drempel is de hele verdeling nodig.
 - **Wijziging**: de events `testing` en `corroborated` van de consolidator dragen `verdict`, `llm_confidence`, `facts_considered` en `fact_ids`, dezelfde velden als een evidence-event, plus de redenering. Een handmatige overgang naar `testing` blijft zonder.
 - **Verificatie**: twee nieuwe integratietests, gedraaid in CI (Docker startte lokaal niet). Nog niet uitgerold.
+
+## 2026-12-17 — Termen die een namespace niet opslaat (`remember.skip_terms`)
+- **Aanleiding**: uitsluiten op term kon alleen in een JSON-bestand van één capture-hook op één laptop; een klant kon dat niet zelf instellen.
+- **Wijziging**: namespace-instelling `remember.skip_terms` (één term per regel, hoofdletterongevoelig, substring op inhoud en tags), te zetten in het configuratiescherm van het dashboard. Lijsten van een namespace en haar ouders tellen op. Een treffer geeft `ErrSkipTerm` (wrapt `ErrWriteFiltered`, dus `200 skipped`); de check staat ook in `AdmitWrite`, zodat de tekst niet in `write_jobs` komt. Lukt het laden van de config niet, dan faalt de write.
+- **Buiten scope**: goals, failures, hypotheses, context en import; bestaande herinneringen; een teller van tegengehouden writes.
+- **Verificatie**: `go test ./...` groen zonder database; dashboardveld in de browser geprobeerd tegen een stub-API. De integratietest `TestIntegrationRememberHonorsSkipTerms` is lokaal niet gedraaid (geen Docker) en draait in CI. Nog niet gecommit of uitgerold.

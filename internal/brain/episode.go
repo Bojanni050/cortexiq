@@ -168,9 +168,16 @@ func (b *Brain) RememberWithOutcome(ctx context.Context, namespaceSlug, content 
 		return RememberOutcome{Decision: decision}, err
 	}
 
-	if eff, err := b.EffectiveNamespaceConfig(ctx, namespaceSlug); err == nil && eff != nil {
-		socialFilter = eff.SocialFilter()
+	// Failing closed: without the configuration there is no telling whether this
+	// text is one the namespace refuses to store.
+	eff, err := b.EffectiveNamespaceConfig(ctx, namespaceSlug)
+	if err != nil {
+		return RememberOutcome{Decision: decision}, err
 	}
+	if err := eff.checkSkipTerms(content, tags); err != nil {
+		return RememberOutcome{Decision: decision}, err
+	}
+	socialFilter = eff.SocialFilter()
 	if socialFilter && socialCloser(content) {
 		return RememberOutcome{Decision: decision}, ErrSocialCloser
 	}
