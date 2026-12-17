@@ -4,6 +4,7 @@ package brain
 // suite.
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -86,5 +87,62 @@ func TestIntegrationEvidenceCursorPassesHistoryWithoutHypotheses(t *testing.T) {
 	e.judge(t, &models.ConsolidationProgress{})
 	if seen := e.r.evidenceSeen[id]; !slices.Equal(seen, []int64{later}) {
 		t.Fatalf("judged against %v from a cursor at zero, want [%d] in the first run", seen, later)
+	}
+}
+
+// A verdict above the threshold becomes a status change instead of an evidence
+// event. Without the confidence on that event, the log only ever shows the
+// verdicts that fell short.
+func TestIntegrationPromotionsLogTheVerdict(t *testing.T) {
+	e := newEnv(t, nil)
+	id := e.hypothesis(t, "the staging database rebuild happens every friday")
+
+	cp := &models.ConsolidationProgress{}
+	for _, step := range []struct {
+		to         string
+		confidence float64
+	}{{"testing", 0.93}, {"corroborated", 0.97}} {
+		fact := e.insertFact(t, "the staging database was rebuilt this friday", nil)
+		e.r.evidence = []*reasoner.HypothesisEvidenceResult{
+			{HypothesisID: id, Verdict: "supports", Confidence: float32(step.confidence), NewConfidence: 0.8},
+		}
+		e.judge(t, cp)
+
+		var verdict string
+		var confidence float64
+		var considered int
+		var factIDs []int64
+		if err := e.b.pool.QueryRow(e.ctx,
+			`SELECT COALESCE(detail->>'verdict', ''), COALESCE((detail->>'llm_confidence')::float8, 0),
+			        COALESCE((detail->>'facts_considered')::int, 0),
+			        ARRAY(SELECT jsonb_array_elements_text(detail->'fact_ids')::bigint)
+			   FROM hypothesis_events WHERE hypothesis_id = $1 AND event = $2`,
+			id, step.to).Scan(&verdict, &confidence, &considered, &factIDs); err != nil {
+			t.Fatalf("%s: %v", step.to, err)
+		}
+		if verdict != "supports" || math.Abs(confidence-step.confidence) > 0.001 ||
+			considered != 1 || !slices.Equal(factIDs, []int64{fact}) {
+			t.Errorf("%s logged verdict %q, confidence %v, %d facts %v; want supports, %v, 1 fact [%d]",
+				step.to, verdict, confidence, considered, factIDs, step.confidence, fact)
+		}
+	}
+}
+
+// A person moving a hypothesis to testing reached no verdict, so none is logged.
+func TestIntegrationManualTestingLogsNoVerdict(t *testing.T) {
+	e := newEnv(t, nil)
+	id := e.hypothesis(t, "the staging database rebuild happens every friday")
+	if _, err := e.b.UpdateHypothesisStatus(e.ctx, id, "testing"); err != nil {
+		t.Fatal(err)
+	}
+	var empty bool
+	if err := e.b.pool.QueryRow(e.ctx,
+		`SELECT NOT COALESCE(detail ? 'llm_confidence', false)
+		   FROM hypothesis_events WHERE hypothesis_id = $1 AND event = 'testing'`,
+		id).Scan(&empty); err != nil {
+		t.Fatal(err)
+	}
+	if !empty {
+		t.Fatal("a manual transition was logged with a model confidence")
 	}
 }

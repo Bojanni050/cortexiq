@@ -888,3 +888,8 @@
 - Release v0.1.144 (`3ca90a7`) uitgerold van 0.1.143 met `cortexiq-deploy`; dump vooraf: `backups/cortexiq-20261217T015131Z.dump`. Geen migratie.
 - Bevat de fix dat een hypothese alleen wordt beoordeeld op feiten van na haar aanmaak.
 - Na uitrol: `version` meldt v0.1.144, `memoryspace status` ok op beide databases (schema 75), geen fouten in de logs, `/ui/` publiek 200. Het effect op promoties naar `testing` is nog niet gemeten; promoties van vóór deze uitrol niet meetellen.
+
+## 2026-12-17 — Confidence van het oordeel gelogd bij promoties
+- **Aanleiding**: een oordeel boven de drempel wordt een statusevent en die droeg geen `llm_confidence`, dus de evidence-log liet per constructie alleen oordelen onder 0,90 zien. Voor het besluit over de drempel is de hele verdeling nodig.
+- **Wijziging**: de events `testing` en `corroborated` van de consolidator dragen `verdict`, `llm_confidence`, `facts_considered` en `fact_ids`, dezelfde velden als een evidence-event, plus de redenering. Een handmatige overgang naar `testing` blijft zonder.
+- **Verificatie**: twee nieuwe integratietests, gedraaid in CI (Docker startte lokaal niet). Nog niet uitgerold.

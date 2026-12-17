@@ -391,6 +391,10 @@ func (b *Brain) GetHypothesis(ctx context.Context, id int64) (*models.Hypothesis
 
 // UpdateHypothesisStatus transitions a hypothesis to a new status.
 func (b *Brain) UpdateHypothesisStatus(ctx context.Context, id int64, status string) (*models.Hypothesis, error) {
+	return b.updateHypothesisStatus(ctx, id, status, nil, nil)
+}
+
+func (b *Brain) updateHypothesisStatus(ctx context.Context, id int64, status string, reason *string, detail any) (*models.Hypothesis, error) {
 	current, err := b.GetHypothesis(ctx, id)
 	if err != nil {
 		return nil, err
@@ -447,6 +451,8 @@ func (b *Brain) UpdateHypothesisStatus(ctx context.Context, id int64, status str
 		Event:        status,
 		StatusFrom:   strPtr(current.Status),
 		StatusTo:     status,
+		Reason:       reason,
+		Detail:       detail,
 	}); err != nil {
 		return nil, err
 	}
@@ -579,7 +585,7 @@ func (b *Brain) ConfirmHypothesis(ctx context.Context, id int64) (*models.Hypoth
 
 // corroborateHypothesis records that the evidence check found strong support for
 // a belief under test. No fact comes out of it: that takes ConfirmHypothesis.
-func (b *Brain) corroborateHypothesis(ctx context.Context, h *models.Hypothesis, confidence float32, factIDs []int64, reason string) error {
+func (b *Brain) corroborateHypothesis(ctx context.Context, h *models.Hypothesis, confidence float32, factIDs []int64, reason string, detail any) error {
 	tag, err := b.pool.Exec(ctx,
 		`UPDATE hypotheses
 		    SET status = 'corroborated', confidence = $2, updated_at = now(),
@@ -602,7 +608,7 @@ func (b *Brain) corroborateHypothesis(ctx context.Context, h *models.Hypothesis,
 		ConfidenceFrom: &h.Confidence,
 		ConfidenceTo:   &confidence,
 		Reason:         strPtr(reason),
-		Detail:         map[string]any{"fact_ids": factIDs},
+		Detail:         detail,
 	})
 }
 

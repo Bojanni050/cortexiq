@@ -161,7 +161,7 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 
 		switch {
 		case r.Verdict == "supports" && r.Confidence >= b.config.HypothesisAutoConfirmThreshold && hyp.Status == "proposed":
-			if _, statusErr := b.UpdateHypothesisStatus(ctx, r.HypothesisID, "testing"); statusErr != nil {
+			if _, statusErr := b.updateHypothesisStatus(ctx, r.HypothesisID, "testing", strPtr(r.Reasoning), verdictDetail(r.HypothesisEvidenceResult, r.facts)); statusErr != nil {
 				errs = append(errs, fmt.Sprintf("auto-transition hypothesis %d to testing: %v", r.HypothesisID, statusErr))
 				continue
 			}
@@ -183,7 +183,7 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 				}
 				continue
 			}
-			if err := b.corroborateHypothesis(ctx, hyp, r.NewConfidence, factIDsOf(r.facts), r.Reasoning); err != nil {
+			if err := b.corroborateHypothesis(ctx, hyp, r.NewConfidence, factIDsOf(r.facts), r.Reasoning, verdictDetail(r.HypothesisEvidenceResult, r.facts)); err != nil {
 				errs = append(errs, fmt.Sprintf("corroborate hypothesis %d: %v", r.HypothesisID, err))
 				continue
 			}
@@ -220,6 +220,7 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 			// Only a supporting batch adds to the proof count. A weakening batch
 			// is evidence too, but counting it as support would make a belief
 			// look better the more it was doubted.
+			detail := verdictDetail(r.HypothesisEvidenceResult, r.facts)
 			factIDs := factIDsOf(r.facts)
 			if r.Verdict == "supports" && len(factIDs) > 0 {
 				if _, err := b.pool.Exec(ctx,
@@ -244,7 +245,7 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 				ConfidenceFrom: &hyp.Confidence,
 				ConfidenceTo:   &r.NewConfidence,
 				Reason:         strPtr(reason),
-				Detail:         map[string]any{"verdict": r.Verdict, "llm_confidence": r.Confidence, "facts_considered": len(r.facts), "fact_ids": factIDs},
+				Detail:         detail,
 			}); err != nil {
 				errs = append(errs, fmt.Sprintf("record evidence for hypothesis %d: %v", r.HypothesisID, err))
 				continue
@@ -306,11 +307,17 @@ func groupByEvidence(hypotheses []models.Hypothesis, facts []models.Fact) []evid
 	return groups
 }
 
+// verdictDetail is what every logged verdict carries, whether it moved the
+// belief or not, so the confidences can be compared across events.
+func verdictDetail(r *reasoner.HypothesisEvidenceResult, facts []models.Fact) map[string]any {
+	return map[string]any{"verdict": r.Verdict, "llm_confidence": r.Confidence, "facts_considered": len(facts), "fact_ids": factIDsOf(facts)}
+}
+
 // recordUnactedEvidence logs a verdict about a belief that changed neither its
 // status nor its confidence. Neutral verdicts are deliberately not logged:
 // "nothing relevant came in" is what silence in the log has to keep meaning.
 func (b *Brain) recordUnactedEvidence(ctx context.Context, h *models.Hypothesis, r *reasoner.HypothesisEvidenceResult, facts []models.Fact, extra map[string]any) error {
-	detail := map[string]any{"verdict": r.Verdict, "llm_confidence": r.Confidence, "facts_considered": len(facts), "fact_ids": factIDsOf(facts)}
+	detail := verdictDetail(r, facts)
 	for k, v := range extra {
 		detail[k] = v
 	}
