@@ -10,8 +10,8 @@ Last updated: 2026-12-17, `v0.1.144` is the last deploy (see [worklog.md](worklo
 
 | | |
 |---|---|
-| Latest release | `v0.1.144`, 2026-12-17 |
-| Release commit | `3ca90a7` |
+| Latest release | `v0.1.145`, 2026-12-17 |
+| Release commit | `6df3ff2` |
 | Every release | tagged and published; `gh release list` is the authoritative list |
 | Schema | `goose_db_version` reads `75`; migrations are append-only |
 | How to check | `docker compose exec -T cortexiq /cortexiq version` — the image has no shell and `cortexiq` is not on `PATH`, so the absolute path matters |

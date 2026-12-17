@@ -899,3 +899,8 @@
 - **Wijziging**: namespace-instelling `remember.skip_terms` (één term per regel, hoofdletterongevoelig, substring op inhoud en tags), te zetten in het configuratiescherm van het dashboard. Lijsten van een namespace en haar ouders tellen op. Een treffer geeft `ErrSkipTerm` (wrapt `ErrWriteFiltered`, dus `200 skipped`); de check staat ook in `AdmitWrite`, zodat de tekst niet in `write_jobs` komt. Lukt het laden van de config niet, dan faalt de write.
 - **Buiten scope**: goals, failures, hypotheses, context en import; bestaande herinneringen; een teller van tegengehouden writes.
 - **Verificatie**: `go test ./...` groen zonder database; dashboardveld in de browser geprobeerd tegen een stub-API. De integratietest `TestIntegrationRememberHonorsSkipTerms` is in CI gedraaid (lokaal geen Docker), CI groen op `f878492`. Nog niet uitgerold.
+
+## 2026-12-17 — v0.1.145 uitgerold
+- Release v0.1.145 (`6df3ff2`) uitgerold van 0.1.144 met `cortexiq-deploy`; dump vooraf: `backups/cortexiq-20261217T161940Z.dump`. Geen migratie.
+- Bevat `remember.skip_terms` (`f878492`) en de confidence bij hypothese-promoties (`71206ae`).
+- Na uitrol: `version` meldt v0.1.145, `/ui/` 200, `app.js` bevat het nieuwe veld, geen foutregels in de logs. Een weigering op een term is op productie niet apart geprobeerd; dat dekt de integratietest in CI.
