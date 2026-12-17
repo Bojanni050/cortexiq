@@ -218,6 +218,9 @@ func revivalCandidates(lapsed []models.Hypothesis, facts []models.Fact) ([]model
 	for _, h := range lapsed {
 		terms := matchTerms(h.Content)
 		for i, ft := range factTerms {
+			if len(evidenceFor(h, facts[i:i+1])) == 0 {
+				continue
+			}
 			shared := 0
 			for term := range terms {
 				if _, ok := ft[term]; ok {

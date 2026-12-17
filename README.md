@@ -636,6 +636,8 @@ A hypothesis is only worth keeping if something could contradict it. So every ne
 
 Point the critic at a different model than the reasoner (`CORTEXIQ_CRITIC_MODEL`, or the Critic row under Settings → Models). A model asked to attack a claim it just produced usually defends it, so with no critic configured the reasoner is reused and the hypothesis log records `independent=false` — the argument still happens, it just is not a check. When both sides of a pair find support, only the first becomes `corroborated`; the other stays under test.
 
+A hypothesis is only judged on facts recorded after it was created. The facts that already existed, including the ones it was inferred from, agree with it by construction and are not evidence.
+
 Everything either side does lands in the hypothesis log (`Hypothesis log` in the dashboard, `list_hypothesis_events` over MCP), with the actor, the state change and the reasoning.
 
 Every answer from an MCP tool, and every read on the REST API, carries `namespace` (the path) next to `namespace_id`.

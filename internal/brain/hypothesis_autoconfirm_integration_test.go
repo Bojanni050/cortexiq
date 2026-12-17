@@ -39,6 +39,7 @@ func TestIntegrationConsolidatorCorroboratesButNeverConfirms(t *testing.T) {
 				t.Fatal("a caller set corroborated by hand")
 			}
 
+			e.insertFact(t, "the staging database was rebuilt again this friday", nil)
 			e.r.evidence = []*reasoner.HypothesisEvidenceResult{
 				{HypothesisID: h.ID, Verdict: "supports", Confidence: 0.99, NewConfidence: 0.99},
 			}
@@ -80,6 +81,7 @@ func TestIntegrationCorroboratedHypothesisCanBeRejected(t *testing.T) {
 		`UPDATE hypotheses SET status = 'corroborated' WHERE id = $1`, h.ID); err != nil {
 		t.Fatal(err)
 	}
+	e.insertFact(t, "the staging database rebuild was switched off", nil)
 	e.r.evidence = []*reasoner.HypothesisEvidenceResult{
 		{HypothesisID: h.ID, Verdict: "contradicts", Confidence: 0.99, Reasoning: "rebuilds stopped"},
 	}
@@ -99,6 +101,7 @@ func TestIntegrationUnactedEvidenceIsLogged(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			e.insertFact(t, "the staging database rebuild skipped this friday", nil)
 			e.r.evidence = []*reasoner.HypothesisEvidenceResult{
 				{HypothesisID: h.ID, Verdict: verdict, Confidence: 0.5, NewConfidence: 0.4},
 			}

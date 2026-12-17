@@ -5,6 +5,8 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
+	"time"
 
 	"github.com/Bojanni050/cortexiq/internal/models"
 	"github.com/Bojanni050/cortexiq/internal/reasoner"
@@ -55,7 +57,27 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 		return
 	}
 
-	if len(hypotheses) == 0 && len(lapsed) == 0 {
+	// Facts older than every belief in play are evidence for none of them, so
+	// the cursor passes them instead of crawling through them a batch at a time.
+	var oldest *time.Time
+	for _, h := range append(slices.Clone(hypotheses), lapsed...) {
+		if oldest == nil || h.CreatedAt.Before(*oldest) {
+			oldest = &h.CreatedAt
+		}
+	}
+	var history int64
+	if err := b.pool.QueryRow(ctx,
+		"SELECT COALESCE(max(id), 0) FROM facts WHERE namespace_id = $1 AND ($2::timestamptz IS NULL OR created_at <= $2)",
+		nsID, oldest,
+	).Scan(&history); err != nil {
+		errs = append(errs, fmt.Sprintf("find fact history for hypotheses: %v", err))
+		return
+	}
+	if history > cp.LastHypothesisFactID {
+		cp.LastHypothesisFactID = history
+	}
+
+	if oldest == nil {
 		return
 	}
 
@@ -93,15 +115,26 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 	candidates, triggers := revivalCandidates(lapsed, facts)
 	hypotheses = append(hypotheses, candidates...)
 
-	// With only lapsed beliefs and none of them matching there is nothing to
-	// ask, but the cursor still moves so the next run looks at newer facts.
-	var results []*reasoner.HypothesisEvidenceResult
-	if len(hypotheses) > 0 {
+	// With nothing to ask (no belief older than these facts, or only lapsed ones
+	// that match none of them) the cursor still moves.
+	type judged struct {
+		*reasoner.HypothesisEvidenceResult
+		facts []models.Fact
+	}
+	var results []judged
+	for _, group := range groupByEvidence(hypotheses, facts) {
 		llmCalls++
-		results, err = b.reasoner.ReasonHypothesisEvidence(ctx, hypotheses, facts)
+		answers, err := b.reasoner.ReasonHypothesisEvidence(ctx, group.hypotheses, group.facts)
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("reason hypothesis evidence: %v", err))
 			return
+		}
+		for _, a := range answers {
+			// A verdict on a belief from another group was reached on facts that
+			// may be older than that belief.
+			if slices.ContainsFunc(group.hypotheses, func(h models.Hypothesis) bool { return h.ID == a.HypothesisID }) {
+				results = append(results, judged{a, group.facts})
+			}
 		}
 	}
 
@@ -145,12 +178,12 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 				continue
 			} else if settled {
 				log.Printf("hypothesis %d: not corroborating, its counterpart already is", r.HypothesisID)
-				if err := b.recordUnactedEvidence(ctx, hyp, r, facts, map[string]any{"blocked_by_counterpart": true}); err != nil {
+				if err := b.recordUnactedEvidence(ctx, hyp, r.HypothesisEvidenceResult, r.facts, map[string]any{"blocked_by_counterpart": true}); err != nil {
 					errs = append(errs, fmt.Sprintf("record evidence for hypothesis %d: %v", r.HypothesisID, err))
 				}
 				continue
 			}
-			if err := b.corroborateHypothesis(ctx, hyp, r.NewConfidence, factIDsOf(facts), r.Reasoning); err != nil {
+			if err := b.corroborateHypothesis(ctx, hyp, r.NewConfidence, factIDsOf(r.facts), r.Reasoning); err != nil {
 				errs = append(errs, fmt.Sprintf("corroborate hypothesis %d: %v", r.HypothesisID, err))
 				continue
 			}
@@ -171,7 +204,7 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 		// Not sure enough to reject, but doubt was raised: without a trace the
 		// belief would look like nothing had come in about it at all.
 		case r.Verdict == "contradicts":
-			if err := b.recordUnactedEvidence(ctx, hyp, r, facts, nil); err != nil {
+			if err := b.recordUnactedEvidence(ctx, hyp, r.HypothesisEvidenceResult, r.facts, nil); err != nil {
 				errs = append(errs, fmt.Sprintf("record evidence for hypothesis %d: %v", r.HypothesisID, err))
 			}
 
@@ -187,7 +220,7 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 			// Only a supporting batch adds to the proof count. A weakening batch
 			// is evidence too, but counting it as support would make a belief
 			// look better the more it was doubted.
-			factIDs := factIDsOf(facts)
+			factIDs := factIDsOf(r.facts)
 			if r.Verdict == "supports" && len(factIDs) > 0 {
 				if _, err := b.pool.Exec(ctx,
 					`UPDATE hypotheses
@@ -211,7 +244,7 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 				ConfidenceFrom: &hyp.Confidence,
 				ConfidenceTo:   &r.NewConfidence,
 				Reason:         strPtr(reason),
-				Detail:         map[string]any{"verdict": r.Verdict, "llm_confidence": r.Confidence, "facts_considered": len(facts), "fact_ids": factIDs},
+				Detail:         map[string]any{"verdict": r.Verdict, "llm_confidence": r.Confidence, "facts_considered": len(r.facts), "fact_ids": factIDs},
 			}); err != nil {
 				errs = append(errs, fmt.Sprintf("record evidence for hypothesis %d: %v", r.HypothesisID, err))
 				continue
@@ -231,6 +264,46 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 	}
 
 	return
+}
+
+// evidenceFor returns the facts that can say anything about a belief: the ones
+// recorded after it. A belief is derived from what was already known, so older
+// facts agree with it by construction.
+func evidenceFor(h models.Hypothesis, facts []models.Fact) []models.Fact {
+	var out []models.Fact
+	for _, f := range facts {
+		if f.CreatedAt.After(h.CreatedAt) && !slices.Contains(h.SourceFactIDs, f.ID) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+type evidenceGroup struct {
+	hypotheses []models.Hypothesis
+	facts      []models.Fact
+}
+
+// groupByEvidence puts the beliefs that may be judged on the same facts into one
+// model call, and leaves out the ones no fact in the batch can speak to.
+func groupByEvidence(hypotheses []models.Hypothesis, facts []models.Fact) []evidenceGroup {
+	var groups []evidenceGroup
+	index := make(map[string]int)
+	for _, h := range hypotheses {
+		eligible := evidenceFor(h, facts)
+		if len(eligible) == 0 {
+			continue
+		}
+		key := fmt.Sprint(factIDsOf(eligible))
+		i, ok := index[key]
+		if !ok {
+			i = len(groups)
+			index[key] = i
+			groups = append(groups, evidenceGroup{facts: eligible})
+		}
+		groups[i].hypotheses = append(groups[i].hypotheses, h)
+	}
+	return groups
 }
 
 // recordUnactedEvidence logs a verdict about a belief that changed neither its

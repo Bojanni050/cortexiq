@@ -76,6 +76,7 @@ type fakeReasoner struct {
 	goalAssess      []*reasoner.GoalProgressAssessment           // what ReasonGoalProgress returns
 	chatCalls       int
 	evidence        []*reasoner.HypothesisEvidenceResult // what ReasonHypothesisEvidence returns
+	evidenceSeen    map[int64][]int64                    // hypothesis ID to the fact IDs it was judged against
 	chatSystem      string                               // system prompt of the last Chat call
 	onChat          func()                               // runs inside Chat, to interleave a write with a synthesis
 	missions        []string                             // mission carried by each ReasonStructured call
@@ -163,9 +164,17 @@ func (r *fakeReasoner) ReasonGoalProgress(context.Context, []models.Goal, []mode
 func (r *fakeReasoner) ReasonFailurePatterns(context.Context, []models.Failure, []string) ([]*reasoner.FailurePatternResult, error) {
 	return r.failurePats, nil
 }
-func (r *fakeReasoner) ReasonHypothesisEvidence(context.Context, []models.Hypothesis, []models.Fact) ([]*reasoner.HypothesisEvidenceResult, error) {
+func (r *fakeReasoner) ReasonHypothesisEvidence(_ context.Context, hyps []models.Hypothesis, facts []models.Fact) ([]*reasoner.HypothesisEvidenceResult, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.evidenceSeen == nil {
+		r.evidenceSeen = map[int64][]int64{}
+	}
+	for _, h := range hyps {
+		for _, f := range facts {
+			r.evidenceSeen[h.ID] = append(r.evidenceSeen[h.ID], f.ID)
+		}
+	}
 	return r.evidence, nil
 }
 
