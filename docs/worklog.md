@@ -903,4 +903,4 @@
 ## 2026-12-17 — v0.1.145 uitgerold
 - Release v0.1.145 (`6df3ff2`) uitgerold van 0.1.144 met `cortexiq-deploy`; dump vooraf: `backups/cortexiq-20261217T161940Z.dump`. Geen migratie.
 - Bevat `remember.skip_terms` (`f878492`) en de confidence bij hypothese-promoties (`71206ae`).
-- Na uitrol: `version` meldt v0.1.145, `/ui/` 200, `app.js` bevat het nieuwe veld, geen foutregels in de logs. Een weigering op een term is op productie niet apart geprobeerd; dat dekt de integratietest in CI.
+- Na uitrol: `version` meldt v0.1.145, `/ui/` 200, `app.js` bevat het nieuwe veld, geen foutregels in de logs. Daarna op productie geprobeerd in een wegwerpnamespace onder `/eval/` (9 gevallen: treffer, hoofdletters, tag, overerving, eigen term van een kind, async, na weghalen), alles zoals verwacht; namespace gepurged.
