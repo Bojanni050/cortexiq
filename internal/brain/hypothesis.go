@@ -407,7 +407,9 @@ func (b *Brain) updateHypothesisStatus(ctx context.Context, id int64, status str
 
 	// corroborated and lapsed are the system's own verdicts, not something a
 	// caller can declare, and leaving lapsed goes through ReviveHypothesis.
-	if status == "corroborated" || status == "lapsed" || current.Status == "lapsed" ||
+	// confirmed goes through ConfirmHypothesis only: a bare status change would
+	// leave a confirmed belief without its fact.
+	if status == "corroborated" || status == "lapsed" || status == "confirmed" || current.Status == "lapsed" ||
 		!isValidTransition(current.Status, status) {
 		return nil, fmt.Errorf("%w: %s → %s", ErrInvalidHypothesisTransition, current.Status, status)
 	}
@@ -427,8 +429,6 @@ func (b *Brain) updateHypothesisStatus(ctx context.Context, id int64, status str
 	switch status {
 	case "testing":
 		testedAt = &now
-	case "confirmed":
-		confirmedAt = &now
 	case "rejected":
 		rejectedAt = &now
 	}

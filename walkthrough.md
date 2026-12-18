@@ -33,3 +33,9 @@
 - Findings: De consolidator verwierp bij tegenspraak ook een `corroborated` hypothese, zonder weg terug, en een agent kon via `confirm_hypothesis` zelf een feit maken.
 - Conclusions: Besluit van Bo op D12, D6 en D10 van het hypothesecontract: de machine neemt geen onomkeerbaar besluit en bevestigen is aan een mens. CLI en REST kunnen nog bevestigen, dus geen harde grens.
 - Actions: CortexIQ: demotie naar `testing`, `ReopenHypothesis` (dashboard en CLI), MCP-tool `confirm_hypothesis` en prompts verwijderd, README, `.env.example`, integratietest; contract v3 in beide repo's; validated (`go test ./...` met testdatabase groen, verifier 23/23; dashboardknop niet in een browser bekeken).
+
+## 2026-12-18 (Status-route kan niet meer bevestigen)
+
+- Findings: `POST /hypotheses/{id}/status` met `confirmed` zette de status zonder een feit te maken; zo'n hypothese was daarna niet meer te bevestigen.
+- Conclusions: `confirmed` loopt alleen via `ConfirmHypothesis`; de statuswijziging weigert het.
+- Actions: `internal/brain/hypothesis.go`, `hypothesis_autoconfirm_integration_test.go`; validated (`go test ./...` met testdatabase groen).

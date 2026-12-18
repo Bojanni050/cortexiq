@@ -59,6 +59,11 @@ func TestIntegrationConsolidatorCorroboratesButNeverConfirms(t *testing.T) {
 				}
 			}
 
+			// Nor can the status change confirm it: that would make no fact.
+			if _, err := e.b.UpdateHypothesisStatus(e.ctx, h.ID, "confirmed"); !errors.Is(err, ErrInvalidHypothesisTransition) {
+				t.Fatalf("confirmed through the status change: %v", err)
+			}
+
 			confirmed, _, err := e.b.ConfirmHypothesis(e.ctx, h.ID)
 			if err != nil {
 				t.Fatalf("ConfirmHypothesis: %v", err)
