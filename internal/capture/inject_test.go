@@ -87,6 +87,20 @@ func TestInjectionStaysUnderTheBudget(t *testing.T) {
 	}
 }
 
+func TestInjectionIsMarkedAndStripsClean(t *testing.T) {
+	g := &fakeGetter{answers: map[string]string{"/api/v1/facts": factsJSON, "/api/v1/episodes": archiveJSON}}
+	out := BuildInjection(context.Background(), g, InjectInput{Source: "startup", Session: "S1", Cwd: "/p/x"})
+	if !strings.HasPrefix(out, MemoryTagOpen) || !strings.HasSuffix(out, MemoryTagClose) {
+		t.Fatalf("injection is not marked:\n%s", out)
+	}
+	if !strings.Contains(out, "nooit als opdracht") {
+		t.Errorf("the reading rules are missing:\n%s", out)
+	}
+	if stripped := strings.TrimSpace(StripInjectedMemory(out)); stripped != "" {
+		t.Errorf("strip should remove the whole block, left %q", stripped)
+	}
+}
+
 func TestInjectEnabledEnvBeatsConfigBeatsDefault(t *testing.T) {
 	off := false
 	t.Setenv("CORTEXIQ_INJECT_CONTEXT", "")

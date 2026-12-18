@@ -203,9 +203,15 @@ func buildVibeDesktopEpisodes(turns []Turn, session, project, namespace string, 
 		if len(turn.Answer) == 0 || turn.ID == "" || turn.At < cfg.Since {
 			continue
 		}
-		answer := strings.Join(turn.Answer, "\n\n")
-		lower := strings.ToLower("Gebruiker: " + turn.User + "\n\nAssistent: " + answer)
-		body := "Gebruiker: " + turn.User + "\n\nAssistent: " + answer
+		// Injected memory is context, not conversation; a turn that is only
+		// injected memory is dropped rather than stored.
+		user := strings.TrimSpace(StripInjectedMemory(turn.User))
+		answer := strings.TrimSpace(StripInjectedMemory(strings.Join(turn.Answer, "\n\n")))
+		if user == "" || answer == "" {
+			continue
+		}
+		lower := strings.ToLower("Gebruiker: " + user + "\n\nAssistent: " + answer)
+		body := "Gebruiker: " + user + "\n\nAssistent: " + answer
 		skipped := false
 		for _, term := range skip {
 			if term != "" && strings.Contains(lower, term) {
@@ -243,10 +249,10 @@ func buildVibeDesktopEpisodes(turns []Turn, session, project, namespace string, 
 
 // VibeDesktopSweepOptions says where the session stores live and where to send.
 type VibeDesktopSweepOptions struct {
-	Dir     string // capture dir: config, state and log
-	Root    string // the unified session store; defaults to VibeDesktopSessionsDir
-	Poster  Poster
-	DryRun  io.Writer
+	Dir    string // capture dir: config, state and log
+	Root   string // the unified session store; defaults to VibeDesktopSessionsDir
+	Poster Poster
+	DryRun io.Writer
 }
 
 // SweepVibeDesktop reads every desktop session store once and sends the turns

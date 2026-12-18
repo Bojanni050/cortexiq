@@ -173,6 +173,36 @@ func TestSweepVibeDesktopNotAllowed(t *testing.T) {
 	}
 }
 
+func TestBuildVibeDesktopEpisodesStripsInjectedMemory(t *testing.T) {
+	cfg := Config{Enabled: true}
+	turns := []Turn{{
+		ID:     "turn-a",
+		At:     "2026-12-18T10:00:00Z",
+		User:   MemoryTagOpen + "\noude feiten\n" + MemoryTagClose + "\nWelke bestanden?",
+		Answer: []string{"Xem x.go"},
+	}}
+	eps := BuildVibeDesktopEpisodes(turns, "sess-1", "K:\\Projects\\adlytica", cfg)
+	if len(eps) != 1 {
+		t.Fatalf("len(eps) = %d, want 1", len(eps))
+	}
+	if strings.Contains(eps[0].Content, "oude feiten") || !strings.Contains(eps[0].Content, "Gebruiker: Welke bestanden?") {
+		t.Errorf("content = %q", eps[0].Content)
+	}
+}
+
+func TestBuildVibeDesktopEpisodesDropsInjectedOnlyTurn(t *testing.T) {
+	cfg := Config{Enabled: true}
+	turns := []Turn{{
+		ID:     "turn-a",
+		At:     "2026-12-18T10:00:00Z",
+		User:   MemoryTagOpen + "\nalleen geheugen\n" + MemoryTagClose,
+		Answer: []string{"ok"},
+	}}
+	if eps := BuildVibeDesktopEpisodes(turns, "sess-1", "K:\\Projects\\adlytica", cfg); len(eps) != 0 {
+		t.Errorf("a turn of only injected memory must be dropped, got %d episodes", len(eps))
+	}
+}
+
 func TestSweepVibeDesktopInbox(t *testing.T) {
 	root := t.TempDir()
 	dir := t.TempDir()

@@ -59,6 +59,23 @@ func TestParseTurns(t *testing.T) {
 	}
 }
 
+func TestParseTurnsStripsInjectedMemory(t *testing.T) {
+	// A user record that carries an injected memory block before the real
+	// question: only the question may be captured.
+	content := MemoryTagOpen + `\nUit mijn geheugen: oude feiten\n` + MemoryTagClose + `\nWat is de status?`
+	line := `{"type":"user","uuid":"u9","timestamp":"2026-12-12T11:00:00.000Z","message":{"role":"user","content":"` + content + `"}}`
+	turns, _, err := ParseTurns(strings.NewReader(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(turns) != 1 {
+		t.Fatalf("got %d turns, want 1", len(turns))
+	}
+	if turns[0].User != "Wat is de status?" {
+		t.Errorf("User = %q, want only the real question", turns[0].User)
+	}
+}
+
 func TestParseTurnsKeepsAnswersAfterManyTurns(t *testing.T) {
 	// Turns grows while answers attach; an answer must land on its own turn.
 	var b strings.Builder

@@ -94,6 +94,7 @@ func userText(rec map[string]json.RawMessage) (string, bool) {
 	}
 	text := systemReminder.ReplaceAllString(raw, "")
 	text = pastedTags.ReplaceAllString(text, "")
+	text = StripInjectedMemory(text) // memory this session was given is not something the person said
 	text = strings.TrimSpace(text)
 	if text == "" || machineText.MatchString(text) {
 		return "", false

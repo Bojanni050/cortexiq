@@ -166,6 +166,22 @@ func TestBuildVibeEpisodesVerbatim(t *testing.T) {
 	}
 }
 
+func TestBuildVibeEpisodesStripsInjectedMemory(t *testing.T) {
+	cfg := Config{Enabled: true}
+	prompt := MemoryTagOpen + "\nUit mijn geheugen: oude feiten\n" + MemoryTagClose + "\nWat is cortexiq?"
+	episodes := BuildVibeEpisodes(prompt, "Het is geheugen.", "sess-1", "turn-9", "/home/user/myproject", cfg)
+	if len(episodes) != 1 {
+		t.Fatalf("got %d episodes, want 1", len(episodes))
+	}
+	content := episodes[0].Content
+	if strings.Contains(content, "oude feiten") || strings.Contains(content, MemoryTagOpen) {
+		t.Errorf("injected memory was captured:\n%s", content)
+	}
+	if !strings.Contains(content, "Gebruiker: Wat is cortexiq?") {
+		t.Errorf("the real question is missing:\n%s", content)
+	}
+}
+
 func TestBuildVibeEpisodesIncomplete(t *testing.T) {
 	cfg := Config{Enabled: true}
 	episodes := BuildVibeEpisodes(
