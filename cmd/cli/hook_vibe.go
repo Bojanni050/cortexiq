@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/Bojanni050/cortexiq/internal/capture"
@@ -18,14 +19,22 @@ import (
 // a memory problem must never block or fail a turn. The only synchronous work
 // is memory injection at pre_agent and session_start, bounded by a timeout.
 func vibeHookRunCmd(_ context.Context, _ *cli.Command) error {
-	in, err := capture.ReadVibeHookInput(os.Stdin)
+	raw, err := io.ReadAll(io.LimitReader(os.Stdin, 1<<20))
 	if err != nil {
-		logVibeHook("fout=payload onleesbaar: " + err.Error())
+		logVibeHook("fout=payload lezen: " + err.Error())
 		return nil
 	}
 	dir, err := capture.Dir()
 	if err != nil {
 		logVibeHook("fout=capture dir: " + err.Error())
+		return nil
+	}
+	// Keep the most recent raw payload for diagnostics: the desktop app may
+	// report a scratch cwd, and the other fields show where the real project is.
+	_ = os.WriteFile(filepath.Join(dir, "vibe-last-payload.json"), raw, 0o600)
+	var in capture.VibeHookInput
+	if err := json.Unmarshal(raw, &in); err != nil {
+		logVibeHook("fout=payload onleesbaar: " + err.Error())
 		return nil
 	}
 	cfg, err := capture.LoadConfig(dir)
