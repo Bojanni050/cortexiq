@@ -426,6 +426,101 @@ Om te meten of dit werkt (naar analogie van Hindsight's AMB sdebench):
 Een benchmark-runner vergelijkbaar met `eval/benchmark/` kan worden uitgebreid
 met een coding-agents dataset.
 
+## Vibe-integratie: per-beurt capture via hooks
+
+Vibe heeft een rijk hook-systeem (`hooks.toml`) dat verder gaat dan Claude
+Code's SessionStart/Stop hooks. Twee hook types maken **per-beurt** capture
+mogelijk in plaats van per-sessie:
+
+| Vibe hook | Claude Code equivalent | Wat het uniek maakt |
+|---|---|---|
+| `session_start` | SessionStart | `additional_context` voor preamble |
+| `session_end` | Stop | Achtergrond, voor opruimen |
+| **`pre_agent`** | *niet beschikbaar* | **Bij elke gebruikersbeurt**: `prompt` in payload → geheugen injecteren |
+| **`post_agent`** | *niet beschikbaar* | **Na elke assistant beurt**: `response_text` in payload → beurt opslaan |
+
+### Waarom geen transcript-parsing voor Vibe
+
+Clause Codehooks ontvangen een `transcript_path` en de capture moet het JSONL-
+bestand parsen. Vibe's `pre_agent` en `post_agent` hooks geven de turn-data
+**direct in de payload**:
+
+- `pre_agent` ontvangt `prompt` (wat de gebruiker typte) en `turn_id`
+- `post_agent` ontvangt `response_text` (wat de assistant antwoordde) en `turn_id`
+
+ dadurch is een transcript-parser niet nodig. De turn wordt opgebouwd uit twee
+hook-aanroepen die via `turn_id` aan elkaar gekoppeld worden:
+
+```
+pre_agent  → { turn_id: "abc", prompt: "fix de authz bug" }
+              ↓ sla op als pending turn in ~/.cortexiq/capture/vibe-turns.json
+post_agent → { turn_id: "abc", response_text: "Ik heb de authz bug fixed..." }
+              ↓ combineer met pending turn → verstuur als episode naar CortexIQ
+```
+
+### Turn-opslag
+
+Pending turns (user prompt ontvangen, wacht op assistant response) worden
+opgeslagen in `~/.cortexiq/capture/vibe-turns.json`, keyed by `turn_id`.
+Bij `post_agent` wordt de pending turn opgehaald, gecombineerd met de
+`response_text`, en als episode verstuurd via de bestaande `capture.Client`.
+
+Een turn die na 1 uur nog geen `post_agent` heeft gehad, wordt als onvolledig
+beschouwd en alsnog verstuurd met alleen de user prompt (met een markering).
+
+### Hook configuratie (gegenereerd door `cortexiq hook install vibe`)
+
+```toml
+# ./.vibe/hooks.toml — gegenereerd door cortexiq hook install vibe
+[[hooks]]
+name = "cortexiq-session-start"
+type = "session_start"
+command = "cortexiq hook run --client vibe"
+timeout = 5.0
+description = "CortexIQ: inject project memory at session start."
+
+[[hooks]]
+name = "cortexiq-pre-agent"
+type = "pre_agent"
+match = "main"
+command = "cortexiq hook run --client vibe"
+timeout = 5.0
+description = "CortexIQ: capture user turn and inject relevant memory."
+
+[[hooks]]
+name = "cortexiq-post-agent"
+type = "post_agent"
+match = "main"
+command = "cortexiq hook run --client vibe"
+timeout = 10.0
+strict = false
+description = "CortexIQ: capture assistant turn verbatim."
+
+[[hooks]]
+name = "cortexiq-session-end"
+type = "session_end"
+command = "cortexiq hook run --client vibe"
+timeout = 5.0
+description = "CortexIQ: flush pending turns at session end."
+```
+
+### Verschil met Claude Code capture
+
+| Aspect | Claude Code | Vibe |
+|---|---|---|
+| **Data-bron** | Transcript-bestand (JSONL) | Hook payload (direct) |
+| **Timing** | Bij session end (Stop hook) | Per beurt (pre_agent/post_agent) |
+| **Parser nodig** | Ja, `ParseTurns` | Nee, payload bevat de tekst |
+| **Geheugen-injectie** | Alleen bij SessionStart | Bij SessionStart ÉN bij elke beurt (pre_agent) |
+| **Betrouwbaarheid** | Gevoelig voor formaat-wijzigingen | Robuust, payload is het contract |
+
+### Fail-open principe
+
+Net als de Claude Code hooks faalt elke Vibe hook open: een onbereikbare server,
+ontbrekende configuratie of parse-fout resulteert in stilte (exit 0, geen
+output), nooit in een geblokkeerde beurt. De enige synchrone operatie is de
+geheugen-injectie bij `pre_agent`, begrensd door een timeout van 4 seconden.
+
 ## Beslissingen
 
 Alle open vragen zijn beantwoord:
