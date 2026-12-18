@@ -890,6 +890,16 @@ func main() {
 						Action: hookSweepVibeCmd,
 					},
 					{
+						Name:  "seed-git",
+						Usage: "Store a repository's commit messages as episodes in /projects/<slug>",
+						Flags: []cli.Flag{
+							&cli.StringFlag{Name: "cwd", Usage: "Directory inside the repository (default: current directory)"},
+							&cli.IntFlag{Name: "limit", Value: 100, Usage: "Max commits per run, newest first"},
+							&cli.BoolFlag{Name: "dry-run", Usage: "Print the episodes as JSON lines; send and remember nothing"},
+						},
+						Action: hookSeedGitCmd,
+					},
+					{
 						Name:      "install",
 						Usage:     "Add the capture hooks to a client's settings (replaces the Node trial hook)",
 						ArgsUsage: "claude-code | vibe",

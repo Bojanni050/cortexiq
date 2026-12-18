@@ -193,7 +193,7 @@ func (s *VibeTurnStore) save(turns map[string]VibePendingTurn) error {
 // A turn without a response is stored with the prompt only, marked as
 // incomplete. A turn containing a skip term is dropped entirely.
 func BuildVibeEpisodes(prompt, responseText, session, turnID, cwd string, cfg Config) []Episode {
-	project := Slug(cwd)
+	project := ProjectSlug(cwd)
 	now := time.Now().UTC().Format(time.RFC3339)
 	// Injected memory is context, not something the person or the agent said.
 	prompt = strings.TrimSpace(StripInjectedMemory(prompt))

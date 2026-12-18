@@ -80,7 +80,7 @@ func BuildInjection(ctx context.Context, g Getter, in InjectInput) string {
 	if in.Source != "startup" && in.Source != "compact" {
 		return ""
 	}
-	project := Slug(in.Cwd)
+	project := ProjectSlug(in.Cwd)
 	var facts, turns, tail []string
 
 	var fr struct {

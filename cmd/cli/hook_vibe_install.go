@@ -33,7 +33,6 @@ description = "CortexIQ: inject project memory at session start."
 [[hooks]]
 name = "cortexiq-pre-agent"
 type = "pre_agent"
-match = "main"
 command = %s
 timeout = 5.0
 description = "CortexIQ: capture user turn and inject relevant memory."
@@ -41,7 +40,6 @@ description = "CortexIQ: capture user turn and inject relevant memory."
 [[hooks]]
 name = "cortexiq-post-agent"
 type = "post_agent"
-match = "main"
 command = %s
 timeout = 10.0
 strict = false

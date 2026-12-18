@@ -115,7 +115,7 @@ func clipRunes(s string, max int) string {
 // A turn without an answer, without an id, older than cfg.Since, or containing
 // a skip term is left out.
 func BuildEpisodes(turns []Turn, session, cwd string, cfg Config) []Episode {
-	project := Slug(cwd)
+	project := ProjectSlug(cwd)
 	withAssistant := AssistantEnabled(cfg)
 	skip := make([]string, 0, len(cfg.SkipTerms))
 	for _, t := range cfg.SkipTerms {

@@ -189,7 +189,7 @@ func ParseVibeDesktopSession(sessionDir string) (meta VibeDesktopMeta, turns []T
 // Turns without an answer, older than cfg.Since, or containing a skip term
 // are left out, as in the Claude Code sweep.
 func BuildVibeDesktopEpisodes(turns []Turn, session, cwd string, cfg Config) []Episode {
-	project := Slug(cwd)
+	project := ProjectSlug(cwd)
 	return buildVibeDesktopEpisodes(turns, session, project, "/archief/vibe/"+project, cfg)
 }
 
@@ -310,7 +310,7 @@ func SweepVibeDesktop(ctx context.Context, o VibeDesktopSweepOptions) (stored, f
 			if !Allowed(cwd, cfg) {
 				continue
 			}
-			project = Slug(cwd)
+			project = ProjectSlug(cwd)
 			namespace = "/archief/vibe/" + project
 		}
 		session := meta.SessionID

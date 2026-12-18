@@ -179,6 +179,57 @@ func hookSweepVibeCmd(ctx context.Context, cmd *cli.Command) error {
 	return nil
 }
 
+// hookSeedGitCmd stores a repository's commit messages as episodes. It is
+// incremental: commits that were sent before are skipped.
+func hookSeedGitCmd(ctx context.Context, cmd *cli.Command) error {
+	dir, err := capture.Dir()
+	if err != nil {
+		return err
+	}
+	cwd := cmd.String("cwd")
+	if cwd == "" {
+		cwd, err = os.Getwd()
+		if err != nil {
+			return err
+		}
+	}
+	opts := capture.GitSeedOptions{
+		Dir:   dir,
+		Cwd:   cwd,
+		Limit: cmd.Int("limit"),
+	}
+	if cmd.Bool("dry-run") {
+		opts.DryRun = os.Stdout
+	} else {
+		cfg, err := capture.LoadConfig(dir)
+		if err != nil {
+			capture.Log(dir, "fout="+err.Error())
+			return nil
+		}
+		if cfg.Enabled {
+			url, token, err := capture.APISettings(cfg)
+			if err != nil {
+				capture.Log(dir, "fout="+err.Error())
+				return nil
+			}
+			opts.Poster = &capture.Client{BaseURL: url, Token: token, HTTP: &http.Client{Timeout: 60 * time.Second}}
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	stored, failed, err := capture.SeedGitLog(ctx, opts)
+	if err != nil {
+		if cmd.Bool("dry-run") {
+			return err
+		}
+		capture.Log(dir, "fout="+err.Error())
+		fmt.Printf("git-seed: %v\n", err)
+		return nil
+	}
+	fmt.Printf("git-seed: opgeslagen=%d mislukt=%d\n", stored, failed)
+	return nil
+}
+
 // hookInstallCmd and hookUninstallCmd edit the client's settings file.
 func hookInstallCmd(_ context.Context, cmd *cli.Command) error {
 	client := cmd.Args().First()
