@@ -915,3 +915,9 @@
 - **Aanleiding**: Uiterlijk, indeling en overzicht van de "sterrenatlas" voldeden niet; gekozen voor een rustige developer-tool op het niveau van Linear en Vercel, donker als basis, drie kolommen.
 - **Wijziging**: Nieuwe tokens en componenten in `internal/webui/static/app.css`; zijbalk met elke dagelijkse pagina als eigen item en teller bij Review (`app.js`); statistiektegels bovenaan Overview; dimmen van niet-gekozen regels verwijderd; mobiele kop liep buiten beeld, opgelost; admin-, spaces- en loginpagina in hetzelfde palet.
 - **Verificatie**: Gerenderd tegen een nep-API op 1440, 1100 en 375 px: geen horizontale overflow, geen consolefouten, geen tekstcontrast onder 4,5 op Overview en Review (donker). `go test ./...` groen, behalve `internal/config` zolang er lokaal een API-token in de omgeving staat (zonder die variabele groen). DESIGN.md en .impeccable/design.json volledig vervangen. Niet getest tegen een echte database.
+
+## 2026-12-18 — Release v0.1.146 gepubliceerd
+
+- **Aanleiding**: Het dashboard-redesign moest als nieuwe release uit.
+- **Wijziging**: Release `v0.1.146` (`5584b4d`) gepubliceerd; `docs/STATUS.md` bijgewerkt. Geen migratie.
+- **Verificatie**: CI en Release-workflow groen. Nog niet uitgerold: productie draait `v0.1.145`.
