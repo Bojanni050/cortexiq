@@ -135,6 +135,50 @@ func hookSweepCmd(ctx context.Context, cmd *cli.Command) error {
 	return nil
 }
 
+// hookSweepVibeCmd reads every Vibe desktop session store once and sends the
+// turns the server has not stored yet. The desktop app does not fire the
+// pre_agent/post_agent hooks reliably, so this reads its session files
+// directly instead of depending on hooks.
+func hookSweepVibeCmd(ctx context.Context, cmd *cli.Command) error {
+	dir, err := capture.Dir()
+	if err != nil {
+		return err
+	}
+	opts := capture.VibeDesktopSweepOptions{
+		Dir:  dir,
+		Root: cmd.String("root"),
+	}
+	if cmd.Bool("dry-run") {
+		opts.DryRun = os.Stdout
+	} else {
+		cfg, err := capture.LoadConfig(dir)
+		if err != nil {
+			capture.Log(dir, "fout="+err.Error())
+			return nil
+		}
+		if cfg.Enabled {
+			url, token, err := capture.APISettings(cfg)
+			if err != nil {
+				capture.Log(dir, "fout="+err.Error())
+				return nil
+			}
+			opts.Poster = &capture.Client{BaseURL: url, Token: token, HTTP: &http.Client{Timeout: 60 * time.Second}}
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	stored, failed, err := capture.SweepVibeDesktop(ctx, opts)
+	if err != nil {
+		capture.Log(dir, "fout="+err.Error())
+		if cmd.Bool("dry-run") {
+			return err
+		}
+		return nil
+	}
+	fmt.Printf("vibe-desktop sweep: opgeslagen=%d mislukt=%d\n", stored, failed)
+	return nil
+}
+
 // hookInstallCmd and hookUninstallCmd edit the client's settings file.
 func hookInstallCmd(_ context.Context, cmd *cli.Command) error {
 	client := cmd.Args().First()

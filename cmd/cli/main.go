@@ -881,6 +881,15 @@ func main() {
 						Action: hookSweepCmd,
 					},
 					{
+						Name:  "sweep-vibe",
+						Usage: "Read the Vibe desktop session stores and send the turns the server has not stored yet",
+						Flags: []cli.Flag{
+							&cli.StringFlag{Name: "root", Usage: "Session store directory (default: ~/.vibe/logs/session/unified)"},
+							&cli.BoolFlag{Name: "dry-run", Usage: "Print the episodes as JSON lines; send and remember nothing"},
+						},
+						Action: hookSweepVibeCmd,
+					},
+					{
 						Name:      "install",
 						Usage:     "Add the capture hooks to a client's settings (replaces the Node trial hook)",
 						ArgsUsage: "claude-code | vibe",

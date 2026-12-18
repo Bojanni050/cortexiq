@@ -81,16 +81,16 @@ func (c *Client) Post(ctx context.Context, route string, body any) (Result, erro
 // PostEpisode sends one episode to the server, creating the target namespace
 // first when the server does not know it yet. The caller still decides what
 // the Result means: a refused or skipped write is a Result, not an error.
-func PostEpisode(ctx context.Context, c *Client, ep Episode) (Result, error) {
-	r, err := c.Post(ctx, "/api/v1/remember", ep)
+func PostEpisode(ctx context.Context, p Poster, ep Episode) (Result, error) {
+	r, err := p.Post(ctx, "/api/v1/remember", ep)
 	if err != nil {
 		return Result{}, err
 	}
 	if !r.OK && namespaceMissing.MatchString(r.Err) {
-		if _, err := c.Post(ctx, "/api/v1/namespaces", map[string]string{"slug": ep.Namespace, "name": ep.Namespace}); err != nil {
+		if _, err := p.Post(ctx, "/api/v1/namespaces", map[string]string{"slug": ep.Namespace, "name": ep.Namespace}); err != nil {
 			return Result{}, err
 		}
-		r, err = c.Post(ctx, "/api/v1/remember", ep)
+		r, err = p.Post(ctx, "/api/v1/remember", ep)
 		if err != nil {
 			return Result{}, err
 		}
