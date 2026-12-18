@@ -4,6 +4,7 @@ package brain
 // suite.
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/Bojanni050/cortexiq/internal/models"
@@ -69,8 +70,10 @@ func TestIntegrationConsolidatorCorroboratesButNeverConfirms(t *testing.T) {
 	}
 }
 
-// Later evidence can still take a corroborated belief down.
-func TestIntegrationCorroboratedHypothesisCanBeRejected(t *testing.T) {
+// A contradiction takes a corroborated belief back under test, never straight to
+// rejected. A further one against the belief under test may reject it, and a
+// person can reopen that with a reason.
+func TestIntegrationContradictionDemotesThenRejectsThenReopens(t *testing.T) {
 	e := newEnv(t, nil)
 	fact := e.insertFact(t, "the staging database is rebuilt every friday night", nil)
 	h, err := e.b.CreateHypothesis(e.ctx, e.nsID, "staging is rebuilt weekly", "check the cron log", 0.7, []int64{fact})
@@ -85,9 +88,50 @@ func TestIntegrationCorroboratedHypothesisCanBeRejected(t *testing.T) {
 	e.r.evidence = []*reasoner.HypothesisEvidenceResult{
 		{HypothesisID: h.ID, Verdict: "contradicts", Confidence: 0.99, Reasoning: "rebuilds stopped"},
 	}
-	_, rejected, _, _, errs := e.b.consolidateHypothesisEvidence(e.ctx, e.nsID, &models.ConsolidationProgress{})
+	cp := &models.ConsolidationProgress{}
+	_, rejected, updated, _, errs := e.b.consolidateHypothesisEvidence(e.ctx, e.nsID, cp)
+	if len(errs) > 0 || rejected != 0 || updated != 1 {
+		t.Fatalf("rejected = %d, updated = %d, errors = %v", rejected, updated, errs)
+	}
+	if got := e.status(t, h.ID); got != "testing" {
+		t.Fatalf("status = %q, want testing", got)
+	}
+
+	// Only a rejection can be reopened.
+	if _, err := e.b.ReopenHypothesis(e.ctx, h.ID, "not yet rejected"); err == nil {
+		t.Fatal("reopened a hypothesis that was not rejected")
+	}
+
+	e.insertFact(t, "the staging database rebuild job was deleted", nil)
+	_, rejected, _, _, errs = e.b.consolidateHypothesisEvidence(e.ctx, e.nsID, cp)
 	if len(errs) > 0 || rejected != 1 {
 		t.Fatalf("rejected = %d, errors = %v", rejected, errs)
+	}
+
+	if _, err := e.b.UpdateHypothesisStatus(e.ctx, h.ID, "testing"); err == nil {
+		t.Fatal("left rejected through the status change")
+	}
+	if _, err := e.b.ReopenHypothesis(e.ctx, h.ID, "  "); !errors.Is(err, ErrReopenReasonRequired) {
+		t.Fatalf("reopen without a reason: %v", err)
+	}
+	got, err := e.b.ReopenHypothesis(e.ctx, h.ID, "the job was moved, not removed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "testing" || got.RejectedAt != nil || got.RejectionReason != nil {
+		t.Fatalf("after reopening: %+v", got)
+	}
+
+	events, err := e.b.ListHypothesisEvents(e.ctx, []string{e.ns}, h.ID, Pagination{Limit: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]int{}
+	for _, ev := range events {
+		seen[ev.Event]++
+	}
+	if seen[HypothesisEventDemoted] != 1 || seen[HypothesisEventReopened] != 1 {
+		t.Fatalf("events = %v", seen)
 	}
 }
 

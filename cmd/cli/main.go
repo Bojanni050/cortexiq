@@ -658,6 +658,14 @@ func main() {
 						},
 					},
 					{
+						Name:   "reopen",
+						Usage:  "Reopen a rejected hypothesis (back to testing)",
+						Action: hypothesisReopenCmd,
+						Flags: []cli.Flag{
+							&cli.StringFlag{Name: "reason", Usage: "Why the rejection is wrong", Required: true},
+						},
+					},
+					{
 						Name:   "refine",
 						Usage:  "Refine a hypothesis (resets to proposed)",
 						Action: hypothesisRefineCmd,

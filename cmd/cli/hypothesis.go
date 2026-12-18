@@ -140,6 +140,24 @@ func hypothesisRejectCmd(ctx context.Context, cmd *cli.Command) error {
 	return printJSON(h)
 }
 
+func hypothesisReopenCmd(ctx context.Context, cmd *cli.Command) error {
+	args := cmd.Args()
+	if args.Len() == 0 {
+		return fmt.Errorf("hypothesis ID is required")
+	}
+	var id int64
+	if _, err := fmt.Sscanf(args.First(), "%d", &id); err != nil {
+		return fmt.Errorf("invalid hypothesis ID: %w", err)
+	}
+
+	bc := getBootstrap(cmd)
+	h, err := bc.Brain.ReopenHypothesis(ctx, id, cmd.String("reason"))
+	if err != nil {
+		return err
+	}
+	return printJSON(h)
+}
+
 func hypothesisRefineCmd(ctx context.Context, cmd *cli.Command) error {
 	args := cmd.Args()
 	if args.Len() == 0 {

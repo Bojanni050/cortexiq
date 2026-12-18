@@ -201,23 +201,8 @@ func registerMCPReasoningTools(mcpServer *server.MCPServer, bc *bootstrap.Contex
 		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
 	})
 
-	mcpServer.AddTool(mcp.NewTool("confirm_hypothesis",
-		mcp.WithDescription(render("confirm_hypothesis_description")),
-		mcp.WithNumber("id", mcp.Description(render("confirm_hypothesis_id")), mcp.Required()),
-	), func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		id := request.GetInt("id", 0)
-
-		h, f, err := bc.Brain.ConfirmHypothesis(ctx, int64(id))
-		if err != nil {
-			return nil, err
-		}
-		result := map[string]any{
-			"hypothesis": h,
-			"fact":       f,
-		}
-		b, _ := json.Marshal(result)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
-	})
+	// There is deliberately no confirm_hypothesis tool: confirming makes a fact,
+	// and that is a person's decision (dashboard or CLI).
 
 	mcpServer.AddTool(mcp.NewTool("reject_hypothesis",
 		mcp.WithDescription(render("reject_hypothesis_description")),

@@ -191,6 +191,20 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 
 		case r.Verdict == "contradicts" && r.Confidence >= b.config.HypothesisAutoRejectThreshold:
 			reason := r.Reasoning
+			// Rejecting is not something the machine does to a corroborated
+			// belief: it goes back under test.
+			if hyp.Status == "corroborated" {
+				if reason == "" {
+					reason = "contradicting evidence detected during consolidation"
+				}
+				confidence := min(hyp.Confidence, max(r.NewConfidence, 0))
+				if err := b.demoteHypothesis(ctx, hyp, confidence, reason, verdictDetail(r.HypothesisEvidenceResult, r.facts)); err != nil {
+					errs = append(errs, fmt.Sprintf("demote hypothesis %d: %v", r.HypothesisID, err))
+					continue
+				}
+				updated++
+				continue
+			}
 			if reason == "" {
 				reason = "Auto-rejected: contradicting evidence detected during consolidation"
 			}

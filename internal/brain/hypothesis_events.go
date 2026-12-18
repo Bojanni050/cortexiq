@@ -26,6 +26,8 @@ const (
 	HypothesisEventCorroborated = "corroborated"
 	HypothesisEventLapsed       = "lapsed"
 	HypothesisEventRevived      = "revived"
+	HypothesisEventDemoted      = "demoted"
+	HypothesisEventReopened     = "reopened"
 )
 
 // ActorConsolidator is the actor for changes the background sweep makes on its

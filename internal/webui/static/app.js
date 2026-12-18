@@ -2066,6 +2066,7 @@ async function renderHypotheses() {
         ${h.status === 'testing' || h.status === 'corroborated' ? `<button onclick="event.stopPropagation();hypoConfirm(${h.id})">Confirm</button>` : ''}
         ${h.status === 'confirmed' || h.status === 'rejected' ? '' : `<button onclick="event.stopPropagation();hypoReject(${h.id})">Reject</button>`}
         ${h.status === 'lapsed' ? `<button onclick="event.stopPropagation();hypoRevive(${h.id})">Revive</button>` : ''}
+        ${h.status === 'rejected' ? `<button onclick="event.stopPropagation();hypoReopen(${h.id})">Reopen</button>` : ''}
         <button class="danger" onclick="event.stopPropagation();del('hypotheses', ${h.id})">Delete</button>
       </td>
     </tr>`,
@@ -2096,6 +2097,16 @@ async function hypoConfirm(id, text) {
 }
 async function hypoRevive(id) {
   await api(`/hypotheses/${id}/revive`, { method: 'POST', body: JSON.stringify({ reason: 'revived via UI' }) }); refresh(); toast('Hypothesis revived');
+}
+async function hypoReopen(id) {
+  const reason = await uiPrompt({
+    title: 'Reopen hypothesis #' + id,
+    label: 'Why is the rejection wrong?',
+    placeholder: 'The belief goes back under test…',
+    confirmLabel: 'Reopen',
+  });
+  if (reason === null || !reason.trim()) return;
+  await api(`/hypotheses/${id}/reopen`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) }); refresh(); toast('Hypothesis reopened');
 }
 async function hypoReject(id) {
   const reason = await uiPrompt({
@@ -2911,7 +2922,7 @@ async function renderLifecycle() {
 async function renderHypothesisLog() {
   const events = await apiList('/hypothesis-events' + nsQS('&limit=200'));
   const tone = { proposed: 'proposed', testing: 'testing', evidence: 'pending', refined: 'pending',
-    counter: 'pending', corroborated: 'corroborated', lapsed: 'abandoned', revived: 'proposed', confirmed: 'confirmed', rejected: 'rejected', deleted: 'abandoned' };
+    counter: 'pending', corroborated: 'corroborated', lapsed: 'abandoned', revived: 'proposed', demoted: 'testing', reopened: 'testing', confirmed: 'confirmed', rejected: 'rejected', deleted: 'abandoned' };
   const num = v => Number(v).toFixed(2);
   const conf = ev => {
     if (ev.confidence_from == null && ev.confidence_to == null) return '<span class="muted">-</span>';

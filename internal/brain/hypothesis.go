@@ -4,6 +4,7 @@ package brain
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/Bojanni050/cortexiq/internal/models"
@@ -14,15 +15,19 @@ var (
 	ErrHypothesisNotFound          = fmt.Errorf("brain: hypothesis not found")
 	ErrInvalidHypothesisTransition = fmt.Errorf("brain: invalid hypothesis status transition")
 	ErrHypothesisAlreadyConfirmed  = fmt.Errorf("brain: hypothesis already confirmed")
+	ErrReopenReasonRequired        = fmt.Errorf("brain: a reason is required to reopen a rejected hypothesis")
 )
 
 var validTransitions = map[string][]string{
 	"proposed": {"testing", "rejected", "lapsed"},
 	"testing":  {"corroborated", "confirmed", "rejected", "proposed", "lapsed"},
 	// Supported by the evidence check, still waiting for someone to confirm it.
-	"corroborated": {"confirmed", "rejected", "proposed"},
+	// testing: the evidence check demotes a contradicted one instead of
+	// rejecting it; see demoteHypothesis.
+	"corroborated": {"confirmed", "rejected", "testing", "proposed"},
 	"confirmed":    {},
-	"rejected":     {},
+	// No machine edge. A person leaves it through ReopenHypothesis.
+	"rejected": {},
 	// Set aside for lack of evidence; see LapseHypotheses.
 	"lapsed": {"proposed", "rejected"},
 }
@@ -610,6 +615,85 @@ func (b *Brain) corroborateHypothesis(ctx context.Context, h *models.Hypothesis,
 		Reason:         strPtr(reason),
 		Detail:         detail,
 	})
+}
+
+// demoteHypothesis takes a contradicted corroborated belief back to testing.
+// The machine never rejects from corroborated: a later contradiction of the
+// belief under test can still do that, and so can a person.
+func (b *Brain) demoteHypothesis(ctx context.Context, h *models.Hypothesis, confidence float32, reason string, detail any) error {
+	tag, err := b.pool.Exec(ctx,
+		`UPDATE hypotheses SET status = 'testing', confidence = $2, updated_at = now()
+		  WHERE id = $1 AND status = 'corroborated'`,
+		h.ID, confidence,
+	)
+	if err != nil {
+		return fmt.Errorf("demote hypothesis: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("%w: only a corroborated hypothesis can be demoted", ErrInvalidHypothesisTransition)
+	}
+	return recordHypothesisEvent(ctx, b.pool, hypothesisEvent{
+		HypothesisID:   h.ID,
+		NamespaceID:    h.NamespaceID,
+		Event:          HypothesisEventDemoted,
+		StatusFrom:     strPtr(h.Status),
+		StatusTo:       "testing",
+		ConfidenceFrom: &h.Confidence,
+		ConfidenceTo:   &confidence,
+		Reason:         strPtr(reason),
+		Detail:         detail,
+	})
+}
+
+// ReopenHypothesis is the one way out of rejected: a person who disagrees with
+// a rejection puts the belief back under test, and says why. It is deliberately
+// not an edge in validTransitions and has no MCP tool.
+func (b *Brain) ReopenHypothesis(ctx context.Context, id int64, reason string) (*models.Hypothesis, error) {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return nil, ErrReopenReasonRequired
+	}
+	current, err := b.GetHypothesis(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if current.Status != "rejected" || current.DeletedAt != nil {
+		return nil, fmt.Errorf("%w: only a rejected hypothesis can be reopened, current: %s", ErrInvalidHypothesisTransition, current.Status)
+	}
+
+	tx, err := b.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin reopen: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	// The old rejection reason stays in the log, not on the reopened belief.
+	tag, err := tx.Exec(ctx,
+		`UPDATE hypotheses SET status = 'testing', rejected_at = NULL, rejection_reason = NULL,
+		        tested_at = now(), updated_at = now()
+		  WHERE id = $1 AND status = 'rejected' AND deleted_at IS NULL`,
+		id,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("reopen hypothesis: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, fmt.Errorf("%w: only a rejected hypothesis can be reopened", ErrInvalidHypothesisTransition)
+	}
+	if err := recordHypothesisEvent(ctx, tx, hypothesisEvent{
+		HypothesisID: id,
+		NamespaceID:  current.NamespaceID,
+		Event:        HypothesisEventReopened,
+		StatusFrom:   strPtr(current.Status),
+		StatusTo:     "testing",
+		Reason:       strPtr(reason),
+	}); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit reopen: %w", err)
+	}
+	return b.GetHypothesis(ctx, id)
 }
 
 // RejectHypothesis rejects a hypothesis with a reason.

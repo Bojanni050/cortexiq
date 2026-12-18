@@ -1122,7 +1122,7 @@ STATUS FILTERS:
 - "proposed": New hypotheses that haven't been tested yet — start here
 - "testing": Hypotheses currently being investigated — check for new evidence
 - "corroborated": Strong support in the evidence, but nobody has confirmed it. Not a fact.
-- "confirmed": Explicitly confirmed by a user or agent (these also have an associated fact)
+- "confirmed": Confirmed by a person (these also have an associated fact)
 - "rejected": Disproven hypotheses (kept to prevent re-proposing)
 - "lapsed": No progress for a long time. Set aside, not disproven; new evidence brings one back to proposed, at most twice (after that manual_revival_only is true)
 
@@ -1132,8 +1132,8 @@ DO NOT CALL THIS WHEN:
 
 WHAT TO DO WITH RESULTS:
 - proposed → consider testing it, look for confirming/denying evidence
-- testing → look for new evidence since last check, confirm or reject when ready
-- corroborated → ask the user, or confirm or reject it when you have verified it yourself. Never present it as established
+- testing → look for new evidence since last check; reject it when disproven, or ask the user to confirm it in the dashboard
+- corroborated → ask the user to confirm it in the dashboard. You cannot confirm it yourself. Never present it as established
 - confirmed → the fact is already in the knowledge base, no action needed
 - rejected → note the rejection reason, do not re-propose the same hypothesis
 
@@ -1154,7 +1154,7 @@ Filter by status: "proposed", "testing", "corroborated", "confirmed", "rejected"
 {{define "list_hypothesis_events_description"}}
 Lists the hypothesis log — an append-only history of every hypothesis, including the ones that were rejected or deleted and therefore no longer appear in list_hypotheses.
 
-Each entry answers: what happened (proposed, testing, evidence, refined, corroborated, confirmed, rejected, lapsed, revived, deleted), who did it (the token, "consolidator" for the background sweep, or "system"), which state it came from and went to, how confidence moved, and why — the rejection reason or the reasoning behind an auto-decision.
+Each entry answers: what happened (proposed, testing, evidence, refined, corroborated, demoted, confirmed, rejected, reopened, lapsed, revived, deleted), who did it (the token, "consolidator" for the background sweep, or "system"), which state it came from and went to, how confidence moved, and why — the rejection reason or the reasoning behind an auto-decision.
 
 CALL THIS WHEN:
 - The user asks what happened to a hypothesis, or why one was rejected
@@ -1168,7 +1168,9 @@ READING IT:
 - "testing" → it moved into investigation, usually by the consolidator
 - "evidence" → confidence shifted after a batch of facts was weighed (detail has the verdict and the LLM confidence)
 - "corroborated" → the consolidator found strong support; no fact was made
-- "confirmed" → someone confirmed it (actor says who) and it became a fact; fact_id points at the row in facts. Older entries with actor "consolidator" were confirmed automatically
+- "demoted" → new evidence contradicted a corroborated belief, so it went back to testing
+- "confirmed" → someone confirmed it (actor says who) and it became a fact; fact_id points at the row in facts. Older entries may name an agent or "consolidator"
+- "reopened" → a person disagreed with a rejection and put it back under test; reason says why
 - "rejected" → reason says why
 - "lapsed" → it made no progress for a while (weak evidence does not count); nothing was decided
 - "revived" → a lapsed one went back to proposed
@@ -1259,36 +1261,6 @@ Comma-separated IDs of the facts that made you suspect this. Required in practic
 {{end}}
 
 
-{{define "confirm_hypothesis_description"}}
-Confirms a hypothesis as true and automatically creates a Fact from it.
-
-When you confirm a hypothesis:
-1. Its status changes to "confirmed"
-2. A new Fact is automatically created from the hypothesis content (with embedding)
-3. The hypothesis links to the new fact via confirmed_fact_id
-
-This is the full lifecycle: proposed → testing → corroborated → confirmed → fact.
-Only this call makes a fact; the background evidence check stops at corroborated.
-
-CALL THIS WHEN:
-- New evidence confirms the hypothesis
-- User explicitly validates the hypothesis
-- You observe the predicted confirming evidence
-
-BEFORE CALLING:
-1. Call list_hypotheses(status="corroborated") and list_hypotheses(status="testing") to see what's waiting
-2. Verify you have sufficient evidence to confirm
-3. Be as certain as you would be when stating a fact
-
-COST OF NOT CALLING: Verified knowledge stays in hypothesis limbo. Other sessions treat it as uncertain when it's actually confirmed.
-{{end}}
-
-
-{{define "confirm_hypothesis_id"}}
-ID of the hypothesis to confirm. Find it using list_hypotheses.
-{{end}}
-
-
 {{define "reject_hypothesis_description"}}
 Rejects a hypothesis as false with a reason.
 
@@ -1301,7 +1273,7 @@ CALL THIS WHEN:
 - The verification plan's rejection criteria are met
 
 BEFORE CALLING:
-1. Be certain — rejection is terminal (no undo)
+1. Be certain — only a person can reopen a rejection
 2. Write a clear rejection reason so future sessions understand why
 
 WHAT GOOD REJECTION LOOKS LIKE:
