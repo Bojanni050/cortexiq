@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"time"
 
@@ -46,6 +47,16 @@ func vibeHookRunCmd(_ context.Context, _ *cli.Command) error {
 		logVibeHook("skip=capture disabled event=" + in.HookEventName)
 		return nil
 	}
+
+	// The desktop app fires session_start and session_end reliably but not
+	// pre_agent/post_agent, so those two events trigger a background sweep of
+	// the session stores. This runs before the cwd check on purpose: the app
+	// sometimes reports a scratch cwd, while the sweep reads the real project
+	// paths from each session's meta.json and applies the allow list itself.
+	if in.HookEventName == "session_start" || in.HookEventName == "session_end" {
+		vibeStartDesktopSweep(dir)
+	}
+
 	if !capture.Allowed(in.Cwd, cfg) {
 		logVibeHook("skip=cwd niet allowed event=" + in.HookEventName + " cwd=" + in.Cwd)
 		return nil
@@ -62,6 +73,27 @@ func vibeHookRunCmd(_ context.Context, _ *cli.Command) error {
 		vibeSessionEnd(in, dir, cfg)
 	}
 	return nil
+}
+
+// vibeStartDesktopSweep launches the session-store sweep as a detached
+// background process and returns immediately: the hook must stay fast and
+// fail-open. The sweep locks nothing here; concurrent sweeps are kept apart
+// by the per-session state files and the server's idempotent external keys.
+func vibeStartDesktopSweep(dir string) {
+	exe, err := os.Executable()
+	if err != nil {
+		logVibeHook("fout=sweep exe: " + err.Error())
+		return
+	}
+	child := exec.Command(exe, "hook", "sweep-vibe")
+	child.Stdin, child.Stdout, child.Stderr = nil, nil, nil
+	detach(child)
+	if err := child.Start(); err != nil {
+		logVibeHook("fout=start sweep-vibe: " + err.Error())
+		return
+	}
+	_ = child.Process.Release()
+	logVibeHook("sweep-vibe gestart (achtergrond)")
 }
 
 // vibeInjectTimeout bounds the synchronous memory lookup at pre_agent and

@@ -241,6 +241,15 @@ func SweepVibeDesktop(ctx context.Context, o VibeDesktopSweepOptions) (stored, f
 	if !cfg.Enabled {
 		return 0, 0, nil
 	}
+	// Serialise sweeps: session_start and session_end can fire close together
+	// and each starts a background sweep. Without this lock they race on the
+	// same external keys.
+	unlock, err := lockSession(ctx, filepath.Join(o.Dir, "state", "vibe-desktop-sweep.lock"), defaultLockWait)
+	if err != nil {
+		return 0, 0, nil // another sweep is running; it will pick up the work
+	}
+	defer unlock()
+
 	root := o.Root
 	if root == "" {
 		root, err = VibeDesktopSessionsDir()
@@ -299,6 +308,15 @@ func SweepVibeDesktop(ctx context.Context, o VibeDesktopSweepOptions) (stored, f
 			if rerr != nil {
 				Log(o.Dir, "vibe-desktop fout="+rerr.Error())
 				failed++
+				continue
+			}
+			if r.Status == 409 {
+				// The server already has this external key (a previous sweep
+				// stored it). Count it as present and record the state so this
+				// episode is not retried.
+				state[ep.ExternalKey] = ep.Hash()
+				changed = true
+				stored++
 				continue
 			}
 			if !r.OK {
