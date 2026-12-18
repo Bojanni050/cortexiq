@@ -57,8 +57,8 @@ var adminTemplate = template.Must(template.New("admin").Parse(`<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Customers - CortexIQ</title>
 <style>
-:root { color-scheme: light dark; --bg: #f5f7fc; --tile: #dfe4f1; --panel: #fff; --fg: #131b33; --muted: #4a5475; --line: #b9c2dc; --accent: #2f4fd1; }
-@media (prefers-color-scheme: dark) { :root { --bg: #101a33; --tile: #1c2a4b; --panel: #16223f; --fg: #e8ecf6; --muted: #a5b0cd; --line: #3b4b78; --accent: #8ebaf0; } }
+:root { color-scheme: light dark; --bg: #ffffff; --tile: #f3f3f3; --panel: #fafafa; --fg: #171717; --muted: #565656; --line: #d4d4d4; --accent: #087443; }
+@media (prefers-color-scheme: dark) { :root { --bg: #111111; --tile: #1f1f1f; --panel: #171717; --fg: #ededed; --muted: #a3a3a3; --line: #383838; --accent: #3ecf8e; } }
 * { box-sizing: border-box; }
 body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: var(--bg); color: var(--fg); }
 .page { width: min(60rem, 100% - 2rem); margin: 1.5rem auto; }

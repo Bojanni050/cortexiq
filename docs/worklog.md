@@ -909,3 +909,9 @@
 - **Aanleiding**: de dashboard-API antwoordde 400 op een namespace die niet bestaat.
 - **Wijziging**: `brain.ErrNamespaceNotFound` mapt in `errStatus` naar 404. De Hermes-plugin maakte een ontbrekende namespace alleen aan bij 400 en zette capture uit bij 404; hij herkent nu `namespace not found` bij beide codes.
 - **Verificatie**: `go test ./...` groen; `py -3 -m unittest discover -s integrations/hermes/tests` groen (12 tests, twee nieuw). Nog niet uitgerold: werk vóór de uitrol geïnstalleerde kopieën van de Hermes-plugin bij.
+
+## 2026-12-18 — Dashboard opnieuw ontworpen (categoriestandaard)
+
+- **Aanleiding**: Uiterlijk, indeling en overzicht van de "sterrenatlas" voldeden niet; gekozen voor een rustige developer-tool op het niveau van Linear en Vercel, donker als basis, drie kolommen.
+- **Wijziging**: Nieuwe tokens en componenten in `internal/webui/static/app.css`; zijbalk met elke dagelijkse pagina als eigen item en teller bij Review (`app.js`); statistiektegels bovenaan Overview; dimmen van niet-gekozen regels verwijderd; mobiele kop liep buiten beeld, opgelost; admin-, spaces- en loginpagina in hetzelfde palet.
+- **Verificatie**: Gerenderd tegen een nep-API op 1440, 1100 en 375 px: geen horizontale overflow, geen consolefouten, geen tekstcontrast onder 4,5 op Overview en Review (donker). `go test ./...` groen, behalve `internal/config` zolang er lokaal een API-token in de omgeving staat (zonder die variabele groen). DESIGN.md en .impeccable/design.json volledig vervangen. Niet getest tegen een echte database.

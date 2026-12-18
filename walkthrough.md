@@ -15,3 +15,9 @@
 - Findings: De API gaf 400 bij een namespace die niet bestaat; de Hermes-plugin leunde op die 400 en leest een 404 als "geen ingest-endpoint".
 - Conclusions: Server en plugin samen aanpassen, de plugin compatibel met beide codes, zodat hij vóór de serveruitrol bijgewerkt kan worden.
 - Actions: `internal/webui/webui.go` (`errStatus`), `internal/webui/webui_test.go`, `integrations/hermes/src/cortexiq_hermes/__init__.py` (`_store`), `integrations/hermes/tests/test_capture_contract.py`; validated.
+
+## 2026-12-18 (Dashboard redesign: categoriestandaard)
+
+- Findings: De "sterrenatlas" scoorde op uiterlijk, navigatie en overzicht onvoldoende.
+- Conclusions: Bekende patronen (zijbalk, tegels, lijst, detailkolom) op Linear/Vercel-niveau; geen themawereld. Keuze van de gebruiker via de beslispagina.
+- Actions: `internal/webui/static/{app.css,app.js,index.html}` herontworpen; palet in `admin.go`, `spaces.go`, `login.go` gelijkgetrokken; `PRODUCT.md` brand commitment toegevoegd; validated (nep-API, 1440/1100/375 px, go test).

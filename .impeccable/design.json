@@ -1,562 +1,592 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-07T20:20:59.408Z",
+  "generatedAt": "2026-12-18T19:44:54.113Z",
   "title": "Design System: CortexIQ",
   "extensions": {
     "colorMeta": {
       "bg": {
         "role": "neutral",
         "displayName": "Bg",
-        "canonical": "oklch(22.3% 0.051 266)",
+        "canonical": "oklch(17.8% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.023 266)",
-          "oklch(28.0% 0.051 266)",
-          "oklch(39.0% 0.051 266)",
-          "oklch(50.0% 0.051 266)",
-          "oklch(61.0% 0.051 266)",
-          "oklch(72.0% 0.051 266)",
-          "oklch(84.0% 0.051 266)",
-          "oklch(95.0% 0.023 266)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "bg-soft": {
         "role": "neutral",
         "displayName": "Bg Soft",
-        "canonical": "oklch(19.6% 0.044 267)",
+        "canonical": "oklch(14.5% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.020 267)",
-          "oklch(28.0% 0.044 267)",
-          "oklch(39.0% 0.044 267)",
-          "oklch(50.0% 0.044 267)",
-          "oklch(61.0% 0.044 267)",
-          "oklch(72.0% 0.044 267)",
-          "oklch(84.0% 0.044 267)",
-          "oklch(95.0% 0.020 267)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "panel": {
         "role": "neutral",
         "displayName": "Panel",
-        "canonical": "oklch(25.8% 0.057 266)",
+        "canonical": "oklch(20.5% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.026 266)",
-          "oklch(28.0% 0.057 266)",
-          "oklch(39.0% 0.057 266)",
-          "oklch(50.0% 0.057 266)",
-          "oklch(61.0% 0.057 266)",
-          "oklch(72.0% 0.057 266)",
-          "oklch(84.0% 0.057 266)",
-          "oklch(95.0% 0.026 266)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "panel-2": {
         "role": "neutral",
         "displayName": "Panel 2",
-        "canonical": "oklch(29.1% 0.063 265)",
+        "canonical": "oklch(23.9% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.029 265)",
-          "oklch(28.0% 0.063 265)",
-          "oklch(39.0% 0.063 265)",
-          "oklch(50.0% 0.063 265)",
-          "oklch(61.0% 0.063 265)",
-          "oklch(72.0% 0.063 265)",
-          "oklch(84.0% 0.063 265)",
-          "oklch(95.0% 0.029 265)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "panel-3": {
         "role": "neutral",
         "displayName": "Panel 3",
-        "canonical": "oklch(34.2% 0.077 267)",
+        "canonical": "oklch(28.5% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.035 267)",
-          "oklch(28.0% 0.077 267)",
-          "oklch(39.0% 0.077 267)",
-          "oklch(50.0% 0.077 267)",
-          "oklch(61.0% 0.077 267)",
-          "oklch(72.0% 0.077 267)",
-          "oklch(84.0% 0.077 267)",
-          "oklch(95.0% 0.035 267)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "border": {
         "role": "neutral",
         "displayName": "Border",
-        "canonical": "oklch(32.4% 0.067 267)",
+        "canonical": "oklch(26.9% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.030 267)",
-          "oklch(28.0% 0.067 267)",
-          "oklch(39.0% 0.067 267)",
-          "oklch(50.0% 0.067 267)",
-          "oklch(61.0% 0.067 267)",
-          "oklch(72.0% 0.067 267)",
-          "oklch(84.0% 0.067 267)",
-          "oklch(95.0% 0.030 267)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "border-2": {
         "role": "neutral",
         "displayName": "Border 2",
-        "canonical": "oklch(42.1% 0.078 268)",
+        "canonical": "oklch(34.1% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.035 268)",
-          "oklch(28.0% 0.078 268)",
-          "oklch(39.0% 0.078 268)",
-          "oklch(50.0% 0.078 268)",
-          "oklch(61.0% 0.078 268)",
-          "oklch(72.0% 0.078 268)",
-          "oklch(84.0% 0.078 268)",
-          "oklch(95.0% 0.035 268)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "Field",
+        "canonical": "oklch(53.8% 0.000 0)",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "fg": {
         "role": "neutral",
         "displayName": "Fg",
-        "canonical": "oklch(94.3% 0.014 268)",
+        "canonical": "oklch(94.6% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.006 268)",
-          "oklch(28.0% 0.014 268)",
-          "oklch(39.0% 0.014 268)",
-          "oklch(50.0% 0.014 268)",
-          "oklch(61.0% 0.014 268)",
-          "oklch(72.0% 0.014 268)",
-          "oklch(84.0% 0.014 268)",
-          "oklch(95.0% 0.006 268)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "fg-2": {
         "role": "neutral",
         "displayName": "Fg 2",
-        "canonical": "oklch(86.7% 0.030 269)",
+        "canonical": "oklch(87.0% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.014 269)",
-          "oklch(28.0% 0.030 269)",
-          "oklch(39.0% 0.030 269)",
-          "oklch(50.0% 0.030 269)",
-          "oklch(61.0% 0.030 269)",
-          "oklch(72.0% 0.030 269)",
-          "oklch(84.0% 0.030 269)",
-          "oklch(95.0% 0.014 269)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "muted": {
         "role": "neutral",
         "displayName": "Muted",
-        "canonical": "oklch(75.8% 0.043 269)",
+        "canonical": "oklch(71.5% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.020 269)",
-          "oklch(28.0% 0.043 269)",
-          "oklch(39.0% 0.043 269)",
-          "oklch(50.0% 0.043 269)",
-          "oklch(61.0% 0.043 269)",
-          "oklch(72.0% 0.043 269)",
-          "oklch(84.0% 0.043 269)",
-          "oklch(95.0% 0.020 269)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "dim": {
         "role": "neutral",
         "displayName": "Dim",
-        "canonical": "oklch(71.1% 0.050 269)",
+        "canonical": "oklch(68.3% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.023 269)",
-          "oklch(28.0% 0.050 269)",
-          "oklch(39.0% 0.050 269)",
-          "oklch(50.0% 0.050 269)",
-          "oklch(61.0% 0.050 269)",
-          "oklch(72.0% 0.050 269)",
-          "oklch(84.0% 0.050 269)",
-          "oklch(95.0% 0.023 269)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
-      "star-gold": {
+      "accent": {
         "role": "primary",
-        "displayName": "Star Gold",
-        "canonical": "oklch(84.1% 0.118 83)",
+        "displayName": "Accent",
+        "canonical": "oklch(76.2% 0.154 159)",
         "tonalRamp": [
-          "oklch(17.0% 0.053 83)",
-          "oklch(28.0% 0.118 83)",
-          "oklch(39.0% 0.118 83)",
-          "oklch(50.0% 0.118 83)",
-          "oklch(61.0% 0.118 83)",
-          "oklch(72.0% 0.118 83)",
-          "oklch(84.0% 0.118 83)",
-          "oklch(95.0% 0.053 83)"
+          "oklch(15.0% 0.069 159)",
+          "oklch(26.0% 0.154 159)",
+          "oklch(37.0% 0.154 159)",
+          "oklch(48.0% 0.154 159)",
+          "oklch(59.0% 0.154 159)",
+          "oklch(70.0% 0.154 159)",
+          "oklch(83.0% 0.154 159)",
+          "oklch(95.0% 0.069 159)"
         ]
       },
       "accent-ink": {
-        "role": "neutral",
+        "role": "primary",
         "displayName": "Accent Ink",
-        "canonical": "oklch(21.5% 0.036 273)",
+        "canonical": "oklch(23.1% 0.040 170)",
         "tonalRamp": [
-          "oklch(17.0% 0.016 273)",
-          "oklch(28.0% 0.036 273)",
-          "oklch(39.0% 0.036 273)",
-          "oklch(50.0% 0.036 273)",
-          "oklch(61.0% 0.036 273)",
-          "oklch(72.0% 0.036 273)",
-          "oklch(84.0% 0.036 273)",
-          "oklch(95.0% 0.016 273)"
+          "oklch(15.0% 0.018 170)",
+          "oklch(26.0% 0.040 170)",
+          "oklch(37.0% 0.040 170)",
+          "oklch(48.0% 0.040 170)",
+          "oklch(59.0% 0.040 170)",
+          "oklch(70.0% 0.040 170)",
+          "oklch(83.0% 0.040 170)",
+          "oklch(95.0% 0.018 170)"
         ]
       },
-      "source-teal": {
+      "link-blue": {
         "role": "secondary",
-        "displayName": "Source Teal",
-        "canonical": "oklch(77.3% 0.070 191)",
+        "displayName": "Link Blue",
+        "canonical": "oklch(74.1% 0.139 250)",
         "tonalRamp": [
-          "oklch(17.0% 0.031 191)",
-          "oklch(28.0% 0.070 191)",
-          "oklch(39.0% 0.070 191)",
-          "oklch(50.0% 0.070 191)",
-          "oklch(61.0% 0.070 191)",
-          "oklch(72.0% 0.070 191)",
-          "oklch(84.0% 0.070 191)",
-          "oklch(95.0% 0.031 191)"
-        ]
-      },
-      "green": {
-        "role": "tertiary",
-        "displayName": "Green",
-        "canonical": "oklch(79.3% 0.102 159)",
-        "tonalRamp": [
-          "oklch(17.0% 0.046 159)",
-          "oklch(28.0% 0.102 159)",
-          "oklch(39.0% 0.102 159)",
-          "oklch(50.0% 0.102 159)",
-          "oklch(61.0% 0.102 159)",
-          "oklch(72.0% 0.102 159)",
-          "oklch(84.0% 0.102 159)",
-          "oklch(95.0% 0.046 159)"
+          "oklch(15.0% 0.062 250)",
+          "oklch(26.0% 0.139 250)",
+          "oklch(37.0% 0.139 250)",
+          "oklch(48.0% 0.139 250)",
+          "oklch(59.0% 0.139 250)",
+          "oklch(70.0% 0.139 250)",
+          "oklch(83.0% 0.139 250)",
+          "oklch(95.0% 0.062 250)"
         ]
       },
       "red": {
-        "role": "tertiary",
+        "role": "state",
         "displayName": "Red",
-        "canonical": "oklch(76.2% 0.119 26)",
+        "canonical": "oklch(73.4% 0.163 26)",
         "tonalRamp": [
-          "oklch(17.0% 0.053 26)",
-          "oklch(28.0% 0.119 26)",
-          "oklch(39.0% 0.119 26)",
-          "oklch(50.0% 0.119 26)",
-          "oklch(61.0% 0.119 26)",
-          "oklch(72.0% 0.119 26)",
-          "oklch(84.0% 0.119 26)",
-          "oklch(95.0% 0.053 26)"
+          "oklch(15.0% 0.073 26)",
+          "oklch(26.0% 0.163 26)",
+          "oklch(37.0% 0.163 26)",
+          "oklch(48.0% 0.163 26)",
+          "oklch(59.0% 0.163 26)",
+          "oklch(70.0% 0.163 26)",
+          "oklch(83.0% 0.163 26)",
+          "oklch(95.0% 0.073 26)"
         ]
       },
       "yellow": {
-        "role": "tertiary",
+        "role": "state",
         "displayName": "Yellow",
-        "canonical": "oklch(77.8% 0.106 56)",
+        "canonical": "oklch(78.4% 0.137 70)",
         "tonalRamp": [
-          "oklch(17.0% 0.048 56)",
-          "oklch(28.0% 0.106 56)",
-          "oklch(39.0% 0.106 56)",
-          "oklch(50.0% 0.106 56)",
-          "oklch(61.0% 0.106 56)",
-          "oklch(72.0% 0.106 56)",
-          "oklch(84.0% 0.106 56)",
-          "oklch(95.0% 0.048 56)"
+          "oklch(15.0% 0.062 70)",
+          "oklch(26.0% 0.137 70)",
+          "oklch(37.0% 0.137 70)",
+          "oklch(48.0% 0.137 70)",
+          "oklch(59.0% 0.137 70)",
+          "oklch(70.0% 0.137 70)",
+          "oklch(83.0% 0.137 70)",
+          "oklch(95.0% 0.062 70)"
         ]
       },
-      "blue": {
-        "role": "tertiary",
-        "displayName": "Blue",
-        "canonical": "oklch(77.8% 0.091 254)",
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Accent Soft",
+        "canonical": "rgba(62, 207, 142, 0.12)",
         "tonalRamp": [
-          "oklch(17.0% 0.041 254)",
-          "oklch(28.0% 0.091 254)",
-          "oklch(39.0% 0.091 254)",
-          "oklch(50.0% 0.091 254)",
-          "oklch(61.0% 0.091 254)",
-          "oklch(72.0% 0.091 254)",
-          "oklch(84.0% 0.091 254)",
-          "oklch(95.0% 0.041 254)"
+          "oklch(15.0% 0.069 159)",
+          "oklch(26.0% 0.154 159)",
+          "oklch(37.0% 0.154 159)",
+          "oklch(48.0% 0.154 159)",
+          "oklch(59.0% 0.154 159)",
+          "oklch(70.0% 0.154 159)",
+          "oklch(83.0% 0.154 159)",
+          "oklch(95.0% 0.069 159)"
         ]
       },
-      "purple": {
-        "role": "tertiary",
-        "displayName": "Purple",
-        "canonical": "oklch(76.6% 0.098 297)",
+      "accent-line": {
+        "role": "primary",
+        "displayName": "Accent Line",
+        "canonical": "rgba(62, 207, 142, 0.55)",
         "tonalRamp": [
-          "oklch(17.0% 0.044 297)",
-          "oklch(28.0% 0.098 297)",
-          "oklch(39.0% 0.098 297)",
-          "oklch(50.0% 0.098 297)",
-          "oklch(61.0% 0.098 297)",
-          "oklch(72.0% 0.098 297)",
-          "oklch(84.0% 0.098 297)",
-          "oklch(95.0% 0.044 297)"
+          "oklch(15.0% 0.069 159)",
+          "oklch(26.0% 0.154 159)",
+          "oklch(37.0% 0.154 159)",
+          "oklch(48.0% 0.154 159)",
+          "oklch(59.0% 0.154 159)",
+          "oklch(70.0% 0.154 159)",
+          "oklch(83.0% 0.154 159)",
+          "oklch(95.0% 0.069 159)"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover",
+        "canonical": "rgba(255, 255, 255, 0.045)",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
+        ]
+      },
+      "hover-2": {
+        "role": "neutral",
+        "displayName": "Hover 2",
+        "canonical": "rgba(255, 255, 255, 0.085)",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
+        ]
+      },
+      "scrim": {
+        "role": "neutral",
+        "displayName": "Scrim",
+        "canonical": "rgba(0, 0, 0, 0.66)",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "light-bg": {
         "role": "neutral",
         "displayName": "Light Bg",
-        "canonical": "oklch(97.6% 0.007 269)",
+        "canonical": "oklch(100.0% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.003 269)",
-          "oklch(28.0% 0.007 269)",
-          "oklch(39.0% 0.007 269)",
-          "oklch(50.0% 0.007 269)",
-          "oklch(61.0% 0.007 269)",
-          "oklch(72.0% 0.007 269)",
-          "oklch(84.0% 0.007 269)",
-          "oklch(95.0% 0.003 269)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "light-bg-soft": {
         "role": "neutral",
         "displayName": "Light Bg Soft",
-        "canonical": "oklch(94.6% 0.014 268)",
+        "canonical": "oklch(98.5% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.006 268)",
-          "oklch(28.0% 0.014 268)",
-          "oklch(39.0% 0.014 268)",
-          "oklch(50.0% 0.014 268)",
-          "oklch(61.0% 0.014 268)",
-          "oklch(72.0% 0.014 268)",
-          "oklch(84.0% 0.014 268)",
-          "oklch(95.0% 0.006 268)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "light-panel": {
         "role": "neutral",
         "displayName": "Light Panel",
-        "canonical": "oklch(100.0% 0.000 90)",
+        "canonical": "oklch(98.5% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.000 90)",
-          "oklch(28.0% 0.000 90)",
-          "oklch(39.0% 0.000 90)",
-          "oklch(50.0% 0.000 90)",
-          "oklch(61.0% 0.000 90)",
-          "oklch(72.0% 0.000 90)",
-          "oklch(84.0% 0.000 90)",
-          "oklch(95.0% 0.000 90)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "light-panel-2": {
         "role": "neutral",
         "displayName": "Light Panel 2",
-        "canonical": "oklch(94.9% 0.014 268)",
+        "canonical": "oklch(96.4% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.006 268)",
-          "oklch(28.0% 0.014 268)",
-          "oklch(39.0% 0.014 268)",
-          "oklch(50.0% 0.014 268)",
-          "oklch(61.0% 0.014 268)",
-          "oklch(72.0% 0.014 268)",
-          "oklch(84.0% 0.014 268)",
-          "oklch(95.0% 0.006 268)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "light-panel-3": {
         "role": "neutral",
         "displayName": "Light Panel 3",
-        "canonical": "oklch(91.3% 0.023 269)",
+        "canonical": "oklch(93.4% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.010 269)",
-          "oklch(28.0% 0.023 269)",
-          "oklch(39.0% 0.023 269)",
-          "oklch(50.0% 0.023 269)",
-          "oklch(61.0% 0.023 269)",
-          "oklch(72.0% 0.023 269)",
-          "oklch(84.0% 0.023 269)",
-          "oklch(95.0% 0.010 269)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "light-border": {
         "role": "neutral",
         "displayName": "Light Border",
-        "canonical": "oklch(90.1% 0.023 269)",
+        "canonical": "oklch(93.1% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.010 269)",
-          "oklch(28.0% 0.023 269)",
-          "oklch(39.0% 0.023 269)",
-          "oklch(50.0% 0.023 269)",
-          "oklch(61.0% 0.023 269)",
-          "oklch(72.0% 0.023 269)",
-          "oklch(84.0% 0.023 269)",
-          "oklch(95.0% 0.010 269)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "light-border-2": {
         "role": "neutral",
         "displayName": "Light Border 2",
-        "canonical": "oklch(81.5% 0.038 270)",
+        "canonical": "oklch(87.0% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.017 270)",
-          "oklch(28.0% 0.038 270)",
-          "oklch(39.0% 0.038 270)",
-          "oklch(50.0% 0.038 270)",
-          "oklch(61.0% 0.038 270)",
-          "oklch(72.0% 0.038 270)",
-          "oklch(84.0% 0.038 270)",
-          "oklch(95.0% 0.017 270)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
+        ]
+      },
+      "light-field": {
+        "role": "neutral",
+        "displayName": "Light Field",
+        "canonical": "oklch(61.7% 0.000 0)",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "light-fg": {
         "role": "neutral",
         "displayName": "Light Fg",
-        "canonical": "oklch(22.8% 0.048 268)",
+        "canonical": "oklch(20.5% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.022 268)",
-          "oklch(28.0% 0.048 268)",
-          "oklch(39.0% 0.048 268)",
-          "oklch(50.0% 0.048 268)",
-          "oklch(61.0% 0.048 268)",
-          "oklch(72.0% 0.048 268)",
-          "oklch(84.0% 0.048 268)",
-          "oklch(95.0% 0.022 268)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "light-fg-2": {
         "role": "neutral",
         "displayName": "Light Fg 2",
-        "canonical": "oklch(34.3% 0.058 269)",
+        "canonical": "oklch(32.1% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.026 269)",
-          "oklch(28.0% 0.058 269)",
-          "oklch(39.0% 0.058 269)",
-          "oklch(50.0% 0.058 269)",
-          "oklch(61.0% 0.058 269)",
-          "oklch(72.0% 0.058 269)",
-          "oklch(84.0% 0.058 269)",
-          "oklch(95.0% 0.026 269)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "light-muted": {
         "role": "neutral",
         "displayName": "Light Muted",
-        "canonical": "oklch(45.1% 0.056 271)",
+        "canonical": "oklch(45.3% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.025 271)",
-          "oklch(28.0% 0.056 271)",
-          "oklch(39.0% 0.056 271)",
-          "oklch(50.0% 0.056 271)",
-          "oklch(61.0% 0.056 271)",
-          "oklch(72.0% 0.056 271)",
-          "oklch(84.0% 0.056 271)",
-          "oklch(95.0% 0.025 271)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
       "light-dim": {
         "role": "neutral",
         "displayName": "Light Dim",
-        "canonical": "oklch(49.0% 0.055 271)",
+        "canonical": "oklch(49.3% 0.000 0)",
         "tonalRamp": [
-          "oklch(17.0% 0.025 271)",
-          "oklch(28.0% 0.055 271)",
-          "oklch(39.0% 0.055 271)",
-          "oklch(50.0% 0.055 271)",
-          "oklch(61.0% 0.055 271)",
-          "oklch(72.0% 0.055 271)",
-          "oklch(84.0% 0.055 271)",
-          "oklch(95.0% 0.025 271)"
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
         ]
       },
-      "light-star-gold": {
+      "light-accent": {
         "role": "primary",
-        "displayName": "Light Star Gold",
-        "canonical": "oklch(47.5% 0.100 74)",
+        "displayName": "Light Accent",
+        "canonical": "oklch(49.2% 0.118 156)",
         "tonalRamp": [
-          "oklch(17.0% 0.045 74)",
-          "oklch(28.0% 0.100 74)",
-          "oklch(39.0% 0.100 74)",
-          "oklch(50.0% 0.100 74)",
-          "oklch(61.0% 0.100 74)",
-          "oklch(72.0% 0.100 74)",
-          "oklch(84.0% 0.100 74)",
-          "oklch(95.0% 0.045 74)"
+          "oklch(15.0% 0.053 156)",
+          "oklch(26.0% 0.118 156)",
+          "oklch(37.0% 0.118 156)",
+          "oklch(48.0% 0.118 156)",
+          "oklch(59.0% 0.118 156)",
+          "oklch(70.0% 0.118 156)",
+          "oklch(83.0% 0.118 156)",
+          "oklch(95.0% 0.053 156)"
         ]
       },
-      "light-source-teal": {
+      "light-accent-ink": {
+        "role": "primary",
+        "displayName": "Light Accent Ink",
+        "canonical": "oklch(100.0% 0.000 0)",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.0% 0.000 0)",
+          "oklch(37.0% 0.000 0)",
+          "oklch(48.0% 0.000 0)",
+          "oklch(59.0% 0.000 0)",
+          "oklch(70.0% 0.000 0)",
+          "oklch(83.0% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
+        ]
+      },
+      "light-link-blue": {
         "role": "secondary",
-        "displayName": "Light Source Teal",
-        "canonical": "oklch(45.5% 0.072 195)",
+        "displayName": "Light Link Blue",
+        "canonical": "oklch(47.6% 0.154 254)",
         "tonalRamp": [
-          "oklch(17.0% 0.032 195)",
-          "oklch(28.0% 0.072 195)",
-          "oklch(39.0% 0.072 195)",
-          "oklch(50.0% 0.072 195)",
-          "oklch(61.0% 0.072 195)",
-          "oklch(72.0% 0.072 195)",
-          "oklch(84.0% 0.072 195)",
-          "oklch(95.0% 0.032 195)"
-        ]
-      },
-      "light-green": {
-        "role": "tertiary",
-        "displayName": "Light Green",
-        "canonical": "oklch(46.5% 0.100 160)",
-        "tonalRamp": [
-          "oklch(17.0% 0.045 160)",
-          "oklch(28.0% 0.100 160)",
-          "oklch(39.0% 0.100 160)",
-          "oklch(50.0% 0.100 160)",
-          "oklch(61.0% 0.100 160)",
-          "oklch(72.0% 0.100 160)",
-          "oklch(84.0% 0.100 160)",
-          "oklch(95.0% 0.045 160)"
+          "oklch(15.0% 0.069 254)",
+          "oklch(26.0% 0.154 254)",
+          "oklch(37.0% 0.154 254)",
+          "oklch(48.0% 0.154 254)",
+          "oklch(59.0% 0.154 254)",
+          "oklch(70.0% 0.154 254)",
+          "oklch(83.0% 0.154 254)",
+          "oklch(95.0% 0.069 254)"
         ]
       },
       "light-red": {
-        "role": "tertiary",
+        "role": "state",
         "displayName": "Light Red",
-        "canonical": "oklch(48.4% 0.160 28)",
+        "canonical": "oklch(50.1% 0.178 29)",
         "tonalRamp": [
-          "oklch(17.0% 0.072 28)",
-          "oklch(28.0% 0.160 28)",
-          "oklch(39.0% 0.160 28)",
-          "oklch(50.0% 0.160 28)",
-          "oklch(61.0% 0.160 28)",
-          "oklch(72.0% 0.160 28)",
-          "oklch(84.0% 0.160 28)",
-          "oklch(95.0% 0.072 28)"
+          "oklch(15.0% 0.080 29)",
+          "oklch(26.0% 0.178 29)",
+          "oklch(37.0% 0.178 29)",
+          "oklch(48.0% 0.178 29)",
+          "oklch(59.0% 0.178 29)",
+          "oklch(70.0% 0.178 29)",
+          "oklch(83.0% 0.178 29)",
+          "oklch(95.0% 0.080 29)"
         ]
       },
       "light-yellow": {
-        "role": "tertiary",
+        "role": "state",
         "displayName": "Light Yellow",
-        "canonical": "oklch(47.0% 0.115 50)",
+        "canonical": "oklch(47.7% 0.112 58)",
         "tonalRamp": [
-          "oklch(17.0% 0.052 50)",
-          "oklch(28.0% 0.115 50)",
-          "oklch(39.0% 0.115 50)",
-          "oklch(50.0% 0.115 50)",
-          "oklch(61.0% 0.115 50)",
-          "oklch(72.0% 0.115 50)",
-          "oklch(84.0% 0.115 50)",
-          "oklch(95.0% 0.052 50)"
-        ]
-      },
-      "light-blue": {
-        "role": "tertiary",
-        "displayName": "Light Blue",
-        "canonical": "oklch(44.8% 0.122 254)",
-        "tonalRamp": [
-          "oklch(17.0% 0.055 254)",
-          "oklch(28.0% 0.122 254)",
-          "oklch(39.0% 0.122 254)",
-          "oklch(50.0% 0.122 254)",
-          "oklch(61.0% 0.122 254)",
-          "oklch(72.0% 0.122 254)",
-          "oklch(84.0% 0.122 254)",
-          "oklch(95.0% 0.055 254)"
-        ]
-      },
-      "light-purple": {
-        "role": "tertiary",
-        "displayName": "Light Purple",
-        "canonical": "oklch(44.6% 0.143 291)",
-        "tonalRamp": [
-          "oklch(17.0% 0.065 291)",
-          "oklch(28.0% 0.143 291)",
-          "oklch(39.0% 0.143 291)",
-          "oklch(50.0% 0.143 291)",
-          "oklch(61.0% 0.143 291)",
-          "oklch(72.0% 0.143 291)",
-          "oklch(84.0% 0.143 291)",
-          "oklch(95.0% 0.065 291)"
+          "oklch(15.0% 0.050 58)",
+          "oklch(26.0% 0.112 58)",
+          "oklch(37.0% 0.112 58)",
+          "oklch(48.0% 0.112 58)",
+          "oklch(59.0% 0.112 58)",
+          "oklch(70.0% 0.112 58)",
+          "oklch(83.0% 0.112 58)",
+          "oklch(95.0% 0.050 58)"
         ]
       },
       "brand-plate": {
@@ -564,13 +594,13 @@
         "displayName": "Brand Plate",
         "canonical": "oklch(95.8% 0.012 271)",
         "tonalRamp": [
-          "oklch(17.0% 0.006 271)",
-          "oklch(28.0% 0.012 271)",
-          "oklch(39.0% 0.012 271)",
-          "oklch(50.0% 0.012 271)",
-          "oklch(61.0% 0.012 271)",
-          "oklch(72.0% 0.012 271)",
-          "oklch(84.0% 0.012 271)",
+          "oklch(15.0% 0.006 271)",
+          "oklch(26.0% 0.012 271)",
+          "oklch(37.0% 0.012 271)",
+          "oklch(48.0% 0.012 271)",
+          "oklch(59.0% 0.012 271)",
+          "oklch(70.0% 0.012 271)",
+          "oklch(83.0% 0.012 271)",
           "oklch(95.0% 0.006 271)"
         ]
       }
@@ -582,11 +612,11 @@
       },
       "figure": {
         "displayName": "Figure",
-        "purpose": "Counts on overview and system pages."
+        "purpose": "Stat tile number."
       },
       "lead": {
         "displayName": "Lead",
-        "purpose": "The opened memory."
+        "purpose": "Opened memory in the context column."
       },
       "title": {
         "displayName": "Title",
@@ -594,42 +624,56 @@
       },
       "read": {
         "displayName": "Read",
-        "purpose": "Remembered text."
+        "purpose": "Remembered sentences and generated answers."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Explanations and tables."
+        "purpose": "Default text and table cells."
       },
       "control": {
         "displayName": "Control",
-        "purpose": "Buttons."
+        "purpose": "Buttons and navigation."
       },
       "meta": {
         "displayName": "Meta",
-        "purpose": "The line under a memory."
+        "purpose": "Row metadata and table headers."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field and navigation group labels."
       },
       "mono": {
         "displayName": "Mono",
-        "purpose": "Ids, namespaces, refs."
+        "purpose": "Ids, refs and clocks."
       }
     },
     "shadows": [
       {
-        "name": "floating",
-        "value": "0 24px 64px rgba(2,6,18,0.6)",
-        "purpose": "Dialogs, popovers, toast, slide-over."
+        "name": "pop",
+        "value": "0 16px 48px rgba(0,0,0,0.6), 0 0 0 1px #383838",
+        "purpose": "Floating surfaces only, dark theme."
+      },
+      {
+        "name": "pop-light",
+        "value": "0 16px 40px rgba(0,0,0,0.16), 0 0 0 1px #d4d4d4",
+        "purpose": "Floating surfaces only, light theme."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 3px rgba(62,207,142,0.12)",
+        "purpose": "Focused inputs, with a green border."
       }
     ],
     "motion": [
       {
         "name": "state",
-        "value": "150ms ease",
+        "value": "0.15s ease",
         "purpose": "Colour and border changes."
       },
       {
-        "name": "source-line",
-        "value": "450ms cubic-bezier(.16,1,.3,1)",
-        "purpose": "Provenance line drawing in."
+        "name": "ease-out",
+        "value": "cubic-bezier(.22,.61,.36,1)",
+        "purpose": "Content fade (0.2s), dialog (0.18s), column slide (0.3s to 0.34s)."
       }
     ],
     "breakpoints": [
@@ -638,16 +682,20 @@
         "value": "600px"
       },
       {
-        "name": "narrow",
+        "name": "single-column",
         "value": "860px"
       },
       {
-        "name": "rail",
+        "name": "icon-rail",
         "value": "1000px"
       },
       {
-        "name": "slide-over",
-        "value": "1360px"
+        "name": "context-docked",
+        "value": "1361px"
+      },
+      {
+        "name": "context-wide",
+        "value": "1601px"
       }
     ]
   },
@@ -656,75 +704,98 @@
       "name": "Button",
       "kind": "button",
       "refersTo": "button",
-      "description": "Neutral action.",
-      "html": "<button class=\"ds-btn\">Retract</button>",
-      "css": ".ds-btn { font: 13.5px var(--font); background: none; color: var(--fg); border: 1px solid var(--border-2); border-radius: 8px; padding: 7px 15px; cursor: pointer;  } .ds-btn:hover { background: var(--hover-2); } .ds-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+      "description": "Default action, outlined at rest.",
+      "html": "<button class=\"ds-btn\">Resolve</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;gap:7px;font-family:var(--font);font-size:13.5px;padding:7px 15px;border-radius:var(--radius-sm,6px);cursor:pointer;transition:background .15s,border-color .15s;background:none;color:var(--fg,#ededed);border:1px solid var(--border-2,#383838)}.ds-btn:hover{background:var(--hover-2,rgba(255,255,255,.085));border-color:var(--dim,#999)}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--accent,#3ecf8e);outline-offset:2px}"
     },
     {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one main action.",
-      "html": "<button class=\"ds-btn-primary\">Recall</button>",
-      "css": ".ds-btn-primary { font: 13.5px var(--font); background: none; color: var(--fg); border: 1px solid var(--border-2); border-radius: 8px; padding: 7px 15px; cursor: pointer; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; } .ds-btn-primary:hover { filter: brightness(1.08); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+      "description": "The one main action in a view or dialog.",
+      "html": "<button class=\"ds-btn-primary\">Save</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:7px;font-family:var(--font);font-size:13.5px;padding:7px 15px;border-radius:var(--radius-sm,6px);cursor:pointer;transition:background .15s,border-color .15s;background:var(--accent,#3ecf8e);color:var(--accent-ink,#05231a);border:1px solid var(--accent,#3ecf8e);font-weight:600}.ds-btn-primary:hover{filter:brightness(1.08)}.ds-btn-primary:focus-visible{outline:2px solid var(--accent,#3ecf8e);outline-offset:2px}"
     },
     {
       "name": "Danger Button",
       "kind": "button",
       "refersTo": "button-danger",
-      "description": "Irreversible.",
+      "description": "Purge and delete.",
       "html": "<button class=\"ds-btn-danger\">Purge</button>",
-      "css": ".ds-btn-danger { font: 13.5px var(--font); background: none; color: var(--fg); border: 1px solid var(--border-2); border-radius: 8px; padding: 7px 15px; cursor: pointer; color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--border)); } .ds-btn-danger:hover { border-color: var(--red); } .ds-btn-danger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+      "css": ".ds-btn-danger{display:inline-flex;align-items:center;gap:7px;font-family:var(--font);font-size:13.5px;padding:7px 15px;border-radius:var(--radius-sm,6px);cursor:pointer;transition:background .15s,border-color .15s;background:none;color:var(--red,#ff7b72);border:1px solid color-mix(in srgb,var(--red,#ff7b72) 45%,var(--border,#262626))}.ds-btn-danger:hover{background:color-mix(in srgb,var(--red,#ff7b72) 12%,transparent);border-color:var(--red,#ff7b72)}.ds-btn-danger:focus-visible{outline:2px solid var(--accent,#3ecf8e);outline-offset:2px}"
     },
     {
-      "name": "Input",
+      "name": "Text Input",
       "kind": "input",
       "refersTo": "input",
-      "description": "Text field.",
-      "html": "<input class=\"ds-input\" aria-label=\"Filter\" placeholder=\"Filter these rows\">",
-      "css": ".ds-input { font: 14px var(--font); background: var(--panel); color: var(--fg); border: 1px solid var(--border-2); border-radius: 8px; padding: 8px 12px; } .ds-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }"
+      "description": "Fields and selects.",
+      "html": "<input class=\"ds-input\" placeholder=\"Filter facts\">",
+      "css": ".ds-input{font-family:var(--font);font-size:14px;background:var(--panel,#171717);color:var(--fg,#ededed);border:1px solid var(--field,#6e6e6e);border-radius:6px;padding:8px 12px}.ds-input::placeholder{color:var(--dim,#999)}.ds-input:focus{outline:none;border-color:var(--accent,#3ecf8e);box-shadow:0 0 0 3px var(--accent-soft,rgba(62,207,142,.12))}"
     },
     {
-      "name": "Navigation Item",
+      "name": "Sidebar Item",
       "kind": "nav",
-      "refersTo": "nav-item-active",
-      "description": "The active area.",
-      "html": "<button class=\"ds-nav\" aria-current=\"page\">Memory</button>",
-      "css": ".ds-nav { font: 600 15px var(--font); background: var(--accent-soft); color: var(--accent); border: 0; border-radius: 8px; padding: 9px 8px; cursor: pointer; } .ds-nav:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+      "refersTo": "nav-item",
+      "description": "One page or area; the active one has a tonal fill and a green icon.",
+      "html": "<button class=\"ds-nav ds-on\"><svg viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M8 9h8M8 13h8\"/></svg>Facts</button>",
+      "css": ".ds-nav{display:flex;align-items:center;gap:10px;width:200px;font-family:var(--font);font-size:13.5px;background:none;border:0;color:var(--muted,#a3a3a3);padding:5px 8px;border-radius:6px;cursor:pointer}.ds-nav svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6}.ds-nav:hover{background:var(--hover,rgba(255,255,255,.045));color:var(--fg,#ededed)}.ds-nav.ds-on{background:var(--panel-2,#1f1f1f);color:var(--fg,#ededed);font-weight:600}.ds-nav.ds-on svg{color:var(--accent,#3ecf8e)}.ds-nav:focus-visible{outline:2px solid var(--accent,#3ecf8e);outline-offset:2px}"
     },
     {
-      "name": "Memory Line",
+      "name": "Stat Tile",
+      "kind": "card",
+      "refersTo": "stat-tile",
+      "description": "A count on the overview.",
+      "html": "<button class=\"ds-stat\"><b>8,684</b><span>Facts</span></button>",
+      "css": ".ds-stat{display:flex;flex-direction:column;width:200px;text-align:left;font-family:var(--font);background:var(--panel,#171717);color:var(--fg,#ededed);border:1px solid var(--border,#262626);border-radius:8px;padding:12px 14px;cursor:pointer}.ds-stat b{font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}.ds-stat span{font-size:13px;color:var(--muted,#a3a3a3)}.ds-stat:hover{background:var(--panel-2,#1f1f1f);border-color:var(--border-2,#383838)}.ds-stat:focus-visible{outline:2px solid var(--accent,#3ecf8e);outline-offset:2px}"
+    },
+    {
+      "name": "Memory Row",
       "kind": "custom",
-      "refersTo": "source-quote",
-      "description": "A remembered sentence with its magnitude.",
-      "html": "<div class=\"ds-mem\"><i></i><div><p>The queue is Redis.</p><small>93% confidence</small></div></div>",
-      "css": ".ds-mem { display: grid; grid-template-columns: 30px 1fr; color: var(--fg); font: 16.5px/1.6 var(--font); } .ds-mem i { width: 12px; height: 12px; margin-top: 7px; border-radius: 50%; background: var(--star); } .ds-mem p { margin: 0; } .ds-mem small { color: var(--dim); font-size: 12.5px; }"
+      "description": "A remembered sentence with its state dot and metadata.",
+      "html": "<div class=\"ds-mem\"><i></i><div><div>Deploys go through the CI image.</div><small>92% confidence · /projects/demo · #6329</small></div></div>",
+      "css": ".ds-mem{display:grid;grid-template-columns:22px minmax(0,1fr);font-family:var(--font);color:var(--fg,#ededed);font-size:15px;line-height:1.55;padding:11px 8px;border-bottom:1px solid var(--border,#262626)}.ds-mem i{width:8px;height:8px;border-radius:50%;background:var(--accent,#3ecf8e);margin:8px 0 0 2px}.ds-mem small{display:block;margin-top:3px;font-size:12.5px;color:var(--dim,#999)}.ds-mem:hover{background:var(--hover,rgba(255,255,255,.045))}"
+    },
+    {
+      "name": "Source Card",
+      "kind": "card",
+      "refersTo": "source-card",
+      "description": "An episode behind a fact.",
+      "html": "<button class=\"ds-src\">We agreed to deploy only from CI.<small>#1204</small></button>",
+      "css": ".ds-src{display:block;width:320px;text-align:left;font-family:var(--font);font-size:14px;line-height:1.55;background:var(--panel,#171717);color:var(--fg,#ededed);border:1px solid var(--border,#262626);border-radius:8px;padding:11px 13px;cursor:pointer}.ds-src small{display:block;margin-top:6px;font:12px var(--mono,monospace);color:var(--dim,#999)}.ds-src:hover{border-color:var(--border-2,#383838);background:var(--panel-2,#1f1f1f)}.ds-src:focus-visible{outline:2px solid var(--accent,#3ecf8e);outline-offset:2px}"
+    },
+    {
+      "name": "Tag Chip",
+      "kind": "chip",
+      "refersTo": "tag-chip",
+      "description": "Filter or label.",
+      "html": "<button class=\"ds-chip\">deploy <em>12</em></button>",
+      "css": ".ds-chip{display:inline-flex;gap:6px;align-items:center;font-family:var(--font);font-size:12.5px;background:none;color:var(--muted,#a3a3a3);border:1px solid var(--border,#262626);border-radius:999px;padding:2px 9px;cursor:pointer}.ds-chip em{font-style:normal;font-size:11px;color:var(--dim,#999)}.ds-chip:hover{color:var(--fg,#ededed);border-color:var(--border-2,#383838)}.ds-chip:focus-visible{outline:2px solid var(--accent,#3ecf8e);outline-offset:2px}"
     }
   ],
   "narrative": {
-    "northStar": "The Night Atlas",
-    "overview": "Memories are points of different magnitude on a deep sky; their sources are lines. The person is reading and checking, often next to code, so remembered text is the loudest thing on the screen and everything around it steps back. Dark is the starting point; the light theme is the same chart printed by day.",
+    "northStar": "The Quiet Instrument",
+    "overview": "The category standard for developer tools, played straight at Linear and Vercel craft level: a quiet, dense, dark dashboard. The person is checking what an agent remembers, often next to code, so the remembered text and its provenance carry the screen and the chrome stays neutral. Dark is the base; the light theme is the same system on white.\n\nThemed visual worlds and hidden navigation are rejected.",
     "keyCharacteristics": [
-      "Five areas on the left; the pages of the current area sit under the page title.",
-      "Lists of memories are reading lists, not grids.",
-      "Opening one memory turns the others down and shows its sources beside it.",
-      "No card chrome: space and weight separate things.",
-      "System fonts only, nothing loaded from outside."
+      "Neutral near-black surfaces separated by hairlines and small tonal steps.",
+      "One green, for position, the main action and the fact dot.",
+      "Every daily page is its own entry in the sidebar; nothing is hidden behind a theme or a metaphor.",
+      "Memories are list rows with hairlines; only counts and sources get a box.",
+      "System type, sentence case, nothing loaded from outside."
     ],
     "rules": [
       {
-        "name": "The Rare Gold Rule",
-        "body": "Gold marks position, action or confidence. If it decorates, it is wrong.",
+        "name": "The One Green Rule",
+        "body": "Green marks where you are, what to do next, or what the system holds as true. If it only decorates, remove it.",
         "section": "colors"
       },
       {
         "name": "The Mark And Word Rule",
-        "body": "State is never colour alone and never a filled pill.",
+        "body": "State is a coloured dot followed by a word, never colour alone and never a filled pill.",
         "section": "colors"
       },
       {
         "name": "The Contrast Rule",
-        "body": "Every text colour holds 4.5 : 1 on every ground and panel in both themes (lowest computed: `dim` on `panel-3`, 4.6 dark).",
+        "body": "Text holds 4.5:1 on every ground and panel in both themes.",
         "section": "colors"
       },
       {
@@ -733,22 +804,34 @@
         "section": "typography"
       },
       {
-        "name": "The Verbatim Rule",
-        "body": "A stored memory is plain pre-wrapped text. Markdown rendering is only for generated text.",
+        "name": "The Sentence Case Rule",
+        "body": "Headings and labels are sentence case, with no eyebrow above a heading.",
         "section": "typography"
+      },
+      {
+        "name": "The Verbatim Rule",
+        "body": "A stored memory is plain pre-wrapped text. Markdown rendering is for generated text only.",
+        "section": "typography"
+      },
+      {
+        "name": "The Floating Only Rule",
+        "body": "If it does not sit above other content, it has no shadow.",
+        "section": "elevation"
       }
     ],
     "dos": [
       "Do show where a claim came from next to the claim.",
-      "Do keep one grid and one large element per screen.",
+      "Do separate rows and sections with space and `border` hairlines.",
       "Do make forget and retract look different from purge.",
-      "Do check 4.5 : 1 in both themes."
+      "Do use `field` for the edge of anything a person types into.",
+      "Do check contrast in both themes."
     ],
     "donts": [
-      "Don't wrap list rows or sections in cards.",
-      "Don't add pills, gradients, blur or uppercase labels.",
-      "Don't load anything from another server.",
-      "Don't spend gold on decoration."
+      "Don't wrap list rows or sections in cards; boxes are for stat tiles, source cards and floating surfaces.",
+      "Don't express state as a filled or tinted pill.",
+      "Don't add decorative gradients, blur or shadows on surfaces at rest.",
+      "Don't set uppercase tracked labels.",
+      "Don't load fonts, scripts or images from another server."
     ]
   }
 }

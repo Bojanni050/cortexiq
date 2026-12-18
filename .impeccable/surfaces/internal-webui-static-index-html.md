@@ -7,24 +7,22 @@ related_targets: ["internal/webui/static/app.css","internal/webui/static/app.js"
 
 ## Scope
 
-The embedded dashboard (`internal/webui/static`). Mode: Operate. Redesign with regrouped navigation; every function stays, as do the name, the brain mark, English UI copy and no external requests.
+The embedded dashboard (`internal/webui/static`). Mode: Operate. Redesign 18 December 2026, replacing the star atlas. Every function stays, as do the name, the brain mark, English UI copy, no external requests, three columns and dark as the base.
 
 ## Audience and job
 
-One developer reading what an agent memory holds, next to code, mostly in the dark theme. Most used: Facts and Episodes, Recall and Reflect, Graph and Timeline. Complaints with the old UI: everything equally heavy, too much menu, no character.
+One developer reading what an agent memory holds. Complaints with the star atlas: look, navigation, overview.
 
 ## Direction contract
 
-Recorded after the first build pass, from the direction approved on the decision page.
+THESIS: The category standard played straight at Linear and Vercel craft level: a quiet, dense, dark dashboard. Refuses themed worlds and hidden navigation.
 
-THESIS: A star atlas, night edition: memories are points of different magnitude, their sources are lines. Refuses the boxed, tinted admin table with a long sidebar.
+OWN-WORLD: Neutral near-black, hairline borders, one green accent for position, primary action and fact dots; light theme on white. System type, sentence case, stat tiles, list rows with hairlines, bordered source cards.
 
-OWN-WORLD: Deep blue night, warm star-gold accent, teal source lines; a light theme as the printed chart. Confidence is a dot's size, an episode an open ring, a retired fact a dashed ring. State is a dot and a word. System type, sentence case, no pills, no card chrome.
+STORY: See what waits; scan memories; open one; see where it came from and correct it.
 
-STORY: Read what is remembered; open one thing; see where it came from.
+FIRST VIEWPORT: 220px sidebar with every daily page as its own entry (Overview, Facts, Episodes, Recall, Reflect, Graph, Timeline, Review with count, System); content with title, stat tiles and list; detail column right.
 
-FIRST VIEWPORT: Five areas left, a reading list of memories in the middle under one large page title and its sibling pages, the opened memory large on the right with its sources on one line.
-
-FORM: Star atlas, position 3 of 7, seed:7b4db019dc92558b. Signature interaction: opening a memory dims the rest and draws its source line.
+FORM: canon, chosen by the user ("de categoriestandaard"), references Linear and Vercel. seed: none (pinned)
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

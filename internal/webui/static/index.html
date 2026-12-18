@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CortexIQ Dashboard</title>
 <link rel="icon" type="image/png" href="/ui/brand/mark-96.png">
-<meta name="theme-color" content="#101a33" id="meta-theme">
+<meta name="theme-color" content="#111111" id="meta-theme">
 <script>
 try { const t = localStorage.getItem('cq.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 try { if (localStorage.getItem('cq.ctx') === 'closed') document.documentElement.classList.add('ctx-collapsed'); } catch (e) {}
@@ -66,10 +66,10 @@ try { if (localStorage.getItem('cq.ctx') === 'closed') document.documentElement.
     <div class="ctx-head">
       <h2 id="ctx-title" tabindex="-1">Nothing selected</h2>
       <span class="ctx-step" id="ctx-step" hidden>
-        <button type="button" class="icon-btn" id="ctx-prev" onclick="stepRow(-1)" aria-label="Previous row" title="Previous row (K)">‹</button>
-        <button type="button" class="icon-btn" id="ctx-next" onclick="stepRow(1)" aria-label="Next row" title="Next row (J)">›</button>
+        <button type="button" class="icon-btn" id="ctx-prev" onclick="stepRow(-1)" aria-label="Previous row" title="Previous row (K)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button type="button" class="icon-btn" id="ctx-next" onclick="stepRow(1)" aria-label="Next row" title="Next row (J)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       </span>
-      <button class="icon-btn" onclick="hideCtx()" aria-label="Hide context column">×</button>
+      <button class="icon-btn" onclick="hideCtx()" aria-label="Hide context column"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="ctx-body" id="ctx-body"></div>
   </aside>

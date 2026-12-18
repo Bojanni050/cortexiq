@@ -257,9 +257,11 @@ li small { display: block; color: GrayText; }
 label { display: block; margin-bottom: .25rem; }
 input[type=text], select, button { font: inherit; box-sizing: border-box; padding: .5rem .75rem; border-radius: .5rem; min-height: 2.75rem; }
 input[type=text], select { border: 1px solid GrayText; }
-button { border: 0; background: #2f4fd1; color: #fff; cursor: pointer; }
+button { border: 0; background: #087443; color: #fff; cursor: pointer; }
 button.quiet { background: transparent; color: inherit; border: 1px solid GrayText; }
 button.danger { background: #b3261e; }
+@media (prefers-color-scheme: dark) { button { background: #3ecf8e; color: #05231a; } button.danger { color: #fff; } button.quiet { background: transparent; color: inherit; } }
+@media (prefers-color-scheme: dark) { body { background: #111111; color: #ededed; } }
 summary { cursor: pointer; min-height: 2.75rem; }
 .row { align-items: flex-end; }
 .check { display: flex; gap: .5rem; align-items: center; min-height: 2.75rem; }

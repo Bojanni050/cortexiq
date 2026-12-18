@@ -46,6 +46,7 @@ Agent memory you can audit. Facts point back to the episodes they came from; a w
 
 - The name CortexIQ and the existing brain mark (`internal/webui/static/brand/`).
 - The dashboard and the documentation are in English. The public website is in Dutch and English.
+- The dashboard follows the category standard for developer tools, executed to the craft of Linear and Vercel. Chosen over themed visual worlds (18 December 2026).
 
 ## Evidence on Hand
 

@@ -319,7 +319,8 @@ h1 { font-size: 1.4rem; margin: 0 0 1rem; }
 label { display: block; margin-bottom: .25rem; }
 input[type=email], button { font: inherit; width: 100%; box-sizing: border-box; padding: .6rem .75rem; border-radius: .5rem; }
 input[type=email] { border: 1px solid GrayText; margin-bottom: .75rem; }
-button { border: 0; background: #2f4fd1; color: #fff; cursor: pointer; }
+button { border: 0; background: #087443; color: #fff; cursor: pointer; }
+@media (prefers-color-scheme: dark) { body { background: #111111; color: #ededed; } button { background: #3ecf8e; color: #05231a; } }
 </style>
 </head>
 <body>

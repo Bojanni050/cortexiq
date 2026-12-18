@@ -73,13 +73,32 @@ function tabGroup(id) {
 // Coming back to an area lands on the page you left there.
 const areaTab = {};
 const nav = document.getElementById('nav');
-NAV_GROUPS.forEach(([group, icon, ids]) => {
-  const b = document.createElement('button');
-  b.dataset.area = group;
-  b.title = group;
-  b.innerHTML = svg(icon) + `<span>${group}</span>`;
-  b.onclick = () => goTab(areaTab[group] || ids[0]);
-  nav.appendChild(b);
+// The sidebar names every daily page. Review and System hold many pages each,
+// so they are one entry with their pages as tabs under the title.
+const RAIL = [
+  ['', ['overview']],
+  ['Memory', ['facts', 'episodes']],
+  ['Ask', ['recall', 'reflect']],
+  ['Explore', ['graph', 'timeline']],
+  ['Manage', ['Review', 'System']],
+];
+RAIL.forEach(([head, entries]) => {
+  if (head) {
+    const h = document.createElement('div');
+    h.className = 'nav-head';
+    h.textContent = head;
+    nav.appendChild(h);
+  }
+  entries.forEach(id => {
+    const area = NAV_GROUPS.find(x => x[0] === id);
+    const label = area ? id : tabs.find(x => x[0] === id)[1];
+    const b = document.createElement('button');
+    if (area) b.dataset.area = id; else b.dataset.tab = id;
+    b.title = label;
+    b.innerHTML = svg(area ? area[1] : id) + `<span>${label}</span>` + (id === 'Review' ? '<span class="n" hidden></span>' : '');
+    b.onclick = () => goTab(area ? areaTab[id] || area[2][0] : id);
+    nav.appendChild(b);
+  });
 });
 // The first page of each Review group carries the group's name.
 const SUB_HEADS = { contradictions: 'To decide', failures: 'Learned', hypolog: 'Logs' };
@@ -110,17 +129,23 @@ async function paintCounts() {
       n.textContent = counts[id].toLocaleString();
       n.title = counts[id] + ' waiting for you';
     }
+    const sum = Object.values(counts).reduce((a, b) => a + b, 0);
+    const rail = nav.querySelector('[data-area="Review"] .n');
+    rail.hidden = !sum;
+    rail.textContent = sum.toLocaleString();
+    rail.title = sum + ' waiting for you';
   } catch (e) {}
 }
 function paintNav() {
   const group = tabGroup(state.tab);
   areaTab[group] = state.tab;
   nav.querySelectorAll('button').forEach(b => {
-    const on = b.dataset.area === group;
+    const on = b.dataset.area ? b.dataset.area === group : b.dataset.tab === state.tab;
     b.classList.toggle('active', on);
-    if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    if (on) b.setAttribute('aria-current', b.dataset.area ? 'true' : 'page'); else b.removeAttribute('aria-current');
   });
   const sub = document.getElementById('subnav');
+  sub.hidden = group !== 'Review' && group !== 'System';
   if (sub.dataset.area !== group) {
     sub.dataset.area = group;
     sub.innerHTML = NAV_GROUPS.find(x => x[0] === group)[2].map(id => {
@@ -129,7 +154,7 @@ function paintNav() {
       return head + `<button data-tab="${id}" onclick="goTab('${id}')">${t[1]}<span class="n" hidden></span></button>`;
     }).join('');
   }
-  if (group === 'Review') paintCounts();
+  paintCounts();
   sub.querySelectorAll('button').forEach(b => {
     const on = b.dataset.tab === state.tab;
     b.classList.toggle('active', on);
@@ -391,8 +416,8 @@ function paintTab(tab) {
   const pager = (hasPrev || hasNext || term) ? `<div class="pager">
       <span>${counts}${onPage}</span>
       <span class="pages">
-        <button onclick="goPage('${tab}', -1)"${hasPrev ? '' : ' disabled'}>‹ Prev</button>
-        <button onclick="goPage('${tab}', 1)"${hasNext ? '' : ' disabled'}>Next ›</button>
+        <button onclick="goPage('${tab}', -1)"${hasPrev ? '' : ' disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Prev</button>
+        <button onclick="goPage('${tab}', 1)"${hasNext ? '' : ' disabled'}>Next<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       </span>
     </div>` : '';
   let host = document.getElementById('list-' + tab);
@@ -490,13 +515,13 @@ function tagOptionsHTML() {
 function tagBarInner() {
   const n = state.tags.length;
   const label = n === 0 ? 'Tags' : n === 1 ? esc(state.tags[0]) : `${n} tags`;
-  const clear = n ? `<button class="tagchip" onclick="clearTags()">clear</button><span class="muted">${n > 1 ? 'all of these tags' : 'this tag'}</span>` : '';
+  const clear = n ? `<button class="tagchip" onclick="clearTags()">Clear</button><span class="muted">${n > 1 ? 'all of these tags' : 'this tag'}</span>` : '';
   return `<div class="tagpick${state.tagPanel ? ' open' : ''}">
       <button class="tagpick-btn${n ? ' on' : ''}" onclick="toggleTagPanel()" aria-expanded="${state.tagPanel ? 'true' : 'false'}" title="Filter by tag">${label}<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="tagpick-panel">
         <div class="tagpick-find"><input id="tagfind" placeholder="Find a tag…" value="${esc(state.tagQuery || '')}" oninput="setTagQuery(this.value)" onkeydown="if(event.key==='Escape'){event.target.value='';setTagQuery('')}"></div>
         <div class="tagpick-list">${tagOptionsHTML()}</div>
-        <div class="tagpick-foot"><span>f = facts · e = episodes</span><button class="tagreport" onclick="tagsReport()" title="Count tags over a period instead of filtering by them">counts by period</button></div>
+        <div class="tagpick-foot"><span>f = facts · e = episodes</span><button class="tagreport" onclick="tagsReport()" title="Count tags over a period instead of filtering by them">Counts by period</button></div>
       </div>
     </div>${clear}`;
 }
@@ -619,12 +644,12 @@ async function tagsReport(since) {
       <button class="tagchip" onclick="tagsReport(daysAgo(7))">7 days</button>
       <button class="tagchip" onclick="tagsReport(daysAgo(30))">30 days</button>
       <button class="tagchip" onclick="tagsReport(daysAgo(90))">90 days</button>
-      <button class="tagchip" onclick="tagsReport(monthStart())">this month</button>
-      <button class="tagchip${since ? '' : ' on'}" onclick="tagsReport('')">all time</button>
+      <button class="tagchip" onclick="tagsReport(monthStart())">This month</button>
+      <button class="tagchip${since ? '' : ' on'}" onclick="tagsReport('')">All time</button>
     </div>
     <div class="tablewrap"><table><thead><tr><th>Tag</th><th>Facts</th><th>Episodes</th><th>Total</th></tr></thead><tbody>${body}</tbody></table></div>
     <p class="muted" style="margin:12px 0 0;font-size:12px">One memory can carry several tags, so this table does not add up to a unique memory count.</p>
-    ${trend.length ? `<h4 style="margin:18px 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">Trend · last ${months} month${months === 1 ? '' : 's'}</h4><div class="tablewrap">${tagTrendChart(trend)}</div>
+    ${trend.length ? `<h4 style="margin:18px 0 6px;font-size:13px;color:var(--muted)">Trend · last ${months} month${months === 1 ? '' : 's'}</h4><div class="tablewrap">${tagTrendChart(trend)}</div>
     <p class="muted" style="margin:6px 0 0;font-size:12px">Hover a bar for that month's facts and episodes.</p>` : ''}
     <div class="actions"><button onclick="dlgClose()">Close</button></div>`;
   d.style.maxWidth = '560px';
@@ -670,7 +695,7 @@ function applyTheme(t) {
   const b = document.getElementById('theme-toggle');
   if (b) b.innerHTML = (t === 'light' ? ICON_MOON : ICON_SUN) + `<span class="theme-name">${t === 'light' ? 'Light' : 'Dark'}</span>`;
   const meta = document.getElementById('meta-theme');
-  if (meta) meta.setAttribute('content', t === 'light' ? '#f5f7fc' : '#101a33');
+  if (meta) meta.setAttribute('content', t === 'light' ? '#ffffff' : '#111111');
   if (state.tab === 'graph' && state.cy) renderGraph();
 }
 function toggleTheme() {
@@ -1003,7 +1028,7 @@ function pctCompact(v) {
 function magnitude(f) {
   const n = Math.max(0, Math.min(1, Number(f.confidence) || 0));
   const gone = f.valid_until && new Date(f.valid_until) < Date.now();
-  return `<i class="mag${gone ? ' gone' : ''}" style="--m:${Math.round(5 + n * 9)}px" aria-hidden="true"></i>`;
+  return `<i class="mag${gone ? ' gone' : n < 0.5 ? ' low' : ''}" aria-hidden="true"></i>`;
 }
 function sourceLine(items) { return `<div class="srcline">${items}</div>`; }
 
@@ -1315,18 +1340,26 @@ async function renderOverview() {
   const conTotal = cons.total ?? cons.items.length, hypoTotal = hypos.total ?? hypos.items.length;
   const needs = needsGroup('Contradictions', conTotal, 'contradictions', cons.items.map(c => needsRow(
       `<b>${esc(c.entity)}</b> <span class="muted">${esc(c.property)}</span><div>${needsSide(c.old_value, c.old_fact_id, c.old_fact_content)} → ${needsSide(c.new_value, c.new_fact_id, c.new_fact_content)}</div>`,
-      `<button onclick="conResolve(${c.id})">resolve</button>`)))
+      `<button onclick="conResolve(${c.id})">Resolve</button>`)))
     + needsGroup('Hypotheses to confirm', hypoTotal, 'hypotheses', hypos.items.map(h => needsRow(
       `${esc(h.content)}${h.verification_plan ? `<div class="muted">${esc(h.verification_plan)}</div>` : ''}`,
-      `<button data-text="${esc(h.content)}" onclick="hypoConfirm(${h.id}, this.dataset.text)">confirm</button> <button onclick="hypoReject(${h.id})">reject</button>`)))
+      `<button data-text="${esc(h.content)}" onclick="hypoConfirm(${h.id}, this.dataset.text)">Confirm</button> <button onclick="hypoReject(${h.id})">Reject</button>`)))
     + needsGroup('Goals that look finished', done.length, 'goals', done.slice(0, NEEDS).map(g => needsRow(
       `${esc(g.content)}${g.latest_event.note ? `<div class="muted">${esc(g.latest_event.note)}</div>` : ''}`,
-      `<button data-text="${esc(g.content)}" onclick="goalComplete(${g.id}, this.dataset.text)">complete</button>`)));
+      `<button data-text="${esc(g.content)}" onclick="goalComplete(${g.id}, this.dataset.text)">Complete</button>`)));
   const pending = backlog.pending_episodes || 0;
   const backlogLine = `Last consolidation <b>${ago(backlog.last_run)}</b> · ` + (pending
     ? `<b>${pending}</b> episode${pending === 1 ? '' : 's'} waiting for extraction`
     : 'all episodes consolidated');
   document.getElementById('content').innerHTML = `
+    <div class="stats">
+      ${stat(num(facts), 'Facts', 'facts')}
+      ${stat(num(episodes), 'Episodes', 'episodes')}
+      ${stat(num(mental), 'Mental models', 'mental')}
+      ${stat(num(goals.total ?? goals.items.length), 'Active goals', 'goals')}
+      ${stat(num(testingNow), 'Hypotheses in testing', 'hypotheses')}
+      ${stat(num(fails), 'Failures', 'failures')}
+    </div>
     <div class="card needs">
       <h2>Needs you</h2>
       ${needs || '<p class="muted">Nothing is waiting for you. Open contradictions, hypotheses ready to confirm and goals that look finished show up here.</p>'}
@@ -1335,14 +1368,6 @@ async function renderOverview() {
       <span class="pulse-dot${pending ? ' busy' : ''}"></span>
       <span>${backlogLine}</span>
       <button class="ctx-link" onclick="goTab('runs')">View runs</button>
-    </div>
-    <div class="stats">
-      ${stat(num(facts), 'Facts', 'facts')}
-      ${stat(num(episodes), 'Episodes', 'episodes')}
-      ${stat(num(mental), 'Mental models', 'mental')}
-      ${stat(num(goals.total ?? goals.items.length), 'Active goals', 'goals')}
-      ${stat(num(testingNow), 'Hypotheses in testing', 'hypotheses')}
-      ${stat(num(fails), 'Failures', 'failures')}
     </div>
     <div class="card reading">
       <div class="card-head">
@@ -1535,7 +1560,7 @@ async function renderEpisodes() {
     fields: ['id', 'content', 'tags'],
     row: e => `<tr class="rowlink" onclick="pickEpisode(${e.id}, this)">
       <td class="wrap">${selectBox('episodes', e.id)}<div class="mem"><i class="mag raw" aria-hidden="true"></i><div><div class="mem-text">${esc(e.content)}</div><div class="mem-meta"><span>${ts(e.occurred_at)}</span>${state.ns === '/' ? `<span>${esc(nsSlug(e.namespace_id))}</span>` : ''}<span class="mono">#${e.id}</span></div></div></div></td>
-      <td class="row-actions"><button onclick="event.stopPropagation();retractDialog('episodes', ${e.id})">retract</button><button class="danger" onclick="event.stopPropagation();purge('episodes', ${e.id})">purge</button></td>
+      <td class="row-actions"><button onclick="event.stopPropagation();retractDialog('episodes', ${e.id})">Retract</button><button class="danger" onclick="event.stopPropagation();purge('episodes', ${e.id})">Purge</button></td>
     </tr>`,
   });
 }
@@ -1559,7 +1584,7 @@ async function renderFacts() {
     fields: ['id', 'content', 'entity', 'property', 'value', 'tags'],
     row: f => `<tr class="rowlink" onclick="pickFact(${f.id}, this)">
       <td class="wrap">${selectBox('facts', f.id)}${factLine(f, structured(f))}</td>
-      <td class="row-actions"><button onclick="event.stopPropagation();retractDialog('facts', ${f.id})">retract</button><button class="danger" onclick="event.stopPropagation();purge('facts', ${f.id})">purge</button></td>
+      <td class="row-actions"><button onclick="event.stopPropagation();retractDialog('facts', ${f.id})">Retract</button><button class="danger" onclick="event.stopPropagation();purge('facts', ${f.id})">Purge</button></td>
     </tr>`,
   });
 }
@@ -1606,9 +1631,9 @@ async function renderGoals() {
     row: (g, L) => `<tr class="rowlink" onclick="pickRow('goals', ${g.id}, this)">
         <td class="wrap">${goal(g, L)}</td>
         <td class="row-actions">
-          <button onclick="event.stopPropagation();goalComplete(${g.id})">complete</button>
-          <button onclick="event.stopPropagation();goalAbandon(${g.id})">abandon</button>
-          <button class="danger" onclick="event.stopPropagation();del('goals', ${g.id})">delete</button>
+          <button onclick="event.stopPropagation();goalComplete(${g.id})">Complete</button>
+          <button onclick="event.stopPropagation();goalAbandon(${g.id})">Abandon</button>
+          <button class="danger" onclick="event.stopPropagation();del('goals', ${g.id})">Delete</button>
         </td>
       </tr>`,
     railTitle: g => 'Goal #' + g.id,
@@ -1767,9 +1792,9 @@ async function renderMentalModels() {
       <td class="wrap nm"><span class="mono">#${m.id}</span> <b>${esc(m.name)}</b></td>
       <td class="wrap" style="max-width:640px">${mmContent(m)}</td>
       <td class="row-actions">
-        <button onclick="event.stopPropagation();mmView(${m.id})">view</button>
-        <button onclick="event.stopPropagation();mmRefresh(${m.id})">refresh</button>
-        <button class="danger" onclick="event.stopPropagation();del('mental-models', ${m.id})">delete</button>
+        <button onclick="event.stopPropagation();mmView(${m.id})">View</button>
+        <button onclick="event.stopPropagation();mmRefresh(${m.id})">Refresh</button>
+        <button class="danger" onclick="event.stopPropagation();del('mental-models', ${m.id})">Delete</button>
       </td>
     </tr>`,
     railTitle: m => m.name,
@@ -2038,10 +2063,10 @@ async function renderHypotheses() {
     row: h => `<tr class="rowlink" onclick="pickRow('hypotheses', ${h.id}, this)">
       <td class="wrap"><span class="mono">#${h.id}</span> ${esc(h.content)}${h.method === 'inferred' ? ' <span class="badge pending" title="Proposed by the consolidator itself.">inferred</span>' : ''}${h.counter_of ? ` <span class="muted">(counter of #${h.counter_of})</span>` : counterTag(h)}${h.status === 'lapsed' ? (h.manual_revival_only ? ' <span class="badge lapsed" title="New evidence already brought this back twice. Only the revive button does now.">lapsed, manual only</span>' : ' <span class="badge lapsed" title="No evidence for a while. Not rejected; new evidence brings it back.">lapsed</span>') : ''}${h.status === 'corroborated' ? ' <span class="badge corroborated" title="Strong support in the evidence, not confirmed yet.">corroborated</span>' : ''}${h.support_facts > 0 && h.support_episodes <= 1 ? ' <span class="badge pending" title="Only one conversation backs this belief so far.">single source</span>' : ''}</td>
       <td class="row-actions">
-        ${h.status === 'testing' || h.status === 'corroborated' ? `<button onclick="event.stopPropagation();hypoConfirm(${h.id})">confirm</button>` : ''}
-        ${h.status === 'confirmed' || h.status === 'rejected' ? '' : `<button onclick="event.stopPropagation();hypoReject(${h.id})">reject</button>`}
-        ${h.status === 'lapsed' ? `<button onclick="event.stopPropagation();hypoRevive(${h.id})">revive</button>` : ''}
-        <button class="danger" onclick="event.stopPropagation();del('hypotheses', ${h.id})">delete</button>
+        ${h.status === 'testing' || h.status === 'corroborated' ? `<button onclick="event.stopPropagation();hypoConfirm(${h.id})">Confirm</button>` : ''}
+        ${h.status === 'confirmed' || h.status === 'rejected' ? '' : `<button onclick="event.stopPropagation();hypoReject(${h.id})">Reject</button>`}
+        ${h.status === 'lapsed' ? `<button onclick="event.stopPropagation();hypoRevive(${h.id})">Revive</button>` : ''}
+        <button class="danger" onclick="event.stopPropagation();del('hypotheses', ${h.id})">Delete</button>
       </td>
     </tr>`,
     railTitle: h => 'Hypothesis #' + h.id,
@@ -2108,7 +2133,7 @@ async function renderContradictions() {
     row: c => `<tr class="rowlink" onclick="pickRow('contradictions', ${c.id}, this)">
       <td class="wrap"><b>${esc(c.entity)}</b> <span class="muted">${esc(c.property)}</span>
         <div class="muted">${esc(c.old_value)} → ${esc(c.new_value)}</div></td>
-      <td class="row-actions">${c.resolved ? `<button onclick="event.stopPropagation();conUnresolve(${c.id})">reopen</button>` : `<button onclick="event.stopPropagation();conResolve(${c.id})">resolve</button>`}</td>
+      <td class="row-actions">${c.resolved ? `<button onclick="event.stopPropagation();conUnresolve(${c.id})">Reopen</button>` : `<button onclick="event.stopPropagation();conResolve(${c.id})">Resolve</button>`}</td>
     </tr>`,
     railTitle: c => 'Contradiction #' + c.id,
     rail: c => `
@@ -2174,7 +2199,7 @@ async function renderFailures() {
     row: f => `<tr class="rowlink" onclick="pickRow('failures', ${f.id}, this)">
         <td class="wrap"><span class="mono">#${f.id}</span> ${esc(f.content)}
           <div class="muted"><b>Lesson:</b> ${esc(f.lesson)}</div></td>
-        <td class="row-actions"><button class="danger" onclick="event.stopPropagation();del('failures', ${f.id})">delete</button></td>
+        <td class="row-actions"><button class="danger" onclick="event.stopPropagation();del('failures', ${f.id})">Delete</button></td>
       </tr>`,
     railTitle: f => 'Failure #' + f.id,
     rail: f => `
@@ -2275,7 +2300,7 @@ async function renderNamespaces() {
     row: n => `<tr class="rowlink" onclick="pickRow('namespaces', ${n.id}, this)">
         <td class="nsname" style="--depth:${depth(n)}"><b>${esc(n.name || n.slug)}</b><div class="mono">${esc(n.slug)}</div></td>
         <td class="wrap"><span class="muted">${esc(n.description)}</span></td>
-        <td class="row-actions"><button onclick="event.stopPropagation();nsConfigDialog('${encodeURIComponent(n.slug)}')">config</button></td>
+        <td class="row-actions"><button onclick="event.stopPropagation();nsConfigDialog('${encodeURIComponent(n.slug)}')">Config</button></td>
       </tr>`,
     railTitle: n => n.slug,
     rail: n => `
@@ -2461,7 +2486,7 @@ async function nsConfigDialog(encSlug) {
     const own = Object.prototype.hasOwnProperty.call(cfg.overrides, key);
     const eff = fmt(cfg.effective[key]);
     const value = own ? esc(fmt(cfg.overrides[key])) : '';
-    const reset = own ? `<button onclick="nsConfigUnset('${encodeURIComponent(slug)}', '${esc(key)}')">reset</button>` : '';
+    const reset = own ? `<button onclick="nsConfigUnset('${encodeURIComponent(slug)}', '${esc(key)}')">Reset</button>` : '';
     const name = `<b>${esc(label)}</b><div class="mono">${esc(key)}</div>`;
     // Free text needs the full width. What applies here is in the field itself:
     // as the value when set here, as the placeholder when inherited.
@@ -3054,7 +3079,7 @@ async function renderPatterns() {
         <td class="wrap"><span class="mono">#${p.id}</span> ${esc(p.content)}</td>
         <td class="mono">${score(p.confidence)}</td>
         <td class="mono">${score(p.coherence_score)}</td>
-        <td class="row-actions"><button class="danger" onclick="event.stopPropagation();del('patterns', ${p.id})">delete</button></td>
+        <td class="row-actions"><button class="danger" onclick="event.stopPropagation();del('patterns', ${p.id})">Delete</button></td>
       </tr>`,
     railTitle: p => 'Pattern #' + p.id,
     rail: p => `
@@ -3360,10 +3385,10 @@ function graphElements(data) {
 
 function graphStyle() {
   const light = document.documentElement.dataset.theme === 'light';
-  const ink = light ? '#131b33' : '#e8ecf6';
-  const halo = light ? '#e9edf7' : '#0c1429';
-  const borderCol = light ? 'rgba(19,27,51,.22)' : 'rgba(232,236,246,.28)';
-  const selCol = light ? '#7d5200' : '#f0c46c';
+  const ink = light ? '#171717' : '#ededed';
+  const halo = light ? '#fafafa' : '#0a0a0a';
+  const borderCol = light ? 'rgba(23,23,23,.22)' : 'rgba(237,237,237,.28)';
+  const selCol = light ? '#087443' : '#3ecf8e';
   return [
   { selector: 'node', style: {
     'label': 'data(label)', 'background-color': 'data(color)', 'width': 'data(size)', 'height': 'data(size)',
@@ -3534,7 +3559,7 @@ function showNodePanel(node) {
   };
   const panel = document.getElementById('g-panel');
   panel.innerHTML = `
-    <button class="gx" onclick="closeGraphPanel()" aria-label="Close">×</button>
+    <button class="gx" onclick="closeGraphPanel()" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h4>${esc(d.label)}</h4>
     <div class="muted">${d.degree} relation${d.degree === 1 ? '' : 's'} · <span class="mono">${esc(nsSlug(d.ns))}</span></div>
     <div class="gactions"><button class="btn" onclick="graphFocus(${esc(JSON.stringify(d.label))})">Focus on this entity</button></div>
@@ -3557,7 +3582,7 @@ async function showEdgePanel(edge) {
   const d = edge.data();
   const panel = document.getElementById('g-panel');
   panel.innerHTML = `
-    <button class="gx" onclick="closeGraphPanel()" aria-label="Close">×</button>
+    <button class="gx" onclick="closeGraphPanel()" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h4><b>${esc(edge.source().data('label'))}</b> ${relPill(edge)} <b>${esc(edge.target().data('label'))}</b></h4>
     <div class="muted">${d.canonical ? 'Normalised type <b>' + esc(d.canonical) + '</b>' : 'Free-text relation (no normalised type)'}</div>
     <div class="gkv"><span>Stated</span><b>${d.count}×</b><span>Confidence</span>${pct(d.conf)}</div>
@@ -3692,8 +3717,8 @@ function drawTimeline() {
   nodes.forEach(el => { dots[Number(el.dataset.i)].el = el; });
   host.querySelectorAll('line[data-l]').forEach(el => { dots[Number(el.dataset.l)].link = el; });
   document.getElementById('t-head').innerHTML = `
-    <div class="tl-date"><button class="btn" onclick="tlStep(-1)" aria-label="Previous day">‹</button><b id="t-date"></b>
-      <button class="btn" onclick="tlStep(1)" aria-label="Next day">›</button><button class="btn" onclick="tlStep(9999)">Latest</button>
+    <div class="tl-date"><button class="btn" onclick="tlStep(-1)" aria-label="Previous day"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><b id="t-date"></b>
+      <button class="btn" onclick="tlStep(1)" aria-label="Next day"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><button class="btn" onclick="tlStep(9999)">Latest</button>
       <button class="btn" id="t-cmp" aria-pressed="false" onclick="tlToggleCompare()">Compare two dates</button>
       <span id="t-presets" hidden><button class="btn" onclick="tlPreset(7)">Past 7 days</button><button class="btn" onclick="tlPreset(30)">Past 30 days</button></span></div>
     <div class="tl-stats" id="t-stats"></div>`;
@@ -4347,7 +4372,7 @@ async function renderModelsCard() {
     // with no price or one priced here.
     const priceBtn = (p.purpose === 'embedding' || !p.model || p.price_source === 'catalogue')
       ? ''
-      : `<button data-model="${esc(p.model)}" onclick="priceDialog(this.dataset.model)">${p.price_source === 'manual' ? 'edit price' : 'set price'}</button>`;
+      : `<button data-model="${esc(p.model)}" onclick="priceDialog(this.dataset.model)">${p.price_source === 'manual' ? 'Edit price' : 'Set price'}</button>`;
     return `<tr><td><b>${esc(spec[1])}</b><div class="muted">${esc(spec[2])}</div></td>
       <td>${source}${env}</td><td>${model}${note}</td><td>${price}</td><td class="row-actions">${btn}${priceBtn}</td></tr>`;
   }).join('');
@@ -4359,12 +4384,12 @@ async function renderModelsCard() {
         ? '<span class="badge pending">catalogue wins</span><div class="muted">The provider publishes its own rate for this model.</div>'
         : '<span class="badge active">in use</span>'}</td>
       <td class="row-actions">
-        <button data-model="${esc(m.model)}" onclick="priceDialog(this.dataset.model)">edit</button>
-        <button data-model="${esc(m.model)}" onclick="priceDelete(this.dataset.model)">remove</button></td></tr>`);
+        <button data-model="${esc(m.model)}" onclick="priceDialog(this.dataset.model)">Edit</button>
+        <button data-model="${esc(m.model)}" onclick="priceDelete(this.dataset.model)">Remove</button></td></tr>`);
   const provRows = providers.map(p => `<tr><td><b>${esc(p.name)}</b><div class="muted mono">${esc(p.slug)}</div></td>
       <td class="mono wrap">${esc(p.base_url)}</td>
       <td>${p.key_hint ? `<span class="badge active">key ${esc(p.key_hint)}</span>` : '<span class="badge abandoned">no key</span>'}</td>
-      <td class="row-actions"><button onclick="providerTest('${p.slug}')">test</button><button onclick="providerForm('${p.slug}')">edit</button></td></tr>`).join('');
+      <td class="row-actions"><button onclick="providerTest('${p.slug}')">Test</button><button onclick="providerForm('${p.slug}')">Edit</button></td></tr>`).join('');
   const addButton = '<button class="primary" onclick="providerAdd()">Add provider</button>';
   el.innerHTML = `<div class="card">
       <h2>Models</h2>
