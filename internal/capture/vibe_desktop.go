@@ -319,7 +319,11 @@ func SweepVibeDesktop(ctx context.Context, o VibeDesktopSweepOptions) (stored, f
 				Log(o.Dir, "vibe-desktop fout=state: "+serr.Error())
 			}
 		}
-		if stored > 0 || failed > 0 {
+		if o.DryRun != nil {
+			if stored > 0 {
+				Log(o.Dir, fmt.Sprintf("vibe-desktop %s dry-run=%d", Slug(cwd), stored))
+			}
+		} else if stored > 0 || failed > 0 {
 			Log(o.Dir, fmt.Sprintf("vibe-desktop %s opgeslagen=%d mislukt=%d", Slug(cwd), stored, failed))
 		}
 	}
