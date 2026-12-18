@@ -10,16 +10,22 @@ import (
 )
 
 // writeVibeSession writes one desktop session store: meta.json plus chunks.
-func writeVibeSession(t *testing.T, root, session, projectDir string, chunks ...string) string {
+func writeVibeSession(t *testing.T, root, session, projectDir, kind string, chunks ...string) string {
 	t.Helper()
 	dir := filepath.Join(root, session)
 	if err := os.MkdirAll(filepath.Join(dir, "chunks"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	meta := map[string]any{
-		"session_id":      session,
-		"title":           "Test sessie",
-		"repository_root": projectDir,
+		"session_id": session,
+		"title":      "Test sessie",
+		"project":    map[string]any{"kind": kind},
+	}
+	if kind == "none" {
+		// Project-less sessions only have a scratch origin directory.
+		meta["origin_directory"] = projectDir
+	} else {
+		meta["repository_root"] = projectDir
 	}
 	mb, _ := json.Marshal(meta)
 	if err := os.WriteFile(filepath.Join(dir, "meta.json"), mb, 0o644); err != nil {
@@ -44,7 +50,7 @@ func TestParseVibeDesktopSession(t *testing.T) {
 	  {"id":"assistant-1","type":"message","role":"assistant","turnId":"turn-a","createdAt":1796789079000,"content":[{"type":"text","text":"CortexIQ is geheugen."}]},
 	  {"id":"user-2","type":"message","role":"user","turnId":"turn-b","createdAt":1796789080000,"content":[{"type":"text","text":"nog een vraag"}]}
 	]`
-	dir := writeVibeSession(t, root, "sess-1", "K:\\Projects\\adlytica", chunk)
+	dir := writeVibeSession(t, root, "sess-1", "K:\\Projects\\adlytica", "local", chunk)
 
 	meta, turns, skipped, err := ParseVibeDesktopSession(dir)
 	if err != nil {
@@ -116,7 +122,7 @@ func TestSweepVibeDesktop(t *testing.T) {
 	  {"id":"user-1","type":"message","role":"user","turnId":"turn-a","createdAt":1796789078451,"content":[{"type":"text","text":"vraag een"}]},
 	  {"id":"assistant-1","type":"message","role":"assistant","turnId":"turn-a","createdAt":1796789079000,"content":[{"type":"text","text":"antwoord een"}]}
 	]`
-	writeVibeSession(t, root, "sess-1", "K:\\Projects\\adlytica", chunk)
+	writeVibeSession(t, root, "sess-1", "K:\\Projects\\adlytica", "local", chunk)
 
 	poster := &fakePoster{}
 	opts := VibeDesktopSweepOptions{Dir: dir, Root: root, Poster: poster}
@@ -154,8 +160,8 @@ func TestSweepVibeDesktopNotAllowed(t *testing.T) {
 	  {"id":"user-1","type":"message","role":"user","turnId":"turn-a","createdAt":1796789078451,"content":[{"type":"text","text":"vraag"}]},
 	  {"id":"assistant-1","type":"message","role":"assistant","turnId":"turn-a","createdAt":1796789079000,"content":[{"type":"text","text":"antwoord"}]}
 	]`
-	// Project outside the allow list must not be captured.
-	writeVibeSession(t, root, "sess-2", "C:\\Users\\bojan\\.vibe\\scratch\\abc", chunk)
+	// A real project outside the allow list must not be captured.
+	writeVibeSession(t, root, "sess-2", "C:\\Users\\bojan\\OtherProject", "local", chunk)
 
 	poster := &fakePoster{}
 	stored, _, err := SweepVibeDesktop(context.Background(), VibeDesktopSweepOptions{Dir: dir, Root: root, Poster: poster})
@@ -164,5 +170,32 @@ func TestSweepVibeDesktopNotAllowed(t *testing.T) {
 	}
 	if stored != 0 || len(poster.posts) != 0 {
 		t.Errorf("niet-allowed project toch gecaptured: stored=%d posts=%d", stored, len(poster.posts))
+	}
+}
+
+func TestSweepVibeDesktopInbox(t *testing.T) {
+	root := t.TempDir()
+	dir := t.TempDir()
+	if err := SaveConfig(dir, Config{Enabled: true, Allow: []string{"K:/Projects/"}}); err != nil {
+		t.Fatal(err)
+	}
+	chunk := `[
+	  {"id":"user-1","type":"message","role":"user","turnId":"turn-a","createdAt":1796789078451,"content":[{"type":"text","text":"proberen 123"}]},
+	  {"id":"assistant-1","type":"message","role":"assistant","turnId":"turn-a","createdAt":1796789079000,"content":[{"type":"text","text":"antwoord"}]}
+	]`
+	// A project-less scratch session does not match the allow list but must
+	// still be captured, in the inbox namespace.
+	writeVibeSession(t, root, "sess-3", "C:\\Users\\bojan\\.vibe\\scratch\\abc", "none", chunk)
+
+	poster := &fakePoster{}
+	stored, failed, err := SweepVibeDesktop(context.Background(), VibeDesktopSweepOptions{Dir: dir, Root: root, Poster: poster})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored != 1 || failed != 0 {
+		t.Errorf("stored=%d failed=%d, want 1/0", stored, failed)
+	}
+	if len(poster.posts) != 1 || poster.posts[0].Namespace != inboxNamespace {
+		t.Errorf("posts = %+v, want one episode in %s", poster.posts, inboxNamespace)
 	}
 }

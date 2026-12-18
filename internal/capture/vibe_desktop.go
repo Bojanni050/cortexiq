@@ -36,6 +36,21 @@ type VibeDesktopMeta struct {
 	Environment     struct {
 		WorkingDirectory string `json:"working_directory"`
 	} `json:"environment"`
+	Project struct {
+		Kind string `json:"kind"`
+		ID   string `json:"id"`
+	} `json:"project"`
+}
+
+// inboxNamespace collects sessions that have no real project. The desktop
+// app runs those in a scratch directory (project.kind "none"), so there is
+// no project path to build a namespace from and the allow list cannot match
+// them. They are captured here instead of being dropped.
+const inboxNamespace = "/archief/vibe/inbox"
+
+// isScratch reports whether dir sits in the desktop app's scratch area.
+func isScratch(dir string) bool {
+	return strings.Contains(norm(dir), "/.vibe/scratch/")
 }
 
 // ProjectDir picks the real project path out of meta.json, preferring the
@@ -175,6 +190,10 @@ func ParseVibeDesktopSession(sessionDir string) (meta VibeDesktopMeta, turns []T
 // are left out, as in the Claude Code sweep.
 func BuildVibeDesktopEpisodes(turns []Turn, session, cwd string, cfg Config) []Episode {
 	project := Slug(cwd)
+	return buildVibeDesktopEpisodes(turns, session, project, "/archief/vibe/"+project, cfg)
+}
+
+func buildVibeDesktopEpisodes(turns []Turn, session, project, namespace string, cfg Config) []Episode {
 	skip := make([]string, 0, len(cfg.SkipTerms))
 	for _, t := range cfg.SkipTerms {
 		skip = append(skip, strings.ToLower(t))
@@ -208,7 +227,7 @@ func BuildVibeDesktopEpisodes(turns []Turn, session, cwd string, cfg Config) []E
 				label = fmt.Sprintf(" (deel %d/%d)", i+1, len(parts))
 			}
 			out = append(out, Episode{
-				Namespace:    "/archief/vibe/" + project,
+				Namespace:    namespace,
 				Content:      fmt.Sprintf("Vibe, project %s, %s%s\n\n%s", project, day, label, part),
 				ExternalKey:  fmt.Sprintf("vibe-desktop:%s:%s:%d", session, turn.ID, i),
 				ExternalRefs: []string{"session:" + session, "turn:" + turn.ID},
@@ -275,15 +294,24 @@ func SweepVibeDesktop(ctx context.Context, o VibeDesktopSweepOptions) (stored, f
 			Log(o.Dir, "vibe-desktop skip="+entry.Name()+" fout="+perr.Error())
 			continue
 		}
+		// Sessions without a real project live in the app's scratch directory
+		// and would never match the allow list; they go to the inbox namespace.
+		// Sessions with a project are captured only when that project is allowed.
 		cwd := meta.ProjectDir()
-		if cwd == "" || !Allowed(cwd, cfg) {
-			continue
+		project := "inbox"
+		namespace := inboxNamespace
+		if meta.Project.Kind != "none" && cwd != "" && !isScratch(cwd) {
+			if !Allowed(cwd, cfg) {
+				continue
+			}
+			project = Slug(cwd)
+			namespace = "/archief/vibe/" + project
 		}
 		session := meta.SessionID
 		if session == "" {
 			session = entry.Name()
 		}
-		episodes := BuildVibeDesktopEpisodes(turns, session, cwd, cfg)
+		episodes := buildVibeDesktopEpisodes(turns, session, project, namespace, cfg)
 		if len(episodes) == 0 {
 			continue
 		}
@@ -339,10 +367,10 @@ func SweepVibeDesktop(ctx context.Context, o VibeDesktopSweepOptions) (stored, f
 		}
 		if o.DryRun != nil {
 			if stored > 0 {
-				Log(o.Dir, fmt.Sprintf("vibe-desktop %s dry-run=%d", Slug(cwd), stored))
+				Log(o.Dir, fmt.Sprintf("vibe-desktop %s dry-run=%d", project, stored))
 			}
 		} else if stored > 0 || failed > 0 {
-			Log(o.Dir, fmt.Sprintf("vibe-desktop %s opgeslagen=%d mislukt=%d", Slug(cwd), stored, failed))
+			Log(o.Dir, fmt.Sprintf("vibe-desktop %s opgeslagen=%d mislukt=%d", project, stored, failed))
 		}
 	}
 	return stored, failed, nil
