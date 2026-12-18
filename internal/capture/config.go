@@ -17,6 +17,10 @@ type Config struct {
 	Since string `json:"since"`
 	// Allow lists project roots to capture; empty captures nothing.
 	Allow []string `json:"allow"`
+	// AllowAll captures every project, ignoring the Allow list. It is an
+	// explicit opt-in: the default stays inert so nothing is stored until
+	// someone chooses. Exclude and SkipTerms still apply.
+	AllowAll bool `json:"allowAll,omitempty"`
 	// Exclude lists path parts that veto an allowed project.
 	Exclude []string `json:"exclude"`
 	// SkipTerms drops a turn whose text contains one of them, case-insensitive.
