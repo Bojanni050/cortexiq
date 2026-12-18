@@ -16,11 +16,14 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-// hookRunCmd is the entry point Claude Code calls on Stop, PreCompact and
-// SessionStart. It never waits on the server: it starts the sweep as a separate
-// process and returns, and it always succeeds, so a memory problem can never
-// block or fail a turn.
-func hookRunCmd(_ context.Context, _ *cli.Command) error {
+// hookRunCmd is the entry point the agent client calls on a hook event. For
+// claude-code it starts a background transcript sweep; for vibe it dispatches
+// on the hook event name in the payload. Both always succeed, so a memory
+// problem can never block or fail a turn.
+func hookRunCmd(ctx context.Context, cmd *cli.Command) error {
+	if cmd != nil && cmd.String("client") == "vibe" {
+		return vibeHookRunCmd(ctx, cmd)
+	}
 	in, ok, perr := capture.ReadHookInput(os.Stdin)
 	if perr != nil {
 		// An unreadable payload means this hook never captures: leave a trace.
@@ -135,8 +138,11 @@ func hookSweepCmd(ctx context.Context, cmd *cli.Command) error {
 // hookInstallCmd and hookUninstallCmd edit the client's settings file.
 func hookInstallCmd(_ context.Context, cmd *cli.Command) error {
 	client := cmd.Args().First()
+	if client == "vibe" {
+		return hookInstallVibeCmd(cmd)
+	}
 	if client != "claude-code" {
-		return fmt.Errorf("unknown client %q (known: claude-code)", client)
+		return fmt.Errorf("unknown client %q (known: claude-code, vibe)", client)
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -185,8 +191,10 @@ func hookInstallCmd(_ context.Context, cmd *cli.Command) error {
 }
 
 func hookUninstallCmd(_ context.Context, cmd *cli.Command) error {
-	if c := cmd.Args().First(); c != "claude-code" {
-		return fmt.Errorf("unknown client %q (known: claude-code)", c)
+	if c := cmd.Args().First(); c == "vibe" {
+		return hookUninstallVibeCmd(cmd)
+	} else if c != "claude-code" {
+		return fmt.Errorf("unknown client %q (known: claude-code, vibe)", c)
 	}
 	path, err := claudeSettingsPath(cmd.String("settings"))
 	if err != nil {
