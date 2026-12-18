@@ -921,3 +921,9 @@
 - **Aanleiding**: Het dashboard-redesign moest als nieuwe release uit.
 - **Wijziging**: Release `v0.1.146` (`5584b4d`) gepubliceerd; `docs/STATUS.md` bijgewerkt. Geen migratie.
 - **Verificatie**: CI en Release-workflow groen. Nog niet uitgerold: productie draait `v0.1.145`.
+
+## 2026-12-18 (Hypothesecontract v2: vier correcties)
+
+- Findings: Een tweede controle van `docs/hypothesis-contract/HYPOTHESIS-CONTRACT.md` tegen de code vond vier onjuistheden: `supersede()` is een handeling van een mens en geen consolidatie; `external_key` bestaat alleen op `episodes`; Gaia's refine gaat alleen vanuit `corroborated` buiten de tabel om; de README noemde de benchmark verplaatst terwijl dat niet zo was.
+- Conclusions: Tekst gelijkgetrokken met de code; het contract blijft een concept tot D10 en D12 besloten zijn.
+- Actions: contract en README in beide repo's aangepast, benchmark verplaatst naar `docs/memory-benchmark/`, twee ankers in het JSON-blok; validated (verifier 20/20, kopieën identiek). Als concept gecommit, zonder de benchmark.

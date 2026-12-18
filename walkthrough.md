@@ -21,3 +21,9 @@
 - Findings: De "sterrenatlas" scoorde op uiterlijk, navigatie en overzicht onvoldoende.
 - Conclusions: Bekende patronen (zijbalk, tegels, lijst, detailkolom) op Linear/Vercel-niveau; geen themawereld. Keuze van de gebruiker via de beslispagina.
 - Actions: `internal/webui/static/{app.css,app.js,index.html}` herontworpen; palet in `admin.go`, `spaces.go`, `login.go` gelijkgetrokken; `PRODUCT.md` brand commitment toegevoegd; validated (nep-API, 1440/1100/375 px, go test).
+
+## 2026-12-18 (Hypothesecontract v2: vier correcties)
+
+- Findings: Een tweede controle van `docs/hypothesis-contract/HYPOTHESIS-CONTRACT.md` tegen de code vond vier onjuistheden: `supersede()` is een handeling van een mens en geen consolidatie; `external_key` bestaat alleen op `episodes`; Gaia's refine gaat alleen vanuit `corroborated` buiten de tabel om; de README noemde de benchmark verplaatst terwijl dat niet zo was.
+- Conclusions: Tekst gelijkgetrokken met de code; het contract blijft een concept tot D10 en D12 besloten zijn.
+- Actions: contract en README in beide repo's aangepast, benchmark verplaatst naar `docs/memory-benchmark/`, twee ankers in het JSON-blok; validated (verifier 20/20, kopieën identiek). Als concept gecommit, zonder de benchmark.
