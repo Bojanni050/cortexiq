@@ -24,10 +24,20 @@ func vibeHookRunCmd(_ context.Context, _ *cli.Command) error {
 	}
 	dir, err := capture.Dir()
 	if err != nil {
+		logVibeHook("fout=capture dir: " + err.Error())
 		return nil
 	}
 	cfg, err := capture.LoadConfig(dir)
-	if err != nil || !cfg.Enabled || !capture.Allowed(in.Cwd, cfg) {
+	if err != nil {
+		logVibeHook("fout=config laden: " + err.Error())
+		return nil
+	}
+	if !cfg.Enabled {
+		logVibeHook("skip=capture disabled event=" + in.HookEventName)
+		return nil
+	}
+	if !capture.Allowed(in.Cwd, cfg) {
+		logVibeHook("skip=cwd niet allowed event=" + in.HookEventName + " cwd=" + in.Cwd)
 		return nil
 	}
 
@@ -74,10 +84,12 @@ func vibeSessionStart(in capture.VibeHookInput, dir string, cfg capture.Config, 
 		return
 	}
 	if !capture.InjectEnabled(cfg) {
+		logVibeHook("skip=injectie uit event=session_start")
 		return
 	}
 	client, ok := vibeAPIClient(cfg, vibeInjectTimeout)
 	if !ok {
+		logVibeHook("fout=api settings ontbreken event=session_start")
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), vibeInjectTimeout)
@@ -88,8 +100,10 @@ func vibeSessionStart(in capture.VibeHookInput, dir string, cfg capture.Config, 
 		Cwd:     in.Cwd,
 	})
 	if text == "" {
+		logVibeHook("skip=geen injectie event=session_start")
 		return
 	}
+	logVibeHook("injectie event=session_start session=" + in.SessionID)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"hook_specific_output": map[string]any{
 			"additional_context": text,
@@ -102,6 +116,7 @@ func vibeSessionStart(in capture.VibeHookInput, dir string, cfg capture.Config, 
 // asks the server what is known about the project that bears on this prompt.
 func vibePreAgent(in capture.VibeHookInput, dir string, cfg capture.Config, w io.Writer) {
 	if in.TurnID == "" || in.Prompt == "" {
+		logVibeHook("skip=turn_id of prompt leeg event=pre_agent")
 		return
 	}
 	store := capture.NewVibeTurnStore(dir)
@@ -117,10 +132,12 @@ func vibePreAgent(in capture.VibeHookInput, dir string, cfg capture.Config, w io
 	}
 
 	if !capture.InjectEnabled(cfg) {
+		logVibeHook("skip=injectie uit event=pre_agent")
 		return
 	}
 	client, ok := vibeAPIClient(cfg, vibeInjectTimeout)
 	if !ok {
+		logVibeHook("fout=api settings ontbreken event=pre_agent")
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), vibeInjectTimeout)
@@ -131,8 +148,10 @@ func vibePreAgent(in capture.VibeHookInput, dir string, cfg capture.Config, w io
 		Cwd:     in.Cwd,
 	})
 	if text == "" {
+		logVibeHook("skip=geen injectie event=pre_agent turn=" + in.TurnID)
 		return
 	}
+	logVibeHook("injectie event=pre_agent turn=" + in.TurnID)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"hook_specific_output": map[string]any{
 			"additional_context": text,
@@ -145,6 +164,7 @@ func vibePreAgent(in capture.VibeHookInput, dir string, cfg capture.Config, w io
 // payload; no transcript parsing is needed.
 func vibePostAgent(in capture.VibeHookInput, dir string, cfg capture.Config) {
 	if in.TurnID == "" {
+		logVibeHook("skip=turn_id leeg event=post_agent")
 		return
 	}
 	store := capture.NewVibeTurnStore(dir)
@@ -167,14 +187,21 @@ func vibePostAgent(in capture.VibeHookInput, dir string, cfg capture.Config) {
 
 	client, ok := vibeAPIClient(cfg, vibePostTimeout)
 	if !ok {
+		logVibeHook("fout=api settings ontbreken event=post_agent")
 		return
 	}
 	episodes := capture.BuildVibeEpisodes(turn.Prompt, in.ResponseText, in.SessionID, in.TurnID, in.Cwd, cfg)
+	if len(episodes) == 0 {
+		logVibeHook("skip=geen episodes event=post_agent turn=" + in.TurnID)
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), vibePostTimeout)
 	defer cancel()
 	for _, ep := range episodes {
 		if _, err := client.Post(ctx, "/api/v1/remember", ep); err != nil {
 			logVibeHook("fout=post episode: " + err.Error())
+		} else {
+			logVibeHook("opgeslagen key=" + ep.ExternalKey + " ns=" + ep.Namespace)
 		}
 	}
 }
@@ -193,6 +220,7 @@ func vibeSessionEnd(in capture.VibeHookInput, dir string, cfg capture.Config) {
 	}
 	client, ok := vibeAPIClient(cfg, vibePostTimeout)
 	if !ok {
+		logVibeHook("fout=api settings ontbreken event=session_end")
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), vibePostTimeout)
@@ -202,6 +230,8 @@ func vibeSessionEnd(in capture.VibeHookInput, dir string, cfg capture.Config) {
 		for _, ep := range episodes {
 			if _, err := client.Post(ctx, "/api/v1/remember", ep); err != nil {
 				logVibeHook("fout=post stale episode: " + err.Error())
+			} else {
+				logVibeHook("opgeslagen (stale) key=" + ep.ExternalKey)
 			}
 		}
 	}
