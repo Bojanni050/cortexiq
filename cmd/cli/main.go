@@ -887,6 +887,7 @@ func main() {
 						Flags: []cli.Flag{
 							&cli.StringFlag{Name: "settings", Usage: "Settings file to edit (default: ~/.claude/settings.json)"},
 							&cli.StringFlag{Name: "dir", Usage: "Project directory for vibe hooks.toml (default: cwd)"},
+							&cli.BoolFlag{Name: "global", Usage: "For vibe: write to ~/.vibe/hooks.toml (all projects) instead of ./.vibe/hooks.toml"},
 							&cli.StringSliceFlag{Name: "allow", Usage: "Project folder to capture (repeatable)"},
 							&cli.BoolFlag{Name: "dry-run", Usage: "Report what would change without changing it"},
 						},
@@ -899,6 +900,7 @@ func main() {
 						Flags: []cli.Flag{
 							&cli.StringFlag{Name: "settings", Usage: "Settings file to edit (default: ~/.claude/settings.json)"},
 							&cli.StringFlag{Name: "dir", Usage: "Project directory for vibe hooks.toml (default: cwd)"},
+							&cli.BoolFlag{Name: "global", Usage: "For vibe: remove from ~/.vibe/hooks.toml instead of ./.vibe/hooks.toml"},
 							&cli.BoolFlag{Name: "dry-run", Usage: "Report what would change without changing it"},
 						},
 						Action: hookUninstallCmd,
