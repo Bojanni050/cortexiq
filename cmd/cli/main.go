@@ -888,6 +888,7 @@ func main() {
 							&cli.StringFlag{Name: "settings", Usage: "Settings file to edit (default: ~/.claude/settings.json)"},
 							&cli.StringFlag{Name: "dir", Usage: "Project directory for vibe hooks.toml (default: cwd)"},
 							&cli.BoolFlag{Name: "global", Usage: "For vibe: write to ~/.vibe/hooks.toml (all projects) instead of ./.vibe/hooks.toml"},
+							&cli.BoolFlag{Name: "allow-all", Usage: "Capture every project without maintaining an allow list (explicit opt-in)"},
 							&cli.StringSliceFlag{Name: "allow", Usage: "Project folder to capture (repeatable)"},
 							&cli.BoolFlag{Name: "dry-run", Usage: "Report what would change without changing it"},
 						},

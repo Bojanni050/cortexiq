@@ -35,15 +35,18 @@ func (e Episode) Hash() string {
 
 func norm(p string) string { return strings.ToLower(strings.ReplaceAll(p, `\`, "/")) }
 
-// Allowed reports whether cwd is under an allowed root and not under an
-// excluded path part. An empty allow list allows nothing: capture starts inert.
+// Allowed reports whether cwd may be captured. AllowAll captures every
+// project; otherwise cwd must sit under an allowed root. An empty allow list
+// without AllowAll allows nothing: capture starts inert. Exclude vetoes both.
 func Allowed(cwd string, cfg Config) bool {
 	dir := norm(cwd) + "/"
-	allowed := false
-	for _, root := range cfg.Allow {
-		if strings.HasPrefix(dir, norm(root)) {
-			allowed = true
-			break
+	allowed := cfg.AllowAll
+	if !allowed {
+		for _, root := range cfg.Allow {
+			if strings.HasPrefix(dir, norm(root)) {
+				allowed = true
+				break
+			}
 		}
 	}
 	if !allowed {
