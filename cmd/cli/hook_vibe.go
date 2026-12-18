@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -198,11 +199,7 @@ func vibePostAgent(in capture.VibeHookInput, dir string, cfg capture.Config) {
 	ctx, cancel := context.WithTimeout(context.Background(), vibePostTimeout)
 	defer cancel()
 	for _, ep := range episodes {
-		if _, err := client.Post(ctx, "/api/v1/remember", ep); err != nil {
-			logVibeHook("fout=post episode: " + err.Error())
-		} else {
-			logVibeHook("opgeslagen key=" + ep.ExternalKey + " ns=" + ep.Namespace)
-		}
+		vibePostEpisode(ctx, client, ep, "")
 	}
 }
 
@@ -228,12 +225,27 @@ func vibeSessionEnd(in capture.VibeHookInput, dir string, cfg capture.Config) {
 	for _, turn := range stale {
 		episodes := capture.BuildVibeEpisodes(turn.Prompt, "", turn.SessionID, turn.TurnID, turn.Cwd, cfg)
 		for _, ep := range episodes {
-			if _, err := client.Post(ctx, "/api/v1/remember", ep); err != nil {
-				logVibeHook("fout=post stale episode: " + err.Error())
-			} else {
-				logVibeHook("opgeslagen (stale) key=" + ep.ExternalKey)
-			}
+			vibePostEpisode(ctx, client, ep, " (stale)")
 		}
+	}
+}
+
+// vibePostEpisode sends one episode and logs what the server actually did.
+// A non-2xx answer and a skipped write are both visible in the log; neither
+// returns an error, because the hook contract is fail-open.
+func vibePostEpisode(ctx context.Context, client *capture.Client, ep capture.Episode, tag string) {
+	r, err := capture.PostEpisode(ctx, client, ep)
+	if err != nil {
+		logVibeHook("fout=post episode" + tag + ": " + err.Error())
+		return
+	}
+	switch {
+	case !r.OK:
+		logVibeHook(fmt.Sprintf("fout=post episode%s status=%d key=%s err=%s", tag, r.Status, ep.ExternalKey, r.Err))
+	case r.Skipped:
+		logVibeHook("overgeslagen" + tag + " key=" + ep.ExternalKey + " reden=" + r.Reason)
+	default:
+		logVibeHook("opgeslagen" + tag + " key=" + ep.ExternalKey + " ns=" + ep.Namespace)
 	}
 }
 

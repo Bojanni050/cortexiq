@@ -26,6 +26,11 @@ type Result struct {
 	OK     bool
 	Status int
 	Err    string // the server's error text, when it gave one
+	// Skipped reports a 200 answer in which the server refused the write as
+	// not-a-memory (social closer) or filtered it as noise. OK is true then,
+	// but nothing was stored, so callers must not count it as saved.
+	Skipped bool
+	Reason  string
 }
 
 // Client talks to the REST API with a bearer token.
@@ -58,11 +63,39 @@ func (c *Client) Post(ctx context.Context, route string, body any) (Result, erro
 	}
 	defer resp.Body.Close()
 	var answer struct {
-		Error string `json:"error"`
+		Error   string `json:"error"`
+		Skipped bool   `json:"skipped"`
+		Reason  string `json:"reason"`
 	}
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 	_ = json.Unmarshal(data, &answer)
-	return Result{OK: resp.StatusCode >= 200 && resp.StatusCode < 300, Status: resp.StatusCode, Err: answer.Error}, nil
+	return Result{
+		OK:      resp.StatusCode >= 200 && resp.StatusCode < 300,
+		Status:  resp.StatusCode,
+		Err:     answer.Error,
+		Skipped: answer.Skipped,
+		Reason:  answer.Reason,
+	}, nil
+}
+
+// PostEpisode sends one episode to the server, creating the target namespace
+// first when the server does not know it yet. The caller still decides what
+// the Result means: a refused or skipped write is a Result, not an error.
+func PostEpisode(ctx context.Context, c *Client, ep Episode) (Result, error) {
+	r, err := c.Post(ctx, "/api/v1/remember", ep)
+	if err != nil {
+		return Result{}, err
+	}
+	if !r.OK && namespaceMissing.MatchString(r.Err) {
+		if _, err := c.Post(ctx, "/api/v1/namespaces", map[string]string{"slug": ep.Namespace, "name": ep.Namespace}); err != nil {
+			return Result{}, err
+		}
+		r, err = c.Post(ctx, "/api/v1/remember", ep)
+		if err != nil {
+			return Result{}, err
+		}
+	}
+	return r, nil
 }
 
 // SweepOptions says which transcript to read and where to send it.
