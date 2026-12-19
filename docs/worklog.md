@@ -951,3 +951,9 @@
 - **Aanleiding**: tegelontwerp en hypothesewijzigingen uitbrengen.
 - **Wijziging**: release `v0.1.147` gepubliceerd op commit d839211. Geen databasemigratie; de MCP-tool `confirm_hypothesis` is vervallen.
 - **Verificatie**: CI, Benchmark en de Release-workflow geslaagd. Niet uitgerold.
+
+## 2026-12-19 — Uitrol v0.1.147
+
+- **Aanleiding**: `v0.1.147` naar productie brengen.
+- **Wijziging**: uitgerold met `cortexiq-deploy 0.1.147` (vorige versie 0.1.145). Geverifieerde back-up: `/opt/cortexiq/backups/cortexiq-20261219T034235Z.dump`.
+- **Verificatie**: het deployscript bevestigde de gezonde versie; app en UI draaien op image 0.1.147. Het dashboard is op productie niet visueel nagekeken.
