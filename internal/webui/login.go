@@ -317,10 +317,10 @@ main { width: min(22rem, 100% - 3rem); }
 img { display: block; margin-bottom: 1rem; }
 h1 { font-size: 1.4rem; margin: 0 0 1rem; }
 label { display: block; margin-bottom: .25rem; }
-input[type=email], button { font: inherit; width: 100%; box-sizing: border-box; padding: .6rem .75rem; border-radius: .5rem; }
+input[type=email], button { font: inherit; width: 100%; box-sizing: border-box; padding: .6rem .75rem; border-radius: 0; }
 input[type=email] { border: 1px solid GrayText; margin-bottom: .75rem; }
-button { border: 0; background: #087443; color: #fff; cursor: pointer; }
-@media (prefers-color-scheme: dark) { body { background: #111111; color: #ededed; } button { background: #3ecf8e; color: #05231a; } }
+button { border: 0; background: #00647d; color: #fff; cursor: pointer; }
+@media (prefers-color-scheme: dark) { body { background: #000000; color: #ffffff; } button { background: #00c4ee; color: #000; } }
 </style>
 </head>
 <body>

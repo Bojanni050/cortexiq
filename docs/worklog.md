@@ -939,3 +939,9 @@
 - Findings: `POST /hypotheses/{id}/status` met `confirmed` zette de status zonder een feit te maken; zo'n hypothese was daarna niet meer te bevestigen.
 - Conclusions: `confirmed` loopt alleen via `ConfirmHypothesis`; de statuswijziging weigert het.
 - Actions: `internal/brain/hypothesis.go`, `hypothesis_autoconfirm_integration_test.go`; validated (`go test ./...` met testdatabase groen).
+
+## 2026-12-19 — Dashboard naar typografische tegels
+
+- **Aanleiding**: de categoriestandaard van 18 december werd te generiek gevonden, met weinig overzicht; gewenst waren ook totalen op het overzicht.
+- **Wijziging**: metro-tegelontwerp: zwarte grond, vierkante vlakken in cyaan, magenta, limoen en oranje, grote lichte kleine letters, tekstnavigatie. Overzicht met totalen (inclusief patronen en causale links), tegels voor wat op een beslissing wacht, en op brede schermen het nieuwste feit geopend in een cyaan contextkolom. Menu op telefoon is één schuifbare rij; de namespacekiezer blijft zichtbaar op 861–1000px. Login-, account-, spaces- en adminpagina's volgen hetzelfde palet.
+- **Verificatie**: `go test ./internal/webui` geslaagd; contrast en overflow gemeten op acht pagina's in beide thema's (vóór de reviewfixes); 1440px en 375px opnieuw gerenderd; geen consolefouten. Alleen met testdata, niet tegen de echte database.

@@ -255,18 +255,18 @@ ul { list-style: none; padding: 0; margin: 0 0 1rem; }
 li { justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid color-mix(in srgb, GrayText 40%, transparent); }
 li small { display: block; color: GrayText; }
 label { display: block; margin-bottom: .25rem; }
-input[type=text], select, button { font: inherit; box-sizing: border-box; padding: .5rem .75rem; border-radius: .5rem; min-height: 2.75rem; }
+input[type=text], select, button { font: inherit; box-sizing: border-box; padding: .5rem .75rem; border-radius: 0; min-height: 2.75rem; }
 input[type=text], select { border: 1px solid GrayText; }
-button { border: 0; background: #087443; color: #fff; cursor: pointer; }
+button { border: 0; background: #00647d; color: #fff; cursor: pointer; }
 button.quiet { background: transparent; color: inherit; border: 1px solid GrayText; }
 button.danger { background: #b3261e; }
-@media (prefers-color-scheme: dark) { button { background: #3ecf8e; color: #05231a; } button.danger { color: #fff; } button.quiet { background: transparent; color: inherit; } }
-@media (prefers-color-scheme: dark) { body { background: #111111; color: #ededed; } }
+@media (prefers-color-scheme: dark) { button { background: #00c4ee; color: #000; } button.danger { color: #fff; } button.quiet { background: transparent; color: inherit; } }
+@media (prefers-color-scheme: dark) { body { background: #000000; color: #ffffff; } }
 summary { cursor: pointer; min-height: 2.75rem; }
 .row { align-items: flex-end; }
 .check { display: flex; gap: .5rem; align-items: center; min-height: 2.75rem; }
-.notice { border: 1px solid GrayText; border-radius: .5rem; padding: 1rem; margin-top: 1.5rem; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; background: color-mix(in srgb, GrayText 15%, transparent); padding: .75rem; border-radius: .5rem; font-size: .85rem; }
+.notice { border: 1px solid GrayText; border-radius: 0; padding: 1rem; margin-top: 1.5rem; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; background: color-mix(in srgb, GrayText 15%, transparent); padding: .75rem; border-radius: 0; font-size: .85rem; }
 </style>
 </head>
 <body>

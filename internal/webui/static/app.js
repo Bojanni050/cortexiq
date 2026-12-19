@@ -150,11 +150,18 @@ function paintNav() {
     sub.dataset.area = group;
     sub.innerHTML = NAV_GROUPS.find(x => x[0] === group)[2].map(id => {
       const t = tabs.find(x => x[0] === id);
-      const head = SUB_HEADS[id] ? `<span class="sub-head">${SUB_HEADS[id]}</span>` : '';
+      const head = SUB_HEADS[id] ? `<i class="sub-break"></i><span class="sub-head">${SUB_HEADS[id]}</span>` : '';
       return head + `<button data-tab="${id}" onclick="goTab('${id}')">${t[1]}<span class="n" hidden></span></button>`;
     }).join('');
   }
-  paintCounts();
+  // on a phone the menu is one row that pans: keep the current page in sight
+  const reveal = () => {
+    const current = nav.querySelector('button.active');
+    if (current && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = current.offsetLeft - nav.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
+  };
+  reveal();
+  // the counts widen the menu when they arrive
+  paintCounts().then(reveal);
   sub.querySelectorAll('button').forEach(b => {
     const on = b.dataset.tab === state.tab;
     b.classList.toggle('active', on);
@@ -695,7 +702,7 @@ function applyTheme(t) {
   const b = document.getElementById('theme-toggle');
   if (b) b.innerHTML = (t === 'light' ? ICON_MOON : ICON_SUN) + `<span class="theme-name">${t === 'light' ? 'Light' : 'Dark'}</span>`;
   const meta = document.getElementById('meta-theme');
-  if (meta) meta.setAttribute('content', t === 'light' ? '#ffffff' : '#111111');
+  if (meta) meta.setAttribute('content', t === 'light' ? '#ffffff' : '#000000');
   if (state.tab === 'graph' && state.cy) renderGraph();
 }
 function toggleTheme() {
@@ -756,6 +763,8 @@ function ctxShow(html, title) {
   const body = document.getElementById('ctx-body');
   body.innerHTML = html;
   body.scrollTop = 0;
+  document.getElementById('ctx').classList.add('flood');
+  body.querySelectorAll('.ctx-quote.lead').forEach(q => q.classList.toggle('long', q.textContent.length > 200));
   // The title only changes its text, so restart its entrance animation by hand.
   const head = document.getElementById('ctx-title');
   head.style.animation = 'none';
@@ -767,6 +776,7 @@ function ctxIdle() {
   ctx.kind = '';
   ctx.id = 0;
   ctxTitle(tip[0]);
+  document.getElementById('ctx').classList.remove('flood');
   document.getElementById('ctx-body').innerHTML = `<div class="ctx-empty">${esc(tip[1])}</div>`;
 }
 const CTX_KEY = 'cq.ctx';
@@ -1277,9 +1287,12 @@ function renderFactCtx(f, episodes, w) {
     ${recordActions('facts', f.id)}`);
 }
 
-function stat(num, lbl, tab) {
+function stat(num, lbl, tab, tone) {
   const inner = `<div class="num">${num}</div><div class="lbl">${lbl}</div>`;
-  return tab ? `<button class="stat clickable" onclick="goTab('${tab}')" title="Open ${esc(lbl)}">${inner}</button>` : `<div class="stat">${inner}</div>`;
+  // a count is set large; a word (Healthy, a date) has to fit its tile
+  const word = !/^[\d-]/.test(String(num));
+  const cls = 'stat' + (tone ? ' ' + tone : '') + (word ? ' word' : '');
+  return tab ? `<button class="${cls} clickable" onclick="goTab('${tab}')" title="Open ${esc(lbl)}">${inner}</button>` : `<div class="${cls}">${inner}</div>`;
 }
 function goTab(id) {
   state.tab = id;
@@ -1294,7 +1307,7 @@ function goTab(id) {
 }
 
 // How many of each kind the overview lists before pointing at the full tab.
-const NEEDS = 5;
+const NEEDS = 2;
 // needsGroup is one kind of thing waiting on the reader: what it is, how many
 // there are, and the first few with the action that settles them.
 function needsGroup(title, total, tab, rows) {
@@ -1323,8 +1336,8 @@ async function renderOverview() {
   // a capped page: the old cards silently said "1000" once a list grew past the
   // API's page size.
   const countOf = async (res, extra) => (await apiPage(`/${res}` + nsQS('&limit=1' + (extra || '')))).total;
-  const [episodes, facts, mental, proposed, testing, fails, cons, hypos, goals, recent, backlog] = await Promise.all([
-    countOf('episodes'), countOf('facts'), countOf('mental-models'),
+  const [episodes, facts, mental, patterns, links, proposed, testing, fails, cons, hypos, goals, recent, backlog] = await Promise.all([
+    countOf('episodes'), countOf('facts'), countOf('mental-models'), countOf('patterns'), countOf('causal-links'),
     countOf('hypotheses', '&status=proposed'), countOf('hypotheses', '&status=testing'),
     countOf('failures'),
     apiPage('/contradictions' + nsQS('&status=open&limit=' + NEEDS)),
@@ -1352,16 +1365,24 @@ async function renderOverview() {
     ? `<b>${pending}</b> episode${pending === 1 ? '' : 's'} waiting for extraction`
     : 'all episodes consolidated');
   document.getElementById('content').innerHTML = `
-    <div class="stats">
-      ${stat(num(facts), 'Facts', 'facts')}
-      ${stat(num(episodes), 'Episodes', 'episodes')}
-      ${stat(num(mental), 'Mental models', 'mental')}
+    <h2 class="ov-head">Totals</h2>
+    <div class="stats totals">
+      ${stat(num(facts), 'Facts', 'facts', 'cyan wide')}
+      ${stat(num(episodes), 'Episodes', 'episodes', 'cyan wide')}
+      ${stat(num(mental), 'Mental models', 'mental', mental ? '' : 'zero')}
+      ${stat(num(patterns), 'Patterns', 'patterns', patterns ? '' : 'zero')}
+      ${stat(num(links), 'Causal links', 'links', links ? '' : 'zero')}
       ${stat(num(goals.total ?? goals.items.length), 'Active goals', 'goals')}
-      ${stat(num(testingNow), 'Hypotheses in testing', 'hypotheses')}
-      ${stat(num(fails), 'Failures', 'failures')}
+      ${stat(num(testingNow), 'Hypotheses in testing', 'hypotheses', testingNow ? '' : 'zero')}
+      ${stat(num(fails), 'Failures', 'failures', fails ? '' : 'zero')}
     </div>
     <div class="card needs">
       <h2>Needs you</h2>
+      <div class="stats waiting">
+        ${stat(num(conTotal), 'Contradictions', 'contradictions', conTotal ? 'magenta' : 'zero')}
+        ${stat(num(hypoTotal), 'To confirm', 'hypotheses', hypoTotal ? 'lime' : 'zero')}
+        ${stat(num(done.length), 'Goals that look finished', 'goals', done.length ? 'orange' : 'zero')}
+      </div>
       ${needs || '<p class="muted">Nothing is waiting for you. Open contradictions, hypotheses ready to confirm and goals that look finished show up here.</p>'}
     </div>
     <div class="ov-pulse">
@@ -1376,6 +1397,9 @@ async function renderOverview() {
       </div>
       ${table(['Fact'], recent.items.slice(0, 10).map(f => `<tr class="rowlink" onclick="pickFact(${f.id}, this)"><td class="wrap">${factLine(f, `<span>${ts(f.created_at)}</span>`)}</td></tr>`))}
     </div>`;
+  // never as the narrow drawer, and never over something the reader opened
+  const newest = document.querySelector('#content .reading tr.rowlink');
+  if (newest && !ctx.kind && ctxWide() && !ctxCollapsed()) pickFact(recent.items[0].id, newest);
 }
 
 async function renderRecall() {
@@ -3396,10 +3420,10 @@ function graphElements(data) {
 
 function graphStyle() {
   const light = document.documentElement.dataset.theme === 'light';
-  const ink = light ? '#171717' : '#ededed';
-  const halo = light ? '#fafafa' : '#0a0a0a';
+  const ink = light ? '#000000' : '#ffffff';
+  const halo = light ? '#ffffff' : '#000000';
   const borderCol = light ? 'rgba(23,23,23,.22)' : 'rgba(237,237,237,.28)';
-  const selCol = light ? '#087443' : '#3ecf8e';
+  const selCol = light ? '#00647d' : '#00c4ee';
   return [
   { selector: 'node', style: {
     'label': 'data(label)', 'background-color': 'data(color)', 'width': 'data(size)', 'height': 'data(size)',

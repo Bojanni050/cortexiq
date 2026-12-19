@@ -323,8 +323,8 @@ var spaceTemplate = template.Must(template.New("space").Parse(`<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Space.Label}} - CortexIQ</title>
 <style>
-:root { color-scheme: light dark; --bg: #ffffff; --tile: #f3f3f3; --panel: #fafafa; --fg: #171717; --muted: #565656; --line: #d4d4d4; --accent: #087443; }
-@media (prefers-color-scheme: dark) { :root { --bg: #111111; --tile: #1f1f1f; --panel: #171717; --fg: #ededed; --muted: #a3a3a3; --line: #383838; --accent: #3ecf8e; } }
+:root { color-scheme: light dark; --bg: #ffffff; --tile: #ececec; --panel: #f4f4f4; --fg: #000000; --muted: #4a4a4a; --line: #c4c4c4; --accent: #00647d; }
+@media (prefers-color-scheme: dark) { :root { --bg: #000000; --tile: #1f1f1f; --panel: #141414; --fg: #ffffff; --muted: #b0b0b0; --line: #454545; --accent: #00c4ee; } }
 * { box-sizing: border-box; }
 body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: var(--bg); color: var(--fg); }
 .page { width: min(72rem, 100% - 2rem); margin: 1.5rem auto; }
@@ -338,24 +338,24 @@ header nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: cent
 header nav a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 header nav small { flex-basis: 100%; text-align: right; }
 small { color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
-input[type=text], button { font: inherit; padding: .5rem .75rem; border-radius: .5rem; min-height: 2.75rem; max-width: 100%; }
+input[type=text], button { font: inherit; padding: .5rem .75rem; border-radius: 0; min-height: 2.75rem; max-width: 100%; }
 input[type=text] { border: 1px solid var(--muted); background: var(--panel); color: var(--fg); }
-button { border: 0; background: #087443; color: #fff; cursor: pointer; }
+button { border: 0; background: #00647d; color: #fff; cursor: pointer; }
 button.quiet { background: transparent; color: inherit; border: 1px solid var(--muted); }
 button.danger { background: #b3261e; }
-@media (prefers-color-scheme: dark) { button { background: #3ecf8e; color: #05231a; } button.danger { color: #fff; } button.quiet { background: transparent; color: inherit; } }
+@media (prefers-color-scheme: dark) { button { background: #00c4ee; color: #000; } button.danger { color: #fff; } button.quiet { background: transparent; color: inherit; } }
 label { display: block; margin-bottom: .25rem; }
 summary { cursor: pointer; min-height: 2.75rem; align-content: center; }
 form.row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; margin: .5rem 0; }
 .switch { position: relative; }
 .switch > summary { font-size: 1.35rem; overflow-wrap: anywhere; }
-.switch > div { position: absolute; z-index: 1; left: 0; width: min(20rem, 100vw - 2rem); background: var(--panel); border: 1px solid var(--line); border-radius: .75rem; padding: .5rem 1rem; }
+.switch > div { position: absolute; z-index: 1; left: 0; width: min(20rem, 100vw - 2rem); background: var(--panel); border: 1px solid var(--line); border-radius: 0; padding: .5rem 1rem; }
 .switch ul { list-style: none; margin: 0; padding: 0; }
 .switch li a { display: flex; align-items: center; min-height: 2.75rem; overflow-wrap: anywhere; }
 .switch [aria-current] { font-weight: 700; }
 .grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-areas: "tiles knowledge" "latest usage"; }
 .tiles { grid-area: tiles; display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.tile, .box { background: var(--tile); border-radius: 1.25rem; padding: 1rem; }
+.tile, .box { background: var(--tile); border-radius: 0; padding: 1rem; }
 .tile { display: flex; flex-direction: column; align-items: center; text-align: center; min-height: 10rem; color: var(--fg); text-decoration: none; }
 a.tile:hover, a.tile:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .tile b { margin: auto 0; font-size: 2.25rem; font-weight: 600; line-height: 1.1; }
@@ -365,11 +365,11 @@ a.tile:hover, a.tile:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); 
 .latest ul { list-style: none; margin: .75rem 0 0; padding: 0; }
 .latest li { padding: .5rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .latest li small { display: block; }
-.knowledge { grid-area: knowledge; background: #0a0a0a; color: #ededed; border: 1px solid #262626; display: flex; flex-direction: column; text-decoration: none; }
+.knowledge { grid-area: knowledge; background: #000000; color: #ffffff; border: 1px solid #2b2b2b; display: flex; flex-direction: column; text-decoration: none; }
 .knowledge h2 { font-size: 1.6rem; }
 .knowledge svg { width: 100%; height: auto; margin: auto 0; }
 .knowledge line { stroke: #6e6e6e; stroke-width: 2; }
-.knowledge circle { fill: #171717; stroke: #3ecf8e; stroke-width: 3; }
+.knowledge circle { fill: #141414; stroke: #00c4ee; stroke-width: 3; }
 .knowledge p { margin: auto 0; color: #a3a3a3; text-align: center; }
 .knowledge small { color: #a3a3a3; }
 .usage { grid-area: usage; align-self: start; }
@@ -377,7 +377,7 @@ a.tile:hover, a.tile:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); 
 .usage div { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem 0; }
 .usage dt { color: var(--muted); }
 .usage dd { margin: 0; font-weight: 600; text-align: right; }
-.notice { border: 1px solid var(--muted); border-radius: .5rem; padding: .75rem 1rem; }
+.notice { border: 1px solid var(--muted); border-radius: 0; padding: .75rem 1rem; }
 .manage { margin-top: 1rem; }
 @media (max-width: 52rem) {
 .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tiles" "latest" "knowledge" "usage"; }

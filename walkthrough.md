@@ -39,3 +39,9 @@
 - Findings: `POST /hypotheses/{id}/status` met `confirmed` zette de status zonder een feit te maken; zo'n hypothese was daarna niet meer te bevestigen.
 - Conclusions: `confirmed` loopt alleen via `ConfirmHypothesis`; de statuswijziging weigert het.
 - Actions: `internal/brain/hypothesis.go`, `hypothesis_autoconfirm_integration_test.go`; validated (`go test ./...` met testdatabase groen).
+
+## 2026-12-19 (Dashboard: typografische tegels)
+
+- Findings: De categoriestandaard van 18 december was te generiek en gaf weinig overzicht.
+- Conclusions: Bo koos uit drie rondes het metro-tegelontwerp (kleurvlakken en typografie als interface), met totalen op het overzicht; de vertrouwde drie kolommen blijven eronder.
+- Actions: internal/webui/static/{app.css,app.js,index.html}, internal/webui/{account,admin,login,spaces}.go, PRODUCT.md, DESIGN.md, surface brief; validated.

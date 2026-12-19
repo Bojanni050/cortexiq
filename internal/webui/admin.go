@@ -57,8 +57,8 @@ var adminTemplate = template.Must(template.New("admin").Parse(`<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Customers - CortexIQ</title>
 <style>
-:root { color-scheme: light dark; --bg: #ffffff; --tile: #f3f3f3; --panel: #fafafa; --fg: #171717; --muted: #565656; --line: #d4d4d4; --accent: #087443; }
-@media (prefers-color-scheme: dark) { :root { --bg: #111111; --tile: #1f1f1f; --panel: #171717; --fg: #ededed; --muted: #a3a3a3; --line: #383838; --accent: #3ecf8e; } }
+:root { color-scheme: light dark; --bg: #ffffff; --tile: #ececec; --panel: #f4f4f4; --fg: #000000; --muted: #4a4a4a; --line: #c4c4c4; --accent: #00647d; }
+@media (prefers-color-scheme: dark) { :root { --bg: #000000; --tile: #1f1f1f; --panel: #141414; --fg: #ffffff; --muted: #b0b0b0; --line: #454545; --accent: #00c4ee; } }
 * { box-sizing: border-box; }
 body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: var(--bg); color: var(--fg); }
 .page { width: min(60rem, 100% - 2rem); margin: 1.5rem auto; }
@@ -72,16 +72,16 @@ header { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justi
 header nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; }
 header nav a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 small { color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
-button { font: inherit; padding: .5rem .75rem; border-radius: .5rem; min-height: 2.75rem; background: transparent; color: inherit; border: 1px solid var(--muted); cursor: pointer; }
+button { font: inherit; padding: .5rem .75rem; border-radius: 0; min-height: 2.75rem; background: transparent; color: inherit; border: 1px solid var(--muted); cursor: pointer; }
 .totals { display: grid; gap: 1rem; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
-.totals div { background: var(--tile); border-radius: 1.25rem; padding: 1rem; display: flex; flex-direction: column; }
+.totals div { background: var(--tile); border-radius: 0; padding: 1rem; display: flex; flex-direction: column; }
 .totals dt { color: var(--muted); font-size: .875rem; }
 .totals dd { margin: 0; font-size: 1.75rem; font-weight: 600; }
-.card { background: var(--tile); border-radius: 1.25rem; padding: 1rem; margin-top: .75rem; }
+.card { background: var(--tile); border-radius: 0; padding: 1rem; margin-top: .75rem; }
 .card header { margin: 0; gap: .25rem .75rem; justify-content: flex-start; }
-.tag { border: 1px solid var(--muted); border-radius: 999px; padding: 0 .6rem; font-size: .8125rem; }
+.tag { border: 1px solid var(--muted); border-radius: 0; padding: 0 .6rem; font-size: .8125rem; }
 .meta { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .5rem 0 0; color: var(--muted); font-size: .9375rem; }
-.spaces { list-style: none; margin: .75rem 0 0; padding: 0; background: var(--panel); border-radius: .75rem; }
+.spaces { list-style: none; margin: .75rem 0 0; padding: 0; background: var(--panel); border-radius: 0; }
 .spaces li { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: baseline; padding: .5rem .75rem; }
 .spaces li + li { border-top: 1px solid var(--line); }
 .spaces b { font-weight: 600; min-width: 8rem; overflow-wrap: anywhere; }
