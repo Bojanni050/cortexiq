@@ -4,13 +4,13 @@ Living page: what this build is, what is switched on, and what is still open.
 For the dated snapshot it replaces, see [handoff-2026-10-18](handoff-2026-10-18.md) —
 that file is history and is deliberately not updated.
 
-Last updated: 2026-12-18, `v0.1.146` is released but not deployed; `v0.1.145` is the last deploy (see [worklog.md](worklog.md) for the per-change session log).
+Last updated: 2026-12-19, `v0.1.147` is released but not deployed; `v0.1.145` is the last deploy (see [worklog.md](worklog.md) for the per-change session log).
 
 ## Build
 
 | | |
 |---|---|
-| Latest release | `v0.1.146`, 2026-12-18 (not deployed yet) |
+| Latest release | `v0.1.147`, 2026-12-19 (not deployed yet) |
 | Release commit | `5584b4d` |
 | Every release | tagged and published; `gh release list` is the authoritative list |
 | Schema | `goose_db_version` reads `75`; migrations are append-only |

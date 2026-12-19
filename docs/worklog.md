@@ -945,3 +945,9 @@
 - **Aanleiding**: de categoriestandaard van 18 december werd te generiek gevonden, met weinig overzicht; gewenst waren ook totalen op het overzicht.
 - **Wijziging**: metro-tegelontwerp: zwarte grond, vierkante vlakken in cyaan, magenta, limoen en oranje, grote lichte kleine letters, tekstnavigatie. Overzicht met totalen (inclusief patronen en causale links), tegels voor wat op een beslissing wacht, en op brede schermen het nieuwste feit geopend in een cyaan contextkolom. Menu op telefoon is één schuifbare rij; de namespacekiezer blijft zichtbaar op 861–1000px. Login-, account-, spaces- en adminpagina's volgen hetzelfde palet.
 - **Verificatie**: `go test ./internal/webui` geslaagd; contrast en overflow gemeten op acht pagina's in beide thema's (vóór de reviewfixes); 1440px en 375px opnieuw gerenderd; geen consolefouten. Alleen met testdata, niet tegen de echte database.
+
+## 2026-12-19 — Release v0.1.147
+
+- **Aanleiding**: tegelontwerp en hypothesewijzigingen uitbrengen.
+- **Wijziging**: release `v0.1.147` gepubliceerd op commit d839211. Geen databasemigratie; de MCP-tool `confirm_hypothesis` is vervallen.
+- **Verificatie**: CI, Benchmark en de Release-workflow geslaagd. Niet uitgerold.
