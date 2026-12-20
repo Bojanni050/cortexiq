@@ -24,6 +24,9 @@ func hookRunCmd(ctx context.Context, cmd *cli.Command) error {
 	if cmd != nil && cmd.String("client") == "vibe" {
 		return vibeHookRunCmd(ctx, cmd)
 	}
+	if cmd != nil && cmd.String("client") == "opencode" {
+		return opencodeHookRunCmd(ctx, cmd)
+	}
 	in, ok, perr := capture.ReadHookInput(os.Stdin)
 	if perr != nil {
 		// An unreadable payload means this hook never captures: leave a trace.
@@ -236,8 +239,11 @@ func hookInstallCmd(_ context.Context, cmd *cli.Command) error {
 	if client == "vibe" {
 		return hookInstallVibeCmd(cmd)
 	}
+	if client == "opencode" {
+		return hookInstallOpenCodeCmd(cmd)
+	}
 	if client != "claude-code" {
-		return fmt.Errorf("unknown client %q (known: claude-code, vibe)", client)
+		return fmt.Errorf("unknown client %q (known: claude-code, vibe, opencode)", client)
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -288,8 +294,10 @@ func hookInstallCmd(_ context.Context, cmd *cli.Command) error {
 func hookUninstallCmd(_ context.Context, cmd *cli.Command) error {
 	if c := cmd.Args().First(); c == "vibe" {
 		return hookUninstallVibeCmd(cmd)
+	} else if c == "opencode" {
+		return hookUninstallOpenCodeCmd(cmd)
 	} else if c != "claude-code" {
-		return fmt.Errorf("unknown client %q (known: claude-code, vibe)", c)
+		return fmt.Errorf("unknown client %q (known: claude-code, vibe, opencode)", c)
 	}
 	path, err := claudeSettingsPath(cmd.String("settings"))
 	if err != nil {
@@ -301,4 +309,90 @@ func hookUninstallCmd(_ context.Context, cmd *cli.Command) error {
 	}
 	fmt.Println(report)
 	return nil
+}
+
+// hookAPIClient builds a capture.Client from the config, or returns false
+// when the API settings are missing. Shared by the per-turn clients (vibe,
+// opencode). Failures here are silent by design.
+func hookAPIClient(cfg capture.Config, timeout time.Duration) (*capture.Client, bool) {
+	url, token, err := capture.APISettings(cfg)
+	if err != nil {
+		return nil, false
+	}
+	return &capture.Client{
+		BaseURL: url,
+		Token:   token,
+		HTTP:    &http.Client{Timeout: timeout},
+	}, true
+}
+
+// hookPostEpisode sends one episode and logs what the server actually did.
+// A non-2xx answer and a skipped write are both visible in the log; neither
+// returns an error, because the hook contract is fail-open.
+func hookPostEpisode(ctx context.Context, client *capture.Client, ep capture.Episode, tag string) {
+	r, err := capture.PostEpisode(ctx, client, ep)
+	if err != nil {
+		logCaptureHook("fout=post episode" + tag + ": " + err.Error())
+		return
+	}
+	switch {
+	case !r.OK:
+		logCaptureHook(fmt.Sprintf("fout=post episode%s status=%d key=%s err=%s", tag, r.Status, ep.ExternalKey, r.Err))
+	case r.Skipped:
+		logCaptureHook("overgeslagen" + tag + " key=" + ep.ExternalKey + " reden=" + r.Reason)
+	default:
+		logCaptureHook("opgeslagen" + tag + " key=" + ep.ExternalKey + " ns=" + ep.Namespace)
+	}
+}
+
+// logCaptureHook writes a diagnostic to the capture log. Hook failures are
+// logged, never returned: the hook contract is fail-open.
+func logCaptureHook(msg string) {
+	dir, err := capture.Dir()
+	if err != nil {
+		return
+	}
+	capture.Log(dir, msg)
+}
+
+// ensureCaptureConfig turns capture on and records which projects may be
+// stored. A project-level install (global=false) adds its own dir to the
+// allow list; allowAll opts into capturing everything; allows are extra
+// roots. It returns the allow-list size and whether allowAll is on, so the
+// caller can warn when nothing will be captured. Failures are silent: the
+// hooks fail open without a config too.
+func ensureCaptureConfig(dir string, global, allowAll bool, allows []string) (allowCount int, capturedAll bool) {
+	capDir, err := capture.Dir()
+	if err != nil {
+		return 0, false
+	}
+	cfg, err := capture.LoadConfig(capDir)
+	if err != nil {
+		return 0, false
+	}
+	changed := false
+	if !cfg.Enabled {
+		cfg.Enabled = true
+		changed = true
+	}
+	if allowAll && !cfg.AllowAll {
+		cfg.AllowAll = true
+		changed = true
+	}
+	if !global && dir != "" && !slices.Contains(cfg.Allow, dir) {
+		cfg.Allow = append(cfg.Allow, dir)
+		changed = true
+	}
+	for _, a := range allows {
+		if !slices.Contains(cfg.Allow, a) {
+			cfg.Allow = append(cfg.Allow, a)
+			changed = true
+		}
+	}
+	if changed {
+		if err := capture.SaveConfig(capDir, cfg); err == nil {
+			fmt.Printf("Capture config updated in %s\n", filepath.Join(capDir, "config.json"))
+		}
+	}
+	return len(cfg.Allow), cfg.AllowAll
 }

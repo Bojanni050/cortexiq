@@ -425,3 +425,53 @@ Capture for Cline stays phase 2 alongside Codex, after Claude Code capture
 proves out — now with the mapping proven instead of assumed. The probe
 (`%USERPROFILE%\cline-probe`, installed under its own name) is left in place
 for the next run; the throwing variant was removed.
+
+## OpenCode (built 2026-12-19; V2 plugin API, installed global)
+
+OpenCode loads plugins, not stdin hooks: a V2 plugin is a plain
+`{ id, setup }` object (no imports needed) discovered in
+`.opencode/plugins/<name>/` (project) or `~/.config/opencode/plugins/<name>/`
+(global, loaded by the CLI and by OpenChamber Desktop alike). The installed
+OpenCode is v2.4.3, which rejects the V1 function-export shape, so only the
+V2 form is generated.
+
+The plugin is the thin client edge; everything else is shared with the other
+clients in Go:
+
+- **Trigger.** `ctx.event.subscribe` watches `session.execution.succeeded/
+  failed/interrupted`, `session.idle` and `session.status` (idle-like values
+  only). Several families are accepted because they differ between releases;
+  duplicates are harmless (below).
+- **Turn reading.** `ctx.session.context({ sessionID })`, read
+  defensively: `{info, parts}` wrappers and flat messages both accepted,
+  text parts only, last user message plus the assistant texts after it.
+  Tool parts, reasoning and subagent traffic never leave the plugin.
+- **Dedupe and ordering.** Per session the plugin remembers
+  `{ userID, sig }` (sig = prompt+answer length): an unchanged turn is not
+  re-sent, a grown answer is re-sent under the same external key
+  (`supersedes`). Sends are serialised per session through a promise chain
+  that resolves on child exit (15 s cap), so a shorter earlier version can
+  never overwrite a complete one — a race the first end-to-end test exposed.
+- **Handoff.** The turn goes as JSON on stdin to
+  `cortexiq hook run --client opencode`, spawned detached; the Go side does
+  config, allow list, skip terms, redaction and posting, fail-open, exactly
+  like the Vibe per-turn path. No pending-turn store is needed: the plugin
+  only sends complete turns.
+- **Shape.** Namespace `/archief/opencode/<project>` (inherits the
+  `/archief` consolidation-off override), key
+  `opencode:<session>:<messageID>:<part>`, refs `session:<id>` and
+  `message:<id>`, tags `sessie,opencode`, importance 0.3. Unlike
+  `BuildVibeEpisodes`, `BuildOpenCodeEpisodes` honours
+  `CORTEXIQ_CAPTURE_ASSISTANT`/`captureAssistant`.
+- **Install.** `cortexiq hook install opencode [--global] [--allow …]
+  [--allow-all] [--dry-run]` writes `index.js` + `package.json` (marker:
+  "CortexIQ capture plugin"; install refuses to clobber a foreign plugin,
+  uninstall removes only marked files). The embedded exe path is the binary
+  the install ran from, so a `go build` upgrade takes effect without
+  reinstalling.
+- **Not yet verified in a real session.** The exact V2 event payloads
+  (`data` vs `properties`, `location.directory`) and the
+  `session.context` message shape are read defensively across variants; the
+  first real turn must show up as `opgeslagen key=opencode:…` in
+  `~/.claude/cortexiq-archive/log.txt`. If a shape is missed, the fix belongs
+  in the plugin's readers, not in the Go side.

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/Bojanni050/cortexiq/internal/capture"
@@ -131,44 +130,11 @@ func hookInstallVibeCmd(cmd *cli.Command) error {
 	// project dir is added to the allow list; for global installs the user
 	// chooses which projects to capture, or passes --allow-all to capture
 	// every project without maintaining a list.
-	allowAll := cmd.Bool("allow-all")
-	capDir, err := capture.Dir()
-	var allowCount int
-	var capturedAll bool
-	if err == nil {
-		cfg, err := capture.LoadConfig(capDir)
-		if err == nil {
-			changed := false
-			if !cfg.Enabled {
-				cfg.Enabled = true
-				changed = true
-			}
-			if allowAll && !cfg.AllowAll {
-				cfg.AllowAll = true
-				changed = true
-			}
-			if !global && dir != "" && !slices.Contains(cfg.Allow, dir) {
-				cfg.Allow = append(cfg.Allow, dir)
-				changed = true
-			}
-			for _, a := range cmd.StringSlice("allow") {
-				if !slices.Contains(cfg.Allow, a) {
-					cfg.Allow = append(cfg.Allow, a)
-					changed = true
-				}
-			}
-			if changed {
-				if err := capture.SaveConfig(capDir, cfg); err == nil {
-					fmt.Printf("Capture config updated in %s\n", filepath.Join(capDir, "config.json"))
-				}
-			}
-			allowCount = len(cfg.Allow)
-			capturedAll = cfg.AllowAll
-		}
-	}
+	allowCount, capturedAll := ensureCaptureConfig(dir, global, cmd.Bool("allow-all"), cmd.StringSlice("allow"))
 	if capturedAll {
 		fmt.Println("Capture is on for every project (allowAll). Exclude and skipTerms still apply.")
-	} else if allowCount == 0 && len(cmd.StringSlice("allow")) == 0 && capDir != "" {
+	} else if allowCount == 0 && len(cmd.StringSlice("allow")) == 0 {
+		capDir, _ := capture.Dir()
 		fmt.Printf("\nNothing is captured yet: no project is allowed. Add one with --allow <folder>,\n"+
 			"pass --allow-all to capture everything, or edit %s.\n", filepath.Join(capDir, "config.json"))
 	}

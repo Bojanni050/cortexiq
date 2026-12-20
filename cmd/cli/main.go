@@ -869,12 +869,12 @@ func main() {
 			},
 			{
 				Name:  "hook",
-				Usage: "Capture agent turns as episodes (Claude Code and Vibe hooks)",
+				Usage: "Capture agent turns as episodes (Claude Code, Vibe and OpenCode hooks)",
 				Commands: []*cli.Command{
 					{
 						Name:   "run",
 						Usage:  "Hook entry point: reads the hook input on stdin and captures turns (always exits 0)",
-						Flags:  []cli.Flag{&cli.StringFlag{Name: "client", Value: "claude-code", Usage: "Client that calls this hook: claude-code or vibe"}},
+						Flags:  []cli.Flag{&cli.StringFlag{Name: "client", Value: "claude-code", Usage: "Client that calls this hook: claude-code, vibe or opencode"}},
 						Action: hookRunCmd,
 					},
 					{
@@ -910,11 +910,11 @@ func main() {
 					{
 						Name:      "install",
 						Usage:     "Add the capture hooks to a client's settings (replaces the Node trial hook)",
-						ArgsUsage: "claude-code | vibe",
+						ArgsUsage: "claude-code | vibe | opencode",
 						Flags: []cli.Flag{
 							&cli.StringFlag{Name: "settings", Usage: "Settings file to edit (default: ~/.claude/settings.json)"},
-							&cli.StringFlag{Name: "dir", Usage: "Project directory for vibe hooks.toml (default: cwd)"},
-							&cli.BoolFlag{Name: "global", Usage: "For vibe: write to ~/.vibe/hooks.toml (all projects) instead of ./.vibe/hooks.toml"},
+							&cli.StringFlag{Name: "dir", Usage: "Project directory for the vibe hooks.toml or opencode plugin (default: cwd)"},
+							&cli.BoolFlag{Name: "global", Usage: "For vibe: ~/.vibe/hooks.toml; for opencode: ~/.config/opencode/plugins (all projects) instead of the project's own"},
 							&cli.BoolFlag{Name: "allow-all", Usage: "Capture every project without maintaining an allow list (explicit opt-in)"},
 							&cli.StringSliceFlag{Name: "allow", Usage: "Project folder to capture (repeatable)"},
 							&cli.BoolFlag{Name: "dry-run", Usage: "Report what would change without changing it"},
@@ -924,11 +924,11 @@ func main() {
 					{
 						Name:      "uninstall",
 						Usage:     "Remove the capture hooks from a client's settings",
-						ArgsUsage: "claude-code | vibe",
+						ArgsUsage: "claude-code | vibe | opencode",
 						Flags: []cli.Flag{
 							&cli.StringFlag{Name: "settings", Usage: "Settings file to edit (default: ~/.claude/settings.json)"},
-							&cli.StringFlag{Name: "dir", Usage: "Project directory for vibe hooks.toml (default: cwd)"},
-							&cli.BoolFlag{Name: "global", Usage: "For vibe: remove from ~/.vibe/hooks.toml instead of ./.vibe/hooks.toml"},
+							&cli.StringFlag{Name: "dir", Usage: "Project directory for the vibe hooks.toml or opencode plugin (default: cwd)"},
+							&cli.BoolFlag{Name: "global", Usage: "For vibe: ~/.vibe/hooks.toml; for opencode: ~/.config/opencode/plugins instead of the project's own"},
 							&cli.BoolFlag{Name: "dry-run", Usage: "Report what would change without changing it"},
 						},
 						Action: hookUninstallCmd,
