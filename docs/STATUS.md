@@ -4,14 +4,14 @@ Living page: what this build is, what is switched on, and what is still open.
 For the dated snapshot it replaces, see [handoff-2026-10-18](handoff-2026-10-18.md) —
 that file is history and is deliberately not updated.
 
-Last updated: 2026-12-19, `v0.1.147` is released and deployed (see [worklog.md](worklog.md) for the per-change session log).
+Last updated: 2026-12-20, `v0.1.148` is released and deployed (see [worklog.md](worklog.md) for the per-change session log).
 
 ## Build
 
 | | |
 |---|---|
-| Latest release | `v0.1.147`, 2026-12-19 (deployed) |
-| Release commit | `d839211` |
+| Latest release | `v0.1.148`, 2026-12-20 (deployed) |
+| Release commit | `d059773` |
 | Every release | tagged and published; `gh release list` is the authoritative list |
 | Schema | `goose_db_version` reads `75`; migrations are append-only |
 | How to check | `docker compose exec -T cortexiq /cortexiq version` — the image has no shell and `cortexiq` is not on `PATH`, so the absolute path matters |

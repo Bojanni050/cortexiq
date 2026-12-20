@@ -970,3 +970,9 @@
 - **Wijziging**: nieuw `internal/webui/static/graph3d.js`: eigen 3D-projectie en krachtenlayout op een 2D-canvas (geschaduwde planeten, ringen om de vier best verbonden entiteiten, sterren en nevels, langzaam draaien, slepen/zoomen/pijltjestoetsen). Cytoscape blijft het model, dus hoverkaart, zijpaneel en relatielijst zijn dezelfde. Schakelaar `3D space` / `2D flat` (keuze in localStorage, 3D standaard) en `Pause motion`; bij `prefers-reduced-motion` staat beweging uit. Route `/ui/graph3d.js` in `webui.go`, ook in `index.html`, `app.js` en `app.css`.
 - **Besluit**: geen three.js of 3d-force-graph, dus geen nieuwe dependency.
 - **Verificatie**: `go test ./internal/webui/` groen, `node --check` op beide scripts. In de ingebouwde browser met een nep-API (110 entiteiten): 3D, hover, klik, 2D-schakelaar en 375 px breed, zonder consolefouten. Niet gemeten: contrast, toegankelijkheid, snelheid bij 500 entiteiten, touch. Niet uitgerold.
+
+## 2026-12-20 — Release v0.1.148 uitgebracht en uitgerold
+
+- **Aanleiding**: Bo vroeg om een nieuwe release en uitrol (3D-graph, OpenCode-capture, benchmarkprotocol). Geen migratie.
+- **Wijziging**: release `v0.1.148` op `d059773` (CI en Release-workflow groen), `cortexiq-deploy 0.1.148` op `strato-vps`, vorige versie 0.1.147. Geverifieerde back-up: `/opt/cortexiq/backups/cortexiq-20261220T082615Z.dump`.
+- **Verificatie**: `cortexiq version` = v0.1.148/d059773, containers up, `/healthz` en `/ui/` op de UI-poort 200, `/ui/graph3d.js` 200, 0 error/panic/fatal in de logs van de eerste minuten. De 3D-graph is op productie niet in een browser nagekeken.
