@@ -520,7 +520,7 @@ func TestSecurityHeaders(t *testing.T) {
 	mux := http.NewServeMux()
 	(&Handler{Auth: tokens}).Register(mux)
 
-	for _, path := range []string{"/ui", "/ui/app.css", "/ui/app.js", "/ui/brand/mark-96.png", "/api/v1/status"} {
+	for _, path := range []string{"/ui", "/ui/app.css", "/ui/app.js", "/ui/graph3d.js", "/ui/brand/mark-96.png", "/api/v1/status"} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 		if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {

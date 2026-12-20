@@ -24,7 +24,7 @@ import (
 	"github.com/Bojanni050/cortexiq/internal/scope"
 )
 
-//go:embed static/index.html static/app.css static/app.js static/vendor/* static/brand/*
+//go:embed static/index.html static/app.css static/app.js static/graph3d.js static/vendor/* static/brand/*
 var staticFS embed.FS
 
 // Handler serves the dashboard UI and the /api/v1 JSON endpoints.
@@ -69,6 +69,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("/ui/", securityHeaders(http.HandlerFunc(h.serveIndex)))
 	mux.Handle("/ui/app.css", securityHeaders(h.serveStatic("static/app.css", "text/css; charset=utf-8")))
 	mux.Handle("/ui/app.js", securityHeaders(h.serveStatic("static/app.js", "text/javascript; charset=utf-8")))
+	mux.Handle("/ui/graph3d.js", securityHeaders(h.serveStatic("static/graph3d.js", "text/javascript; charset=utf-8")))
 	mux.Handle("/ui/vendor/", securityHeaders(http.HandlerFunc(h.serveVendor)))
 	mux.Handle("/ui/brand/", securityHeaders(http.HandlerFunc(h.serveBrand)))
 	api := h.API()

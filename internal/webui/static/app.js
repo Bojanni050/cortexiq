@@ -3297,7 +3297,68 @@ const REL_COLORS = NS_COLORS.concat(['#a86fb0', '#3d8f6a', '#b58a2e', '#5f9bbf',
 const UNMAPPED_COLOR = '#5d677c';
 let relColor = () => UNMAPPED_COLOR;
 
+const graphView = () => localStorage.getItem('cortexiq.graphView') === '2d' ? '2d' : '3d';
+let graphSpace = null;     // the 3D view, when it is on
+let graphLaidOut = false;  // the flat layout runs only once it is looked at
+
+function destroySpace() {
+  if (graphSpace) { graphSpace.destroy(); graphSpace = null; }
+}
+
+// Shows the chosen view on top of the same Cytoscape model.
+function applyGraphView() {
+  const view = graphView(), box = document.getElementById('cy');
+  document.querySelectorAll('[data-gview]').forEach(b => {
+    b.classList.toggle('on', b.dataset.gview === view);
+    b.setAttribute('aria-pressed', String(b.dataset.gview === view));
+  });
+  const motion = document.getElementById('g-motion');
+  if (motion) motion.hidden = view !== '3d';
+  if (!box) return;
+  destroySpace();
+  hideGraphTip();
+  box.style.visibility = '';
+  if (!state.cy) return;
+  if (view === '3d') {
+    box.style.visibility = 'hidden';
+    graphSpace = window.Space3D.create(box, state.cy, {
+      hover: showGraphTip, unhover: hideGraphTip, clear: closeGraphPanel,
+      select: el => {
+        state.cy.elements().unselect();
+        el.select();
+        (el.isNode() ? showNodePanel : showEdgePanel)(el);
+      },
+      open: el => graphFocus(el.data('label')),
+    });
+    paintGraphMotion();
+  } else {
+    state.cy.resize();
+    if (!graphLaidOut) graphLayout(false);
+  }
+}
+
+function graphSetView(view) {
+  localStorage.setItem('cortexiq.graphView', view);
+  applyGraphView();
+}
+
+function graphFit() {
+  if (graphSpace) graphSpace.fit();
+  else if (state.cy) state.cy.animate({fit: {padding: 30}, duration: 350});
+}
+
+function paintGraphMotion() {
+  const b = document.getElementById('g-motion');
+  if (b && graphSpace) b.textContent = graphSpace.moving ? 'Pause motion' : 'Play motion';
+}
+
+function graphToggleMotion() {
+  if (graphSpace) graphSpace.setMoving(!graphSpace.moving);
+  paintGraphMotion();
+}
+
 function destroyGraph() {
+  destroySpace();
   if (state.cy) { try { state.cy.destroy(); } catch (e) {} state.cy = null; }
 }
 
@@ -3315,7 +3376,12 @@ async function renderGraph() {
         ${[50, 100, 150, 300, 500].map(v => `<option value="${v}"${graphState.limit === v ? ' selected' : ''}>${v} entities</option>`).join('')}
       </select>
       <button onclick="graphLayout(true)" title="Shake the layout">Re-layout</button>
-      <button onclick="state.cy && state.cy.animate({fit:{padding:30}, duration:350})">Fit</button>`)}
+      <button onclick="graphFit()">Fit</button>
+      <span class="gview" role="group" aria-label="View">
+        <button type="button" class="chip" data-gview="3d" onclick="graphSetView('3d')">3D space</button>
+        <button type="button" class="chip" data-gview="2d" onclick="graphSetView('2d')">2D flat</button>
+      </span>
+      <button id="g-motion" onclick="graphToggleMotion()">Pause motion</button>`)}
     <div class="gmeta" id="g-meta"></div>
     <div class="gwrap">
       <div id="cy"></div>
@@ -3478,7 +3544,8 @@ function drawGraph(data) {
   cy.on('tap', 'edge', ev => { hideGraphTip(); showEdgePanel(ev.target); });
   cy.on('tap', ev => { if (ev.target === cy) closeGraphPanel(); });
   cy.on('dbltap', 'node', ev => { graphFocus(ev.target.data('label')); });
-  graphLayout(false);
+  graphLaidOut = false;
+  applyGraphView();
 }
 
 /* Hover card: the facts behind an entity or a relation, so the graph reads as
@@ -3556,6 +3623,8 @@ async function showGraphTip(el, pos) {
 function graphLayout(shake) {
   const cy = state.cy;
   if (!cy) return;
+  if (graphSpace) { graphSpace.layout(shake); return; }
+  graphLaidOut = true;
   const n = cy.nodes().length, big = n > 250;
   // Small graphs get tighter spacing; big ones need room.
   const repulsion = n < 60 ? 5500 : n < 200 ? 9500 : 14000, edgeLen = n < 60 ? 75 : n < 200 ? 95 : 120;
