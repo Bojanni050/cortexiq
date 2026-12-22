@@ -100,7 +100,9 @@ function sessionIDOf(event) {
 }
 
 function roleOf(m) {
-  return m?.info?.role ?? m?.role
+  // OpenCode 2.x messages carry the role in "type" ("user", "assistant",
+  // "idle"); older shapes use "role".
+  return m?.info?.role ?? m?.role ?? m?.type
 }
 
 function idOf(m) {
@@ -116,6 +118,8 @@ function textOf(m) {
       .join("\n\n")
       .trim()
   }
+  // A 2.x user message has its text directly on the message.
+  if (typeof m?.text === "string") return m.text.trim()
   const c = m?.content
   if (typeof c === "string") return c.trim()
   if (Array.isArray(c)) {
