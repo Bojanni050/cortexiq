@@ -357,6 +357,19 @@ func main() {
 				},
 			},
 			{
+				Name:      "hindsight-convert",
+				Usage:     "Turn a Hindsight bank archive into a file for 'import'; needs no database",
+				ArgsUsage: "<archive.zip>",
+				Action:    hindsightConvertCmd,
+				Flags: []cli.Flag{
+					&cli.StringFlag{Name: "namespace", Aliases: []string{"n"}, Usage: "Target namespace for what no --split claims, for example /hindsight/bojan"},
+					&cli.StringSliceFlag{Name: "split", Aliases: []string{"s"}, Usage: "tag=/namespace: file memories with this tag there (repeatable; first match wins)"},
+					&cli.BoolFlag{Name: "list-tags", Usage: "Only list the archive's tags with their fact counts"},
+					&cli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "Output file (default: stdout)"},
+					&cli.BoolFlag{Name: "observations", Usage: "Also import observations, as facts with confidence 0.7"},
+				},
+			},
+			{
 				Name:      "import",
 				Usage:     "Import a file written by 'export'; embeddings are recomputed with the configured model",
 				ArgsUsage: "<file|->",
@@ -1137,7 +1150,7 @@ func firstCommand(args []string) string {
 // list is the only thing available: that is what firstCommand exists for.
 func skipBootstrap(command string) bool {
 	switch command {
-	case "version", "connect", "disconnect", "hook":
+	case "version", "connect", "disconnect", "hook", "hindsight-convert":
 		return true
 	default:
 		return false
