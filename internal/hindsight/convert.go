@@ -1,6 +1,7 @@
-// Package hindsight converts a Hindsight bank archive (the zip written by
-// "hindsight-admin export-bank") into the JSON Lines format "cortexiq import"
-// reads.
+// Package hindsight converts Hindsight memories into the JSON Lines format
+// "cortexiq import" reads. It takes a bank archive (the zip written by
+// "hindsight-admin export-bank") or a flat JSON list of memory units, as a dump
+// of the memories/list API gives.
 //
 // World and experience facts become episodes, so CortexIQ consolidates them
 // itself. Observations are Hindsight's own consolidation of those facts and are
@@ -10,6 +11,7 @@ package hindsight
 
 import (
 	"archive/zip"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -112,20 +114,110 @@ type record struct {
 	Tags       []string   `json:"tags,omitempty"`
 }
 
-// Convert reads the archive and writes a header line plus one record per line.
-func Convert(z *zip.Reader, w io.Writer, opts Options) (Stats, error) {
-	st := Stats{Namespaces: map[string]int{}}
-	if err := checkNamespace(opts.Namespace); err != nil {
-		return st, err
-	}
+// bank is what either input format boils down to.
+type bank struct {
+	id           string
+	documents    []document
+	observations []fact
+}
 
+// Convert reads a bank archive and writes a header line plus one record per line.
+func Convert(z *zip.Reader, w io.Writer, opts Options) (Stats, error) {
+	b, err := readArchive(z)
+	if err != nil {
+		return Stats{}, err
+	}
+	return b.write(w, opts)
+}
+
+// ConvertList does the same for a flat JSON list of memory units.
+func ConvertList(r io.Reader, w io.Writer, opts Options) (Stats, error) {
+	b, err := readList(r)
+	if err != nil {
+		return Stats{}, err
+	}
+	return b.write(w, opts)
+}
+
+func readArchive(z *zip.Reader) (bank, error) {
+	var b bank
 	var manifest struct {
 		SourceBankID string `json:"source_bank_id"`
 	}
 	if err := readJSON(z, "manifest.json", &manifest); err != nil {
-		return st, fmt.Errorf("hindsight: not a bank archive: %w", err)
+		return b, fmt.Errorf("hindsight: not a bank archive: %w", err)
 	}
-	st.Bank = manifest.SourceBankID
+	b.id = manifest.SourceBankID
+
+	var names []string
+	for _, f := range z.File {
+		if strings.HasPrefix(f.Name, "documents/") && strings.HasSuffix(f.Name, ".json") {
+			names = append(names, f.Name)
+		}
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		var doc document
+		if err := readJSON(z, name, &doc); err != nil {
+			return b, fmt.Errorf("hindsight: %s: %w", name, err)
+		}
+		b.documents = append(b.documents, doc)
+	}
+	if has(z, "observations.json") {
+		if err := readJSON(z, "observations.json", &b.observations); err != nil {
+			return b, fmt.Errorf("hindsight: observations.json: %w", err)
+		}
+	}
+	return b, nil
+}
+
+// readList reads memory units as the list API returns them: a bare array, or an
+// object holding it under "items". The event date is called "date" there.
+func readList(r io.Reader) (bank, error) {
+	var b bank
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		return b, err
+	}
+	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
+	type unit struct {
+		fact
+		Date string `json:"date"`
+	}
+	var units []unit
+	if err := json.Unmarshal(raw, &units); err != nil {
+		var page struct {
+			Items []unit `json:"items"`
+		}
+		if json.Unmarshal(raw, &page) != nil || page.Items == nil {
+			return b, fmt.Errorf("hindsight: not a list of memory units: %w", err)
+		}
+		units = page.Items
+	}
+	var doc document
+	for _, u := range units {
+		f := u.fact
+		if f.EventDate == "" {
+			f.EventDate = u.Date
+		}
+		switch f.FactType {
+		case "world", "experience":
+			doc.Facts = append(doc.Facts, f)
+		case "observation":
+			b.observations = append(b.observations, f)
+		default:
+			return b, fmt.Errorf("hindsight: unknown fact type %q", f.FactType)
+		}
+	}
+	b.documents = []document{doc}
+	return b, nil
+}
+
+func (b bank) write(w io.Writer, opts Options) (Stats, error) {
+	st := Stats{Bank: b.id, Namespaces: map[string]int{}}
+	if err := checkNamespace(opts.Namespace); err != nil {
+		return st, err
+	}
 
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
@@ -164,23 +256,11 @@ func Convert(z *zip.Reader, w io.Writer, opts Options) (Stats, error) {
 		return nil
 	}
 
-	var names []string
-	for _, f := range z.File {
-		if strings.HasPrefix(f.Name, "documents/") && strings.HasSuffix(f.Name, ".json") {
-			names = append(names, f.Name)
-		}
-	}
-	sort.Strings(names)
-
 	// Tags per fact, so an observation without a routing tag of its own can
 	// follow the facts it was built from.
 	factTags := map[source][]string{}
 
-	for _, name := range names {
-		var doc document
-		if err := readJSON(z, name, &doc); err != nil {
-			return st, fmt.Errorf("hindsight: %s: %w", name, err)
-		}
+	for _, doc := range b.documents {
 		st.Documents++
 		for i, f := range doc.Facts {
 			all := append(append([]string{}, f.Tags...), doc.Tags...)
@@ -208,13 +288,7 @@ func Convert(z *zip.Reader, w io.Writer, opts Options) (Stats, error) {
 		}
 	}
 
-	var observations []fact
-	if has(z, "observations.json") {
-		if err := readJSON(z, "observations.json", &observations); err != nil {
-			return st, fmt.Errorf("hindsight: observations.json: %w", err)
-		}
-	}
-	for _, o := range observations {
+	for _, o := range b.observations {
 		if !opts.Observations {
 			st.ObservationsSkipped++
 			continue
@@ -341,17 +415,28 @@ func isSession(tag string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(tag)), "session:")
 }
 
-// TagCounts reports how many facts carry each tag, to choose routes by.
+// TagCounts reports how many facts in an archive carry each tag, to choose
+// routes by.
 func TagCounts(z *zip.Reader) (map[string]int, error) {
+	b, err := readArchive(z)
+	if err != nil {
+		return nil, err
+	}
+	return b.tagCounts(), nil
+}
+
+// ListTagCounts does the same for a flat JSON list.
+func ListTagCounts(r io.Reader) (map[string]int, error) {
+	b, err := readList(r)
+	if err != nil {
+		return nil, err
+	}
+	return b.tagCounts(), nil
+}
+
+func (b bank) tagCounts() map[string]int {
 	counts := map[string]int{}
-	for _, f := range z.File {
-		if !strings.HasPrefix(f.Name, "documents/") || !strings.HasSuffix(f.Name, ".json") {
-			continue
-		}
-		var doc document
-		if err := readJSON(z, f.Name, &doc); err != nil {
-			return nil, fmt.Errorf("hindsight: %s: %w", f.Name, err)
-		}
+	for _, doc := range b.documents {
 		for _, fact := range doc.Facts {
 			seen := map[string]bool{}
 			for _, raw := range append(append([]string{}, fact.Tags...), doc.Tags...) {
@@ -362,7 +447,7 @@ func TagCounts(z *zip.Reader) (map[string]int, error) {
 			}
 		}
 	}
-	return counts, nil
+	return counts
 }
 
 // split cuts content that is too long for one memory, preferably at a space.

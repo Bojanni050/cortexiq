@@ -8,18 +8,52 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/Bojanni050/cortexiq/internal/hindsight"
 	"github.com/urfave/cli/v3"
 )
 
-// printTagCounts lists the archive's tags, most used first.
-func printTagCounts(z *zip.Reader) error {
-	counts, err := hindsight.TagCounts(z)
-	if err != nil {
-		return err
+// hindsightSource is one of the two inputs: a bank archive or a JSON list.
+type hindsightSource struct {
+	tagCounts func() (map[string]int, error)
+	convert   func(io.Writer, hindsight.Options) (hindsight.Stats, error)
+	close     func() error
+}
+
+// openHindsight picks the reader by extension: .json is a flat list of memory
+// units, anything else the zip from hindsight-admin export-bank.
+func openHindsight(path string) (hindsightSource, error) {
+	if strings.EqualFold(filepath.Ext(path), ".json") {
+		f, err := os.Open(path)
+		if err != nil {
+			return hindsightSource{}, err
+		}
+		return hindsightSource{
+			tagCounts: func() (map[string]int, error) { return hindsight.ListTagCounts(f) },
+			convert: func(w io.Writer, o hindsight.Options) (hindsight.Stats, error) {
+				return hindsight.ConvertList(f, w, o)
+			},
+			close: f.Close,
+		}, nil
 	}
+	z, err := zip.OpenReader(path)
+	if err != nil {
+		return hindsightSource{}, err
+	}
+	return hindsightSource{
+		tagCounts: func() (map[string]int, error) { return hindsight.TagCounts(&z.Reader) },
+		convert: func(w io.Writer, o hindsight.Options) (hindsight.Stats, error) {
+			return hindsight.Convert(&z.Reader, w, o)
+		},
+		close: z.Close,
+	}, nil
+}
+
+// printTagCounts lists the tags, most used first.
+func printTagCounts(counts map[string]int) {
 	names := make([]string, 0, len(counts))
 	for t := range counts {
 		names = append(names, t)
@@ -33,23 +67,27 @@ func printTagCounts(z *zip.Reader) error {
 	for _, t := range names {
 		fmt.Printf("%6d  %s\n", counts[t], t)
 	}
-	return nil
 }
 
-// hindsightConvertCmd turns a Hindsight bank archive into an import file. It
+// hindsightConvertCmd turns Hindsight memories into an import file. It
 // needs no database, so it runs on any machine that has the archive.
 func hindsightConvertCmd(_ context.Context, cmd *cli.Command) error {
 	if cmd.Args().Len() == 0 {
-		return fmt.Errorf("archive argument is required (the zip from hindsight-admin export-bank)")
+		return fmt.Errorf("input argument is required: the zip from hindsight-admin export-bank, or a .json list of memories")
 	}
-	z, err := zip.OpenReader(cmd.Args().First())
+	src, err := openHindsight(cmd.Args().First())
 	if err != nil {
 		return err
 	}
-	defer z.Close()
+	defer src.close()
 
 	if cmd.Bool("list-tags") {
-		return printTagCounts(&z.Reader)
+		counts, err := src.tagCounts()
+		if err != nil {
+			return err
+		}
+		printTagCounts(counts)
+		return nil
 	}
 	if cmd.String("namespace") == "" {
 		return fmt.Errorf("--namespace is required")
@@ -73,7 +111,7 @@ func hindsightConvertCmd(_ context.Context, cmd *cli.Command) error {
 		out = f
 	}
 	bw := bufio.NewWriter(out)
-	st, err := hindsight.Convert(&z.Reader, bw, hindsight.Options{
+	st, err := src.convert(bw, hindsight.Options{
 		Namespace:    cmd.String("namespace"),
 		Observations: cmd.Bool("observations"),
 		Routes:       routes,

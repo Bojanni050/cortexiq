@@ -358,8 +358,8 @@ func main() {
 			},
 			{
 				Name:      "hindsight-convert",
-				Usage:     "Turn a Hindsight bank archive into a file for 'import'; needs no database",
-				ArgsUsage: "<archive.zip>",
+				Usage:     "Turn a Hindsight export into a file for 'import'; needs no database",
+				ArgsUsage: "<archive.zip|memories.json>",
 				Action:    hindsightConvertCmd,
 				Flags: []cli.Flag{
 					&cli.StringFlag{Name: "namespace", Aliases: []string{"n"}, Usage: "Target namespace for what no --split claims, for example /hindsight/bojan"},

@@ -121,6 +121,30 @@ func TestConvertSplit(t *testing.T) {
 	}
 }
 
+func TestConvertList(t *testing.T) {
+	list := "\ufeff" + `[
+		{"text":"a","fact_type":"world","date":"2026-03-01T10:00:00+00:00","tags":["x"]},
+		{"text":"b","fact_type":"experience","occurred_start":"2026-04-01T10:00:00Z","tags":null},
+		{"text":"c","fact_type":"observation","proof_count":2}]`
+	for _, in := range []string{list, `{"items":` + strings.TrimPrefix(list, "\ufeff") + `}`} {
+		var out bytes.Buffer
+		st, err := hindsight.ConvertList(strings.NewReader(in), &out, hindsight.Options{Namespace: "/h", Observations: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.Episodes != 2 || st.ObservationFacts != 1 || st.Undated != 0 {
+			t.Fatalf("stats %+v", st)
+		}
+		if !strings.Contains(out.String(), `"occurred_at":"2026-03-01T10:00:00Z"`) {
+			t.Error("date not used as event date")
+		}
+		dryRun(t, out.Bytes())
+	}
+	if _, err := hindsight.ConvertList(strings.NewReader(`{"a":1}`), &bytes.Buffer{}, hindsight.Options{Namespace: "/h"}); err == nil {
+		t.Error("non-list accepted")
+	}
+}
+
 // TestConvertArchive runs against a real archive when one is named.
 func TestConvertArchive(t *testing.T) {
 	path := os.Getenv("HINDSIGHT_ARCHIVE")
