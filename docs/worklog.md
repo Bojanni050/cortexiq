@@ -1094,3 +1094,25 @@
 - **Ook gerepareerd**: de adapter negeerde `allowAll` uit de capture-config, dus de thoughts-hook logde in Claude Code tot nu toe alleen in cortexiq. Nu alle projecten, min `exclude` en `skipTerms`.
 - **Verificatie**: plugin laadt volgens `opencode.log`; met nagebootste gebeurtenissen komt er een juiste logregel. Nog geen echte beurt gezien. Het veld voor de exitcode van een mislukt commando is een aanname.
 - **Bevestigd** (22:23 UTC): een echte OpenChamber-beurt in `melodiq` gaf een logregel. De foutroute is niet in een echte beurt gezien, maar in `opencode.db` hebben mislukte shellcommando's `status: completed` met `metadata.exit = 1`, zoals de plugin aanneemt.
+
+## 2026-12-23 — Omzetter voor Hindsight-banken
+
+- **Aanleiding**: `cortexiq import` leest alleen zijn eigen exportformaat; Hindsight kent andere fact types.
+- **Wijziging**: nieuw commando `cortexiq hindsight-convert <archief.zip> -n <namespace> [-o bestand] [--observations]` (`internal/hindsight/`, `cmd/cli/hindsight.go`, `cmd/cli/main.go`). Leest de zip van `hindsight-admin export-bank`, zonder database. `world` en `experience` worden episodes; observations alleen op verzoek, als fact met confidence 0.7. Te lange teksten worden gesplitst, tags genormaliseerd (tag `hindsight` erbij, max 8).
+- **Niet meegenomen**: entiteiten, causale links, mental models, directives, webhooks, originele documenttekst.
+- **Verificatie**: unit-test via de echte import-validatie (dry-run), en drie testarchieven uit de Hindsight-repo (tot 1812 episodes, 131 observations) zonder geweigerde records. Nog niet gedraaid op een eigen bank; niets geïmporteerd. Gecommit als 4bdda87.
+- **Droge run op een echte bank** (proefexport `bojan` van 2026-11-20): 358 documenten, 969 episodes, 631 observations als fact, 3 dubbelen, 0 geweigerd. 354 tags vielen weg door de grens van 8; `session:`-tags komen daarom nu achteraan. Niets geïmporteerd; de lokale kopie is verwijderd.
+
+## 2026-12-23 — hindsight-convert kan uitsplitsen op tag
+
+- **Aanleiding**: een bank mengt onderwerpen; alles in één namespace is ongewenst.
+- **Wijziging**: `--split tag=/namespace` (herhaalbaar, eerste die past wint), `--list-tags` om tags met aantallen te zien. Wat geen route krijgt gaat naar `-n`. Een observation zonder passende eigen tag volgt de feiten waaruit hij is gebouwd. De tag die de route bepaalt blijft altijd behouden.
+- **Verificatie**: unit-test en een testarchief van Hindsight (415 records naar de route, 197 naar de rest). Niet opnieuw op de eigen bank gedraaid. Gecommit als 4bdda87.
+- **Uitgesplitste droge run** op een eigen proefbank: 969 episodes, verdeeld over bestaande namespaces; het grootste deel heeft nog geen route. Niets geïmporteerd, lokale kopie verwijderd.
+
+## 2026-12-23 — hindsight-convert leest ook een JSON-lijst
+
+- **Aanleiding**: oude back-ups zijn een platte JSON-lijst (vorm van `memories/list`), niet de zip van `export-bank`.
+- **Wijziging**: een invoerbestand met extensie `.json` wordt als lijst gelezen (ook `{"items": [...]}`); `--split`, `--list-tags` en `--observations` werken hetzelfde.
+- **Verificatie**: unit-test en een droge omzetting van een eigen back-up: 491 episodes, 466 observations, geen record zonder datum. Niets geïmporteerd. Gecommit als 5a5d81b.
+- **Oude Hindsight-datamap uitgelezen**: op een kopie in een afgesloten tijdelijke container, daarna kopie, container en image verwijderd. De JSON staat buiten de repo. Droge omzetting: 1824 episodes, 973 observations. Niets geïmporteerd.
