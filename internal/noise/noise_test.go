@@ -30,11 +30,17 @@ func TestScoreContent_Secret(t *testing.T) {
 		{"github token", "my key is ghp_abcdefghijklmnopqrstuvwxyz1234", "github_token"},
 		{"aws key", "AKIAIOSFODNN7EXAMPLE", "aws_access_key"},
 		{"openai key", "sk-projabcdefghijklmnopqrstuvwxyz", "openai_key"},
+		{"openai proj key", "sk-proj-abcdefghijklmnopqrstuvwxyz1234", "openai_key"},
+		{"openai svcacct key", "sk-svcacct-abcdefghijklmnopqrstuvwxyz1234", "openai_key"},
 		{"slack token", "xoxb-1234567890-abcdefghijkl", "slack_token"},
 		{"google api key", "AIza" + strings.Repeat("a", 35), "google_api_key"},
 		{"private key block", "-----BEGIN RSA PRIVATE KEY-----\nMIIE...", "private_key_block"},
+		{"private key full block", "-----BEGIN PRIVATE KEY-----\nMIIEabc\n-----END PRIVATE KEY-----", "private_key_block"},
 		{"password assignment", "password = hunter2secret", "secret_assignment"},
+		{"quoted password", `password = "my secret pass"`, "secret_assignment"},
 		{"postgres conn string", "postgres://user:secretpw@db.example.com:5432/app", "connection_string_credentials"},
+		{"rediss conn string", "rediss://default:secretpw@cache.example.com:6380", "connection_string_credentials"},
+		{"https basic auth", "https://user:secretpw@api.example.com/v1", "connection_string_credentials"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -473,6 +473,10 @@ func (b *Brain) resolveNamespaceIDs(ctx context.Context, paths []string) ([]int6
 		}
 	}
 
+	if len(allIDs) == 0 {
+		// Return non-nil empty slice so downstream query helpers fail closed.
+		return []int64{}, nil
+	}
 	return allIDs, nil
 }
 

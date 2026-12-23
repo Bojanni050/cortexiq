@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Bojanni050/cortexiq/internal/scope"
+	"github.com/mark3labs/mcp-go/mcp"
 )
 
 // A read-only token used to be refused reflect, because the allowlist named the
@@ -98,5 +99,62 @@ func TestReadOnlyTokenMayListTools(t *testing.T) {
 			t.Fatalf("%s = %d reached=%v, want 200 and pass through", body, w.Code, reached)
 		}
 		reached = false
+	}
+}
+
+func TestReadOnlyMCPFailsClosed(t *testing.T) {
+	roCtx := scope.With(context.Background(), scope.Principal{Name: "agent", ReadOnly: true})
+	cases := []struct {
+		name string
+		body string
+		want int
+	}{
+		{"empty", "", http.StatusBadRequest},
+		{"malformed", `{"method":"tools/call"`, http.StatusBadRequest},
+		{"batch_array", `[{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"remember"}}]`, http.StatusBadRequest},
+		{"oversized", `{"method":"tools/list","pad":"` + strings.Repeat("a", 1<<20) + `"}`, http.StatusRequestEntityTooLarge},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reached := false
+			next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true })
+			handler := readOnlyMCP("", next)
+
+			r := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(tc.body)).WithContext(roCtx)
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+
+			if w.Code != tc.want {
+				t.Fatalf("%s = %d, want %d (body=%q)", tc.name, w.Code, tc.want, w.Body.String())
+			}
+			if reached {
+				t.Fatalf("%s bypassed readOnlyMCP", tc.name)
+			}
+		})
+	}
+}
+
+func TestReadOnlyToolGuard(t *testing.T) {
+	roCtx := scope.With(context.Background(), scope.Principal{Name: "agent", ReadOnly: true})
+	reached := false
+	guarded := readOnlyToolGuard(func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		reached = true
+		return mcp.NewToolResultText("ok"), nil
+	})
+
+	req := mcp.CallToolRequest{}
+	req.Params.Name = "remember"
+	res, err := guarded(roCtx, req)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if reached || res == nil || !res.IsError {
+		t.Fatalf("expected tool guard to refuse mutating tool, reached=%v res=%v", reached, res)
+	}
+
+	req.Params.Name = "recall"
+	res, err = guarded(roCtx, req)
+	if err != nil || !reached || res == nil || res.IsError {
+		t.Fatalf("expected read tool to pass, reached=%v res=%v err=%v", reached, res, err)
 	}
 }

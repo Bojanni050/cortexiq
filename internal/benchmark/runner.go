@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Bojanni050/cortexiq/internal/brain"
 )
@@ -69,7 +71,12 @@ func (r *CortexIQRunner) Run(ctx context.Context, dataset *Dataset, cfg Config) 
 	// memories. The DeleteNamespace cascade removes all child namespaces and
 	// their data.
 	if !cfg.Keep {
-		_ = r.brain.DeleteNamespace(ctx, cfg.Namespace)
+		if !isBenchmarkNamespace(cfg.Namespace) {
+			return report, fmt.Errorf("benchmark: refusing to delete non-benchmark namespace %q", cfg.Namespace)
+		}
+		if err := r.brain.DeleteNamespace(ctx, cfg.Namespace); err != nil {
+			return report, fmt.Errorf("benchmark: delete namespace %q: %w", cfg.Namespace, err)
+		}
 	}
 
 	return report, nil
@@ -185,7 +192,11 @@ func formatSession(s Session) string {
 		fmt.Fprintf(&sb, "[Conversation on %s]\n", s.Date)
 	}
 	for _, turn := range s.Turns {
-		role := strings.ToUpper(turn.Role[:1]) + turn.Role[1:]
+		role := "Unknown"
+		if turn.Role != "" {
+			r, size := utf8.DecodeRuneInString(turn.Role)
+			role = string(unicode.ToUpper(r)) + turn.Role[size:]
+		}
 		fmt.Fprintf(&sb, "%s: %s\n", role, turn.Content)
 	}
 	return strings.TrimSpace(sb.String())
@@ -284,6 +295,10 @@ func summarizeResults(results []ItemResult) Summary {
 	}
 
 	return summary
+}
+
+func isBenchmarkNamespace(ns string) bool {
+	return ns == "/benchmark" || strings.HasPrefix(ns, "/benchmark/")
 }
 
 // normalizeNamespace ensures the namespace starts with / and has no trailing /.

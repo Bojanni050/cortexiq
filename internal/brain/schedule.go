@@ -22,6 +22,9 @@ func (b *Brain) SeedSchedule(ctx context.Context, cfg schedule.Config) error {
 // SetScheduleConfig validates and stores the schedule, then wakes the running
 // consolidator so the change applies without a restart.
 func (b *Brain) SetScheduleConfig(ctx context.Context, cfg schedule.Config) error {
+	if err := requireWrite(ctx); err != nil {
+		return err
+	}
 	if err := schedule.NewStore(b.pool).Save(ctx, cfg); err != nil {
 		return err
 	}

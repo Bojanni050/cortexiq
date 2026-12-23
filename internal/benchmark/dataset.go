@@ -82,6 +82,11 @@ func (d *Dataset) Validate() error {
 			if len(s.Turns) == 0 {
 				return fmt.Errorf("item %q session %d has no turns", item.ID, j)
 			}
+			for k, turn := range s.Turns {
+				if strings.TrimSpace(turn.Role) == "" {
+					return fmt.Errorf("item %q session %d turn %d has empty role", item.ID, j, k)
+				}
+			}
 			if s.ID != "" {
 				if sessionIDs[s.ID] {
 					return fmt.Errorf("item %q has duplicate session id %q", item.ID, s.ID)

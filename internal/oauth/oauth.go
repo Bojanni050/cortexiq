@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -386,28 +387,33 @@ func knownScope(s string) bool {
 // isLoopback reports whether the request came from the machine itself, which is
 // how the reverse proxy reaches us.
 func isLoopback(remoteAddr string) bool {
-	host := remoteAddr
-	if i := strings.LastIndex(host, ":"); i > 0 {
-		host = host[:i]
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		host = remoteAddr
 	}
-	return host == "127.0.0.1" || host == "::1" || host == "localhost"
+	host = strings.Trim(host, "[]")
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
+	}
+	return strings.EqualFold(host, "localhost")
 }
 
 // clientIP is the address used for rate limiting. X-Forwarded-For is only
-// trusted when the direct peer is the local reverse proxy: otherwise any caller
-// could pick its own bucket.
+// trusted when the direct peer is the local reverse proxy, and only the
+// rightmost (proxy-appended) entry is taken when it parses as an IP.
 func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	host = strings.Trim(host, "[]")
 	if isLoopback(r.RemoteAddr) {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			if i := strings.IndexByte(xff, ','); i > 0 {
-				return strings.TrimSpace(xff[:i])
+			last := strings.TrimSpace(xff[strings.LastIndexByte(xff, ',')+1:])
+			if ip := net.ParseIP(last); ip != nil {
+				return ip.String()
 			}
-			return strings.TrimSpace(xff)
 		}
-	}
-	host := r.RemoteAddr
-	if i := strings.LastIndex(host, ":"); i > 0 {
-		host = host[:i]
 	}
 	return host
 }

@@ -109,6 +109,9 @@ func (b *Brain) AdmitWrite(ctx context.Context, namespaceSlug, content string, i
 // write survives a crash of either process, which is why the caller may report
 // "accepted" instead of "stored".
 func (b *Brain) EnqueueWrite(ctx context.Context, payload WritePayload) (int64, error) {
+	if err := requireWrite(ctx); err != nil {
+		return 0, err
+	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return 0, fmt.Errorf("marshal write payload: %w", err)
@@ -229,16 +232,20 @@ func (b *Brain) RetryWriteJob(ctx context.Context, id int64, cause error, delay 
 	return nil
 }
 
-// RecoverStaleWrites requeues jobs whose worker died mid-run. staleAfter is
-// generous on purpose: a cold embedding model takes seconds, not minutes, so a
-// job stuck past that is a dead worker rather than a slow one.
+// RecoverStaleWrites requeues jobs whose worker died mid-run, or marks them
+// failed once they have exhausted DefaultWriteWorkerConfig().MaxAttempts so a
+// poison-pill job cannot loop forever.
 func (b *Brain) RecoverStaleWrites(ctx context.Context, staleAfter time.Duration) (int64, error) {
+	maxAttempts := DefaultWriteWorkerConfig().MaxAttempts
 	tag, err := b.pool.Exec(ctx,
 		`UPDATE write_jobs
-		 SET state = $1, started_at = NULL, next_attempt_at = NULL,
-		     error = 'recovered after a stalled worker'
+		 SET state = CASE WHEN attempts >= $4 THEN $5 ELSE $1 END,
+		     started_at = NULL,
+		     next_attempt_at = NULL,
+		     finished_at = CASE WHEN attempts >= $4 THEN now() ELSE NULL END,
+		     error = CASE WHEN attempts >= $4 THEN 'gave up after stalled worker' ELSE 'recovered after a stalled worker' END
 		 WHERE state = $2 AND started_at < now() - make_interval(secs => $3)`,
-		WriteJobQueued, WriteJobRunning, staleAfter.Seconds())
+		WriteJobQueued, WriteJobRunning, staleAfter.Seconds(), maxAttempts, WriteJobFailed)
 	if err != nil {
 		return 0, fmt.Errorf("recover stale writes: %w", err)
 	}

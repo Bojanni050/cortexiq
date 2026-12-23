@@ -67,6 +67,9 @@ func validateReason(reason string) error {
 // and the record keeps what was withdrawn and why, so a later reader can see
 // the correction instead of silently finding nothing.
 func (b *Brain) RetractEpisode(ctx context.Context, namespaceSlugs []string, query, reason, actor string) (*Retraction, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	if err := validateReason(reason); err != nil {
 		return nil, err
 	}
@@ -82,6 +85,9 @@ func (b *Brain) RetractEpisode(ctx context.Context, namespaceSlugs []string, que
 // first, and must not: two episodes can be close enough for a query to land on
 // the wrong one.
 func (b *Brain) RetractEpisodeByID(ctx context.Context, episodeID int64, reason, actor string) (*Retraction, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	if err := validateReason(reason); err != nil {
 		return nil, err
 	}
@@ -105,6 +111,9 @@ func (b *Brain) RetractEpisodeByID(ctx context.Context, episodeID int64, reason,
 
 // RetractFact withdraws a stored fact by id.
 func (b *Brain) RetractFact(ctx context.Context, factID int64, reason, actor string) (*Retraction, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	if err := validateReason(reason); err != nil {
 		return nil, err
 	}

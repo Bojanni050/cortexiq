@@ -2,6 +2,7 @@ package schedule
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"time"
 )
@@ -100,8 +101,14 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	}
 	s.status = Status{Mode: cfg.Mode, Interval: cfg.Interval()}
 
-	episodes := s.Episodes()
-	changes := s.Changes()
+	var episodes <-chan struct{}
+	if s.Episodes != nil {
+		episodes = s.Episodes()
+	}
+	var changes <-chan struct{}
+	if s.Changes != nil {
+		changes = s.Changes()
+	}
 	// A nil channel blocks forever in select, which is exactly "disabled".
 	var now <-chan struct{}
 	if s.Now != nil {
@@ -151,7 +158,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 		// A retry armed by the previous run is spent by now; the dashboard
 		// should stop counting it down while this one is decided.
 		s.publish(func(st *Status) { st.RetryAt = time.Time{} })
-		ids, err := s.Pending(ctx)
+		ids, err := s.callPending(ctx)
 		if err != nil {
 			s.logf("schedule: cannot read pending work: %v", err)
 			return
@@ -177,6 +184,29 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	armRetry(ctx)
 
 	for {
+		if ctx.Err() != nil {
+			s.logf("schedule: stopped")
+			return nil
+		}
+		// Let cancellation and config reloads take priority over sustained event bursts.
+		select {
+		case <-ctx.Done():
+			s.logf("schedule: stopped")
+			return nil
+		case <-changes:
+			next, err := s.callConfig(ctx)
+			if err != nil {
+				s.logf("schedule: cannot reload schedule, keeping %s: %v", cfg.Mode, err)
+			} else if err := next.Validate(); err != nil {
+				s.logf("schedule: stored schedule is invalid, keeping %s: %v", cfg.Mode, err)
+			} else {
+				cfg = next
+				arm()
+				s.logf("schedule: now mode=%s interval=%s", cfg.Mode, cfg.Interval())
+			}
+			continue
+		default:
+		}
 		// Events that arrived while a run was going become the next run. The
 		// set collapses repeats, so a burst is one run per namespace.
 		ids := s.drain()
@@ -211,7 +241,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 			// tick, so a permanently failing batch cannot spin.
 			retryC = nil
 			s.publish(func(st *Status) { st.RetryAt = time.Time{} })
-			left, err := s.Pending(ctx)
+			left, err := s.callPending(ctx)
 			if err != nil {
 				s.logf("schedule: cannot read pending work: %v", err)
 				continue
@@ -228,7 +258,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 		case <-episodes:
 			// Only a wake-up; the next iteration drains the namespaces.
 		case <-changes:
-			next, err := s.Config(ctx)
+			next, err := s.callConfig(ctx)
 			if err != nil {
 				s.logf("schedule: cannot reload schedule, keeping %s: %v", cfg.Mode, err)
 				continue
@@ -250,7 +280,7 @@ func (s *Scheduler) runAll(ctx context.Context) {
 	if s.Namespaces == nil {
 		return
 	}
-	ids, err := s.Namespaces(ctx)
+	ids, err := s.callNamespaces(ctx)
 	if err != nil {
 		s.logf("schedule: cannot resolve namespaces: %v", err)
 		return
@@ -261,20 +291,24 @@ func (s *Scheduler) runAll(ctx context.Context) {
 // runNamespaces consolidates the namespaces that just received an episode,
 // limited to the configured set.
 func (s *Scheduler) runNamespaces(ctx context.Context, ids []int64) {
-	allowed := map[int64]bool{}
+	var allowed map[int64]bool
 	if s.Namespaces != nil {
-		set, err := s.Namespaces(ctx)
+		set, err := s.callNamespaces(ctx)
 		if err != nil {
 			s.logf("schedule: cannot resolve namespaces: %v", err)
 			return
 		}
+		if len(set) == 0 {
+			return
+		}
+		allowed = make(map[int64]bool, len(set))
 		for _, id := range set {
 			allowed[id] = true
 		}
 	}
 	var run []int64
 	for _, id := range ids {
-		if len(allowed) > 0 && !allowed[id] {
+		if allowed != nil && !allowed[id] {
 			s.logf("schedule: namespace %d is outside the configured set; skipping run", id)
 			continue
 		}
@@ -304,10 +338,46 @@ func (s *Scheduler) run(ctx context.Context, ids []int64) {
 			return
 		}
 		s.publish(func(st *Status) { st.Namespace = id })
-		if err := s.Consolidate(ctx, id); err != nil {
+		if err := s.callConsolidate(ctx, id); err != nil {
 			s.logf("schedule: consolidation failed for namespace %d: %v", id, err)
 		}
 	}
+}
+
+func (s *Scheduler) callNamespaces(ctx context.Context) (ids []int64, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic in Namespaces hook: %v", r)
+		}
+	}()
+	return s.Namespaces(ctx)
+}
+
+func (s *Scheduler) callPending(ctx context.Context) (ids []int64, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic in Pending hook: %v", r)
+		}
+	}()
+	return s.Pending(ctx)
+}
+
+func (s *Scheduler) callConfig(ctx context.Context) (cfg Config, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic in Config hook: %v", r)
+		}
+	}()
+	return s.Config(ctx)
+}
+
+func (s *Scheduler) callConsolidate(ctx context.Context, id int64) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic in Consolidate hook: %v", r)
+		}
+	}()
+	return s.Consolidate(ctx, id)
 }
 
 // drain reads the pending namespaces, sorted and without repeats: a burst of

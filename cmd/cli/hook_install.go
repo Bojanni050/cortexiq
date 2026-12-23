@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -32,10 +33,20 @@ func claudeSettingsPath(override string) (string, error) {
 	return filepath.Join(home, ".claude", "settings.json"), nil
 }
 
-// hookCommand is what settings.json runs. Forward slashes survive both bash
-// and cmd on Windows, and the path is quoted for spaces.
+// shellQuote quotes exe for POSIX shells or Windows cmd so spaces and shell
+// metacharacters cannot inject commands when a hook runs.
+func shellQuote(exe string) string {
+	p := filepath.ToSlash(exe)
+	if runtime.GOOS == "windows" {
+		clean := strings.NewReplacer(`"`, "", `%`, "", `!`, "", "\r", "", "\n", "").Replace(p)
+		return `"` + clean + `"`
+	}
+	return `'` + strings.ReplaceAll(p, `'`, `'\''`) + `'`
+}
+
+// hookCommand is what settings.json runs.
 func hookCommand(exe string) string {
-	return `"` + filepath.ToSlash(exe) + `" ` + hookMarker + ` --client claude-code`
+	return shellQuote(exe) + " " + hookMarker + " --client claude-code"
 }
 
 // jsonObject is a JSON object that keeps its key order, so editing one key does

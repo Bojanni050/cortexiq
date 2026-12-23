@@ -35,22 +35,10 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clientID := r.PostForm.Get("client_id")
-	clientSecret := r.PostForm.Get("client_secret")
-	if id, secret, ok := r.BasicAuth(); ok {
-		// RFC 6749 §2.3.1: the values in Basic auth are form-urlencoded before
-		// base64, so they have to be decoded again.
-		if decoded, err := url.QueryUnescape(id); err == nil {
-			id = decoded
-		}
-		if decoded, err := url.QueryUnescape(secret); err == nil {
-			secret = decoded
-		}
-		if clientID != "" && clientID != id {
-			writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "client_id does not match the credentials.")
-			return
-		}
-		clientID, clientSecret = id, secret
+	clientID, clientSecret, conflict := parseClientCreds(r)
+	if conflict {
+		writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "client_id does not match the credentials.")
+		return
 	}
 
 	client, err := s.resolveClient(r.Context(), clientID)
@@ -211,6 +199,26 @@ func (s *Server) tokenFromRefresh(w http.ResponseWriter, r *http.Request, client
 	})
 }
 
+func parseClientCreds(r *http.Request) (clientID, clientSecret string, conflict bool) {
+	clientID = r.PostForm.Get("client_id")
+	clientSecret = r.PostForm.Get("client_secret")
+	if id, secret, ok := r.BasicAuth(); ok {
+		// RFC 6749 §2.3.1: the values in Basic auth are form-urlencoded before
+		// base64, so they have to be decoded again.
+		if decoded, err := url.QueryUnescape(id); err == nil {
+			id = decoded
+		}
+		if decoded, err := url.QueryUnescape(secret); err == nil {
+			secret = decoded
+		}
+		if clientID != "" && clientID != id {
+			return "", "", true
+		}
+		return id, secret, false
+	}
+	return clientID, clientSecret, false
+}
+
 // revoke implements RFC 7009. It answers 200 even for an unknown token, because
 // a different answer would tell an attacker whether a token exists.
 func (s *Server) revoke(w http.ResponseWriter, r *http.Request) {
@@ -223,20 +231,28 @@ func (s *Server) revoke(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "The request body is not a valid form.")
 		return
 	}
-	if clientID := r.PostForm.Get("client_id"); clientID != "" {
+	clientID, clientSecret, conflict := parseClientCreds(r)
+	if conflict {
+		writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "client_id does not match the credentials.")
+		return
+	}
+	var authClientID string
+	if clientID != "" {
 		client, err := s.resolveClient(r.Context(), clientID)
 		if err != nil {
 			writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "Unknown client.")
 			return
 		}
-		if !clientAuthenticated(client, r.PostForm.Get("client_secret")) {
+		if !clientAuthenticated(client, clientSecret) {
+			w.Header().Set("WWW-Authenticate", `Basic realm="cortexiq"`)
 			writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "Client authentication failed.")
 			return
 		}
+		authClientID = client.ID
 	}
 	secret := r.PostForm.Get("token")
 	if secret != "" {
-		if err := s.store.Revoke(r.Context(), hashSecret(secret), s.now()); err != nil {
+		if err := s.store.Revoke(r.Context(), hashSecret(secret), authClientID, s.now()); err != nil {
 			s.log.Warn("oauth: revoke failed", "err", err)
 		}
 	}

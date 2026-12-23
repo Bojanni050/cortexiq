@@ -141,29 +141,35 @@ func (b *Brain) runWriteJob(ctx context.Context, job models.WriteJob, payload Wr
 		Supersedes:   payload.Supersedes,
 		CompleteGoal: payload.CompleteGoal,
 	})
+	// Finalize with a detached short timeout so graceful shutdown cancelling ctx
+	// right after RememberWithOutcome commits does not leave the job stuck running
+	// and get re-executed as a duplicate.
+	finCtx, finCancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer finCancel()
+
 	switch {
 	case err == nil:
-		if err := b.FinishWriteJob(ctx, job.ID, WriteJobDone, out.ID, nil); err != nil {
+		if err := b.FinishWriteJob(finCtx, job.ID, WriteJobDone, out.ID, nil); err != nil {
 			log.Printf("write worker: job %d stored but not marked done: %v", job.ID, err)
 		}
 	case errors.Is(err, ErrSocialCloser), errors.Is(err, ErrWriteFiltered):
 		// A refusal is an answer, not a failure: the caller would have received
 		// the same verdict synchronously.
-		if err := b.FinishWriteJob(ctx, job.ID, WriteJobSkipped, 0, err); err != nil {
+		if err := b.FinishWriteJob(finCtx, job.ID, WriteJobSkipped, 0, err); err != nil {
 			log.Printf("write worker: job %d skipped but not recorded: %v", job.ID, err)
 		}
 	case permanentWriteError(err):
-		if err := b.FinishWriteJob(ctx, job.ID, WriteJobFailed, 0, err); err != nil {
+		if err := b.FinishWriteJob(finCtx, job.ID, WriteJobFailed, 0, err); err != nil {
 			log.Printf("write worker: job %d failed but not recorded: %v", job.ID, err)
 		}
 		log.Printf("write worker: job %d failed: %v", job.ID, err)
 	case job.Attempts < cfg.MaxAttempts:
-		if err := b.RetryWriteJob(ctx, job.ID, err, time.Duration(job.Attempts)*cfg.RetryDelay); err != nil {
+		if err := b.RetryWriteJob(finCtx, job.ID, err, time.Duration(job.Attempts)*cfg.RetryDelay); err != nil {
 			log.Printf("write worker: job %d could not be retried: %v", job.ID, err)
 		}
 		log.Printf("write worker: job %d attempt %d failed, retrying: %v", job.ID, job.Attempts, err)
 	default:
-		if err := b.FinishWriteJob(ctx, job.ID, WriteJobFailed, 0, err); err != nil {
+		if err := b.FinishWriteJob(finCtx, job.ID, WriteJobFailed, 0, err); err != nil {
 			log.Printf("write worker: job %d failed but not recorded: %v", job.ID, err)
 		}
 		log.Printf("write worker: job %d gave up after %d attempts: %v", job.ID, job.Attempts, err)

@@ -201,6 +201,7 @@ func formatInjection(project string, facts, turns, tail []string, budget int) st
 		b.WriteString(head)
 		used += hl
 		for _, l := range lines {
+			l = NeutralizeMemoryTags(l)
 			n := utf8.RuneCountInString(l) + 1
 			if used+n > budget {
 				break

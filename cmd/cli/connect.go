@@ -161,7 +161,11 @@ func runClientAdd(ctx context.Context, app clients.App, target clients.Target, g
 	}
 	out, err := runClient(ctx, bin, args)
 	if err != nil {
-		return fmt.Errorf("%v: %s", err, strings.TrimSpace(out))
+		msg := strings.TrimSpace(out)
+		if target.Token != "" {
+			msg = strings.ReplaceAll(msg, target.Token, "[redacted]")
+		}
+		return fmt.Errorf("%v: %s", err, msg)
 	}
 	fmt.Printf("%-9s added    %s\n", name, strings.TrimSpace(firstLine(out)))
 	return nil

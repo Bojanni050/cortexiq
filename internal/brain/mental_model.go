@@ -210,6 +210,9 @@ func (b *Brain) memoryCutoff(ctx context.Context) (time.Time, error) {
 // namespace, staleness follows every namespace, and reflect finds it from any
 // namespace. With a namespace it is scoped to that namespace and its children.
 func (b *Brain) CreateMentalModel(ctx context.Context, opts CreateMentalModelOptions) (*models.MentalModel, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	name, query, tags, maxTokens, err := createMentalModelInput(opts)
 	if err != nil {
 		return nil, err
@@ -317,6 +320,9 @@ func createMentalModelInput(opts CreateMentalModelOptions) (name, query string, 
 // generating it leaves it for the consolidation sweep instead of a model that
 // looks fresh but holds nothing.
 func (b *Brain) CreateMentalModelQueued(ctx context.Context, opts CreateMentalModelOptions) (*models.MentalModel, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	name, query, tags, maxTokens, err := createMentalModelInput(opts)
 	if err != nil {
 		return nil, err
@@ -516,6 +522,9 @@ func (b *Brain) SearchMentalModels(ctx context.Context, namespaceSlugs []string,
 // synthesis finds no memories, the old content is kept and the failure is
 // stamped on the row. Callers get an error either way, but the model survives.
 func (b *Brain) RefreshMentalModel(ctx context.Context, id int64) (*models.MentalModel, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	release, busy := b.beginMentalModelRefresh(id)
 	if busy {
 		return nil, ErrMentalModelRefreshInFlight
@@ -649,6 +658,9 @@ type UpdateMentalModelOptions struct {
 // the next refresh rebuilds the document. The embedding
 // follows the query, because search matches the question a model answers.
 func (b *Brain) UpdateMentalModel(ctx context.Context, id int64, opts UpdateMentalModelOptions) (*models.MentalModel, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	name, query, tags, maxTokens, err := createMentalModelInput(CreateMentalModelOptions{
 		Name:        opts.Name,
 		SourceQuery: opts.SourceQuery,
@@ -707,6 +719,9 @@ func (b *Brain) UpdateMentalModel(ctx context.Context, id int64, opts UpdateMent
 
 // DeleteMentalModel soft-deletes a mental model.
 func (b *Brain) DeleteMentalModel(ctx context.Context, id int64) error {
+	if err := requireWrite(ctx); err != nil {
+		return err
+	}
 	tag, err := b.pool.Exec(ctx,
 		`UPDATE mental_models SET deleted_at = now(), updated_at = now() WHERE id = $1 AND deleted_at IS NULL`, id)
 	if err != nil {
@@ -720,6 +735,9 @@ func (b *Brain) DeleteMentalModel(ctx context.Context, id int64) error {
 
 // UpdateMentalModelTags replaces the tags of a mental model.
 func (b *Brain) UpdateMentalModelTags(ctx context.Context, id int64, tags []string) (*models.MentalModel, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	if tags == nil {
 		tags = []string{}
 	}

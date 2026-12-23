@@ -33,6 +33,12 @@ func TestSlugAndAllowed(t *testing.T) {
 	if Allowed("K:/Projects/x", Config{}) {
 		t.Error("an empty allow list must allow nothing")
 	}
+	if Allowed("/home/user/app-secrets", Config{Allow: []string{"/home/user/app"}}) {
+		t.Error("prefix without trailing separator must not match sibling directory")
+	}
+	if !Allowed("/home/user/app/sub", Config{Allow: []string{"/home/user/app"}}) {
+		t.Error("child directory under allowed root must be allowed")
+	}
 }
 
 func TestChunkRespectsBytesAndRunes(t *testing.T) {

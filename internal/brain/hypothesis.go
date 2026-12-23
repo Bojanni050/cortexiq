@@ -95,14 +95,16 @@ var ErrNoSourceFacts = fmt.Errorf("rejected on creation: no source facts, so the
 // verifiedFactIDs keeps only the ids that actually exist, in the order given.
 // Every path that creates a hypothesis goes through here, because the ids can
 // come from a model, an agent or a human, and none of them is trusted.
-func (b *Brain) verifiedFactIDs(ctx context.Context, ids []int64) ([]int64, error) {
+func (b *Brain) verifiedFactIDs(ctx context.Context, nsID int64, ids []int64) ([]int64, error) {
 	ids = nonNilIDs(ids)
 	if len(ids) == 0 {
 		// Not nil: source_fact_ids is NOT NULL, and a nil slice becomes NULL.
 		return []int64{}, nil
 	}
 
-	rows, err := b.pool.Query(ctx, `SELECT id FROM facts WHERE id = ANY($1)`, ids)
+	rows, err := b.pool.Query(ctx,
+		`SELECT id FROM facts WHERE id = ANY($1) AND namespace_id = $2 AND deleted_at IS NULL`,
+		ids, nsID)
 	if err != nil {
 		return nil, fmt.Errorf("verify source facts: %w", err)
 	}
@@ -137,7 +139,7 @@ func (b *Brain) insertHypothesis(ctx context.Context, in hypothesisInput) (*mode
 	if in.Content == "" {
 		return nil, ErrEmptyContent
 	}
-	sourceFactIDs, err := b.verifiedFactIDs(ctx, in.SourceFactIDs)
+	sourceFactIDs, err := b.verifiedFactIDs(ctx, in.NamespaceID, in.SourceFactIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -201,6 +203,9 @@ func (b *Brain) insertHypothesis(ctx context.Context, in hypothesisInput) (*mode
 
 // CreateHypothesis creates a new hypothesis in proposed status.
 func (b *Brain) CreateHypothesis(ctx context.Context, nsID int64, content, verificationPlan string, confidence float32, sourceFactIDs []int64) (*models.Hypothesis, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	return b.insertHypothesis(ctx, hypothesisInput{
 		NamespaceID:      nsID,
 		Content:          content,
@@ -277,7 +282,9 @@ func (b *Brain) ListHypotheses(ctx context.Context, namespaceSlugs []string, sta
 // from one conversation are one leg, not six.
 func (b *Brain) attachSourceFacts(ctx context.Context, hyps []models.Hypothesis) error {
 	seen := make(map[int64]struct{})
+	seenNS := make(map[int64]struct{})
 	var ids []int64
+	var nsIDs []int64
 	add := func(id int64) {
 		if _, ok := seen[id]; ok {
 			return
@@ -286,6 +293,10 @@ func (b *Brain) attachSourceFacts(ctx context.Context, hyps []models.Hypothesis)
 		ids = append(ids, id)
 	}
 	for _, h := range hyps {
+		if _, ok := seenNS[h.NamespaceID]; !ok {
+			seenNS[h.NamespaceID] = struct{}{}
+			nsIDs = append(nsIDs, h.NamespaceID)
+		}
 		for _, id := range h.SourceFactIDs {
 			add(id)
 		}
@@ -300,41 +311,64 @@ func (b *Brain) attachSourceFacts(ctx context.Context, hyps []models.Hypothesis)
 		return nil
 	}
 
-	rows, err := b.pool.Query(ctx, `SELECT id, content FROM facts WHERE id = ANY($1)`, ids)
+	rows, err := b.pool.Query(ctx,
+		`SELECT id, namespace_id, content FROM facts WHERE id = ANY($1) AND namespace_id = ANY($2)`,
+		ids, nsIDs)
 	if err != nil {
 		return fmt.Errorf("source facts: %w", err)
 	}
 
-	byID := make(map[int64]string, len(ids))
+	type scopedFact struct {
+		nsID    int64
+		content string
+	}
+	byID := make(map[int64]scopedFact, len(ids))
 	for rows.Next() {
-		var id int64
+		var id, nsID int64
 		var content string
-		if err := rows.Scan(&id, &content); err != nil {
+		if err := rows.Scan(&id, &nsID, &content); err != nil {
 			rows.Close()
 			return fmt.Errorf("scan source fact: %w", err)
 		}
-		byID[id] = content
+		byID[id] = scopedFact{nsID: nsID, content: content}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return err
 	}
 
-	episodes, err := b.factEpisodes(ctx, ids)
-	if err != nil {
-		return err
+	allowedIDs := make([]int64, 0, len(byID))
+	for id := range byID {
+		allowedIDs = append(allowedIDs, id)
+	}
+	episodes := map[int64][]int64{}
+	if len(allowedIDs) > 0 {
+		episodes, err = b.factEpisodes(ctx, allowedIDs)
+		if err != nil {
+			return err
+		}
 	}
 
 	for i := range hyps {
+		hNS := hyps[i].NamespaceID
 		refs := make([]models.FactRef, 0, len(hyps[i].SourceFactIDs))
 		for _, id := range hyps[i].SourceFactIDs {
-			refs = append(refs, models.FactRef{ID: id, Content: byID[id]})
+			sf, ok := byID[id]
+			if !ok || sf.nsID != hNS {
+				refs = append(refs, models.FactRef{ID: id})
+				continue
+			}
+			refs = append(refs, models.FactRef{ID: id, Content: sf.content})
 		}
 		hyps[i].SourceFacts = refs
 
 		hyps[i].SupportFacts = len(hyps[i].SupportedBy)
 		distinct := make(map[int64]struct{})
 		for _, id := range hyps[i].SupportedBy {
+			sf, ok := byID[id]
+			if !ok || sf.nsID != hNS {
+				continue
+			}
 			for _, ep := range episodes[id] {
 				distinct[ep] = struct{}{}
 			}
@@ -396,6 +430,9 @@ func (b *Brain) GetHypothesis(ctx context.Context, id int64) (*models.Hypothesis
 
 // UpdateHypothesisStatus transitions a hypothesis to a new status.
 func (b *Brain) UpdateHypothesisStatus(ctx context.Context, id int64, status string) (*models.Hypothesis, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	return b.updateHypothesisStatus(ctx, id, status, nil, nil)
 }
 
@@ -405,6 +442,9 @@ func (b *Brain) updateHypothesisStatus(ctx context.Context, id int64, status str
 		return nil, err
 	}
 
+	if current.DeletedAt != nil {
+		return nil, ErrHypothesisNotFound
+	}
 	// corroborated and lapsed are the system's own verdicts, not something a
 	// caller can declare, and leaving lapsed goes through ReviveHypothesis.
 	// confirmed goes through ConfirmHypothesis only: a bare status change would
@@ -433,14 +473,20 @@ func (b *Brain) updateHypothesisStatus(ctx context.Context, id int64, status str
 		rejectedAt = &now
 	}
 
+	tx, err := b.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin update hypothesis status: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
 	var h models.Hypothesis
-	err = b.pool.QueryRow(ctx,
+	err = tx.QueryRow(ctx,
 		`UPDATE hypotheses SET status = $2, tested_at = $3, confirmed_at = $4, rejected_at = $5, updated_at = $6
-		 WHERE id = $1
+		 WHERE id = $1 AND status = $7 AND deleted_at IS NULL
 		 RETURNING id, namespace_id, content, confidence, status, verification_plan, method,
          confirmed_fact_id, rejection_reason, source_fact_ids, supported_by, tested_at, confirmed_at, rejected_at,
              created_at, updated_at, deleted_at, counter_of`,
-		id, status, testedAt, confirmedAt, rejectedAt, now,
+		id, status, testedAt, confirmedAt, rejectedAt, now, current.Status,
 	).Scan(
 		&h.ID, &h.NamespaceID, &h.Content, &h.Confidence, &h.Status,
 		&h.VerificationPlan, &h.Method, &h.ConfirmedFactID, &h.RejectionReason,
@@ -448,9 +494,12 @@ func (b *Brain) updateHypothesisStatus(ctx context.Context, id int64, status str
 		&h.CreatedAt, &h.UpdatedAt, &h.DeletedAt, &h.CounterOf,
 	)
 	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, fmt.Errorf("%w: status changed concurrently", ErrInvalidHypothesisTransition)
+		}
 		return nil, fmt.Errorf("update hypothesis status: %w", err)
 	}
-	if err := recordHypothesisEvent(ctx, b.pool, hypothesisEvent{
+	if err := recordHypothesisEvent(ctx, tx, hypothesisEvent{
 		HypothesisID: id,
 		NamespaceID:  h.NamespaceID,
 		Event:        status,
@@ -461,16 +510,25 @@ func (b *Brain) updateHypothesisStatus(ctx context.Context, id int64, status str
 	}); err != nil {
 		return nil, err
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit update hypothesis status: %w", err)
+	}
 	return &h, nil
 }
 
 // ConfirmHypothesis confirms a hypothesis and auto-creates a Fact from its content.
 func (b *Brain) ConfirmHypothesis(ctx context.Context, id int64) (*models.Hypothesis, *models.Fact, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, nil, err
+	}
 	current, err := b.GetHypothesis(ctx, id)
 	if err != nil {
 		return nil, nil, err
 	}
 
+	if current.DeletedAt != nil {
+		return nil, nil, ErrHypothesisNotFound
+	}
 	if current.ConfirmedFactID != nil {
 		return nil, nil, ErrHypothesisAlreadyConfirmed
 	}
@@ -492,13 +550,41 @@ func (b *Brain) ConfirmHypothesis(ctx context.Context, id int64) (*models.Hypoth
 	}
 	defer tx.Rollback(ctx)
 
+	// Re-check status and deletion under row lock before creating the fact so
+	// concurrent confirmations cannot double-insert or confirm a deleted row.
+	var lockedStatus string
+	var lockedFactID *int64
+	var lockedDeletedAt *time.Time
+	if err := tx.QueryRow(ctx,
+		`SELECT status, confirmed_fact_id, deleted_at FROM hypotheses WHERE id = $1 FOR UPDATE`, id,
+	).Scan(&lockedStatus, &lockedFactID, &lockedDeletedAt); err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, nil, ErrHypothesisNotFound
+		}
+		return nil, nil, fmt.Errorf("lock hypothesis for confirm: %w", err)
+	}
+	if lockedDeletedAt != nil {
+		return nil, nil, ErrHypothesisNotFound
+	}
+	if lockedFactID != nil {
+		return nil, nil, ErrHypothesisAlreadyConfirmed
+	}
+	if !isValidTransition(lockedStatus, "confirmed") {
+		return nil, nil, fmt.Errorf("%w: %s → confirmed", ErrInvalidHypothesisTransition, lockedStatus)
+	}
+	current.Status = lockedStatus
+
 	// The episodes behind the facts the hypothesis was drawn from are the
 	// evidence trail. A hypothesis made from nothing has none, and then the
 	// hypothesis itself is the reference.
 	var sourceEpisodes []int64
 	if len(current.SourceFactIDs) > 0 {
 		rows, err := tx.Query(ctx,
-			`SELECT DISTINCT episode_id FROM fact_sources WHERE fact_id = ANY($1)`, current.SourceFactIDs)
+			`SELECT DISTINCT fs.episode_id
+			   FROM fact_sources fs
+			   JOIN facts f ON f.id = fs.fact_id
+			  WHERE fs.fact_id = ANY($1) AND f.namespace_id = $2 AND f.deleted_at IS NULL`,
+			current.SourceFactIDs, current.NamespaceID)
 		if err != nil {
 			return nil, nil, fmt.Errorf("read hypothesis evidence: %w", err)
 		}
@@ -535,11 +621,11 @@ func (b *Brain) ConfirmHypothesis(ctx context.Context, id int64) (*models.Hypoth
 	var h models.Hypothesis
 	err = tx.QueryRow(ctx,
 		`UPDATE hypotheses SET status = 'confirmed', confirmed_at = $2, confirmed_fact_id = $3, updated_at = $2
-		 WHERE id = $1
+		 WHERE id = $1 AND status = $4 AND confirmed_fact_id IS NULL AND deleted_at IS NULL
 		 RETURNING id, namespace_id, content, confidence, status, verification_plan, method,
          confirmed_fact_id, rejection_reason, source_fact_ids, supported_by, tested_at, confirmed_at, rejected_at,
              created_at, updated_at, deleted_at, counter_of`,
-		id, now, factID,
+		id, now, factID, current.Status,
 	).Scan(
 		&h.ID, &h.NamespaceID, &h.Content, &h.Confidence, &h.Status,
 		&h.VerificationPlan, &h.Method, &h.ConfirmedFactID, &h.RejectionReason,
@@ -649,6 +735,9 @@ func (b *Brain) demoteHypothesis(ctx context.Context, h *models.Hypothesis, conf
 // a rejection puts the belief back under test, and says why. It is deliberately
 // not an edge in validTransitions and has no MCP tool.
 func (b *Brain) ReopenHypothesis(ctx context.Context, id int64, reason string) (*models.Hypothesis, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
 		return nil, ErrReopenReasonRequired
@@ -698,11 +787,17 @@ func (b *Brain) ReopenHypothesis(ctx context.Context, id int64, reason string) (
 
 // RejectHypothesis rejects a hypothesis with a reason.
 func (b *Brain) RejectHypothesis(ctx context.Context, id int64, reason string) (*models.Hypothesis, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	current, err := b.GetHypothesis(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
+	if current.DeletedAt != nil {
+		return nil, ErrHypothesisNotFound
+	}
 	if !isValidTransition(current.Status, "rejected") {
 		return nil, fmt.Errorf("%w: %s → rejected", ErrInvalidHypothesisTransition, current.Status)
 	}
@@ -713,14 +808,20 @@ func (b *Brain) RejectHypothesis(ctx context.Context, id int64, reason string) (
 		reasonPtr = &reason
 	}
 
+	tx, err := b.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin reject hypothesis: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
 	var h models.Hypothesis
-	err = b.pool.QueryRow(ctx,
+	err = tx.QueryRow(ctx,
 		`UPDATE hypotheses SET status = 'rejected', rejected_at = $2, rejection_reason = $3, updated_at = $2
-		 WHERE id = $1
+		 WHERE id = $1 AND status = $4 AND deleted_at IS NULL
 		 RETURNING id, namespace_id, content, confidence, status, verification_plan, method,
          confirmed_fact_id, rejection_reason, source_fact_ids, supported_by, tested_at, confirmed_at, rejected_at,
              created_at, updated_at, deleted_at, counter_of`,
-		id, now, reasonPtr,
+		id, now, reasonPtr, current.Status,
 	).Scan(
 		&h.ID, &h.NamespaceID, &h.Content, &h.Confidence, &h.Status,
 		&h.VerificationPlan, &h.Method, &h.ConfirmedFactID, &h.RejectionReason,
@@ -728,9 +829,12 @@ func (b *Brain) RejectHypothesis(ctx context.Context, id int64, reason string) (
 		&h.CreatedAt, &h.UpdatedAt, &h.DeletedAt, &h.CounterOf,
 	)
 	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, fmt.Errorf("%w: status changed concurrently", ErrInvalidHypothesisTransition)
+		}
 		return nil, fmt.Errorf("reject hypothesis: %w", err)
 	}
-	if err := recordHypothesisEvent(ctx, b.pool, hypothesisEvent{
+	if err := recordHypothesisEvent(ctx, tx, hypothesisEvent{
 		HypothesisID: id,
 		NamespaceID:  h.NamespaceID,
 		Event:        HypothesisEventRejected,
@@ -740,17 +844,26 @@ func (b *Brain) RejectHypothesis(ctx context.Context, id int64, reason string) (
 	}); err != nil {
 		return nil, err
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit reject hypothesis: %w", err)
+	}
 	return &h, nil
 }
 
 // RefineHypothesis updates content/plan/confidence and resets status to proposed.
 // Only allowed from testing or corroborated status: the new wording is untested.
 func (b *Brain) RefineHypothesis(ctx context.Context, id int64, content, verificationPlan string, confidence float32) (*models.Hypothesis, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	current, err := b.GetHypothesis(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
+	if current.DeletedAt != nil {
+		return nil, ErrHypothesisNotFound
+	}
 	if !isValidTransition(current.Status, "proposed") {
 		return nil, fmt.Errorf("%w: can only refine from testing or corroborated status, current: %s", ErrInvalidHypothesisTransition, current.Status)
 	}
@@ -766,15 +879,21 @@ func (b *Brain) RefineHypothesis(ctx context.Context, id int64, content, verific
 	}
 
 	now := time.Now().UTC()
+	tx, err := b.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin refine hypothesis: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
 	var h models.Hypothesis
-	err = b.pool.QueryRow(ctx,
+	err = tx.QueryRow(ctx,
 		`UPDATE hypotheses SET content = $2, verification_plan = $3, confidence = $4,
 		 status = 'proposed', tested_at = NULL, updated_at = $5
-		 WHERE id = $1
+		 WHERE id = $1 AND status = $6 AND deleted_at IS NULL
 		 RETURNING id, namespace_id, content, confidence, status, verification_plan, method,
          confirmed_fact_id, rejection_reason, source_fact_ids, supported_by, tested_at, confirmed_at, rejected_at,
              created_at, updated_at, deleted_at, counter_of`,
-		id, content, verificationPlan, confidence, now,
+		id, content, verificationPlan, confidence, now, current.Status,
 	).Scan(
 		&h.ID, &h.NamespaceID, &h.Content, &h.Confidence, &h.Status,
 		&h.VerificationPlan, &h.Method, &h.ConfirmedFactID, &h.RejectionReason,
@@ -782,9 +901,12 @@ func (b *Brain) RefineHypothesis(ctx context.Context, id int64, content, verific
 		&h.CreatedAt, &h.UpdatedAt, &h.DeletedAt, &h.CounterOf,
 	)
 	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, fmt.Errorf("%w: status changed concurrently", ErrInvalidHypothesisTransition)
+		}
 		return nil, fmt.Errorf("refine hypothesis: %w", err)
 	}
-	if err := recordHypothesisEvent(ctx, b.pool, hypothesisEvent{
+	if err := recordHypothesisEvent(ctx, tx, hypothesisEvent{
 		HypothesisID:   id,
 		NamespaceID:    h.NamespaceID,
 		Event:          HypothesisEventRefined,
@@ -796,12 +918,18 @@ func (b *Brain) RefineHypothesis(ctx context.Context, id int64, content, verific
 	}); err != nil {
 		return nil, err
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit refine hypothesis: %w", err)
+	}
 	return &h, nil
 }
 
 // DeleteHypothesis soft-deletes a hypothesis by ID. The row stays (with its
 // log) so the history of what was believed is not rewritten by a delete.
 func (b *Brain) DeleteHypothesis(ctx context.Context, id int64) error {
+	if err := requireWrite(ctx); err != nil {
+		return err
+	}
 	var nsID int64
 	var status string
 	err := b.pool.QueryRow(ctx,

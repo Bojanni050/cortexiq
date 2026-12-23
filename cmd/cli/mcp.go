@@ -192,6 +192,7 @@ func newMCPServer(bc *bootstrap.Context, choose ...*memoryspaceChooser) *server.
 		server.WithInstructions(primeDirective),
 		server.WithDescription(primeDirective),
 		server.WithToolHandlerMiddleware(toolErrorResult),
+		server.WithToolHandlerMiddleware(readOnlyToolGuard),
 	}
 	// Before namespacePaths: a call that goes to another memoryspace must get
 	// its paths from that one.
@@ -255,25 +256,63 @@ var readOnlyTools = map[string]bool{
 // error="insufficient_scope" plus the metadata URL, which is how an OAuth client
 // learns that it must request memory:write instead of treating this as a hard
 // failure.
+// readOnlyToolGuard enforces readOnlyTools on the tool call itself so no
+// transport framing trick (batch JSON, oversized body, malformed payload) can
+// slip a mutating tool past readOnlyMCP.
+func readOnlyToolGuard(next server.ToolHandlerFunc) server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		if scope.ReadOnly(ctx) && !readOnlyTools[request.Params.Name] {
+			principal := "unknown"
+			if p, ok := scope.From(ctx); ok {
+				principal = p.Name
+			}
+			log.Printf("read-only token %q tried to call %q; refused", principal, request.Params.Name)
+			return mcp.NewToolResultError("read-only token: tool not allowed"), nil
+		}
+		return next(ctx, request)
+	}
+}
+
 func readOnlyMCP(challenge string, next http.Handler) http.Handler {
+	const maxMCPBody = 1 << 20
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !scope.ReadOnly(r.Context()) || r.Method != http.MethodPost {
 			next.ServeHTTP(w, r)
 			return
 		}
-		body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		body, err := io.ReadAll(io.LimitReader(r.Body, maxMCPBody+1))
 		if err != nil {
-			next.ServeHTTP(w, r)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"failed to read request body"}` + "\n"))
+			return
+		}
+		if len(body) > maxMCPBody {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			_, _ = w.Write([]byte(`{"error":"request body too large"}` + "\n"))
 			return
 		}
 		r.Body = io.NopCloser(bytes.NewReader(body))
+		trimmed := bytes.TrimSpace(body)
+		if len(trimmed) == 0 || trimmed[0] != '{' {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"read-only token: single JSON-RPC object required"}` + "\n"))
+			return
+		}
 		var msg struct {
 			Method string `json:"method"`
 			Params struct {
 				Name string `json:"name"`
 			} `json:"params"`
 		}
-		_ = json.Unmarshal(body, &msg)
+		if err := json.Unmarshal(trimmed, &msg); err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"invalid JSON-RPC request"}` + "\n"))
+			return
+		}
 		if msg.Method == "tools/call" && !readOnlyTools[msg.Params.Name] {
 			// A refused write used to be completely silent: the client saw a 403
 			// and the server said nothing, so "my tool does nothing" had no trail.

@@ -114,17 +114,28 @@ type Target struct {
 
 // Validate rejects a target that would produce a client entry pointing nowhere.
 func (t Target) Validate() error {
-	if strings.TrimSpace(t.Name) == "" {
+	name := strings.TrimSpace(t.Name)
+	rawURL := strings.TrimSpace(t.URL)
+	if name == "" {
 		return errors.New("server name is empty")
 	}
-	if strings.TrimSpace(t.URL) == "" {
+	if strings.HasPrefix(name, "-") {
+		return errors.New("server name must not start with '-'")
+	}
+	if rawURL == "" {
 		return errors.New("server URL is empty")
+	}
+	if strings.HasPrefix(rawURL, "-") {
+		return errors.New("server URL must not start with '-'")
 	}
 	if t.Token == "" && t.EnvRef == "" {
 		return errors.New("no token: pass one or name an environment variable to expand")
 	}
 	if t.Token != "" && t.EnvRef != "" {
 		return errors.New("both a literal token and an environment reference are set; pick one")
+	}
+	if strings.ContainsAny(t.Token+t.EnvRef, "\r\n\x00") {
+		return errors.New("token or env reference contains control characters")
 	}
 	return nil
 }

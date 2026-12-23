@@ -127,6 +127,9 @@ func (s *Store) UpsertProvider(ctx context.Context, p Provider) (Provider, error
 	if p.Slug == "" || p.BaseURL == "" {
 		return Provider{}, fmt.Errorf("llmreg: slug and base URL are required")
 	}
+	if err := ValidateBaseURL(p.BaseURL); err != nil {
+		return Provider{}, err
+	}
 	if p.Name == "" {
 		p.Name = p.Slug
 	}
@@ -142,7 +145,11 @@ func (s *Store) UpsertProvider(ctx context.Context, p Provider) (Provider, error
 		 ON CONFLICT (slug) DO UPDATE SET
 		     name = EXCLUDED.name,
 		     base_url = EXCLUDED.base_url,
-		     api_key = CASE WHEN EXCLUDED.api_key = '' THEN llm_providers.api_key ELSE EXCLUDED.api_key END,
+		     api_key = CASE
+		         WHEN EXCLUDED.api_key <> '' THEN EXCLUDED.api_key
+		         WHEN lower(EXCLUDED.base_url) <> lower(llm_providers.base_url) THEN ''
+		         ELSE llm_providers.api_key
+		     END,
 		     updated_at = now()
 		 RETURNING slug, name, base_url, api_key, created_at, updated_at`,
 		p.Slug, p.Name, p.BaseURL, storedKey,

@@ -223,29 +223,35 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 			}
 
 		case r.Verdict == "supports" || r.Verdict == "weakens":
-			_, err := b.pool.Exec(ctx,
-				`UPDATE hypotheses SET confidence = $2, updated_at = now() WHERE id = $1`,
-				r.HypothesisID, r.NewConfidence,
-			)
-			if err != nil {
-				errs = append(errs, fmt.Sprintf("update hypothesis %d confidence: %v", r.HypothesisID, err))
-				continue
-			}
 			// Only a supporting batch adds to the proof count. A weakening batch
 			// is evidence too, but counting it as support would make a belief
 			// look better the more it was doubted.
 			detail := verdictDetail(r.HypothesisEvidenceResult, r.facts)
 			factIDs := factIDsOf(r.facts)
+			var tag interface{ RowsAffected() int64 }
+			var err error
 			if r.Verdict == "supports" && len(factIDs) > 0 {
-				if _, err := b.pool.Exec(ctx,
+				tag, err = b.pool.Exec(ctx,
 					`UPDATE hypotheses
-					    SET supported_by = ARRAY(SELECT DISTINCT unnest(supported_by || $2::bigint[]))
-					  WHERE id = $1`,
-					r.HypothesisID, factIDs,
-				); err != nil {
-					errs = append(errs, fmt.Sprintf("update hypothesis %d support: %v", r.HypothesisID, err))
-					continue
-				}
+					    SET confidence = $2, updated_at = now(),
+					        supported_by = ARRAY(SELECT DISTINCT unnest(supported_by || $3::bigint[]))
+					  WHERE id = $1 AND status = $4 AND deleted_at IS NULL`,
+					r.HypothesisID, r.NewConfidence, factIDs, hyp.Status,
+				)
+			} else {
+				tag, err = b.pool.Exec(ctx,
+					`UPDATE hypotheses SET confidence = $2, updated_at = now()
+					  WHERE id = $1 AND status = $3 AND deleted_at IS NULL`,
+					r.HypothesisID, r.NewConfidence, hyp.Status,
+				)
+			}
+			if err != nil {
+				errs = append(errs, fmt.Sprintf("update hypothesis %d confidence: %v", r.HypothesisID, err))
+				continue
+			}
+			if tag.RowsAffected() == 0 {
+				// Status changed or hypothesis was deleted concurrently; skip logging stale drift.
+				continue
 			}
 			// A confidence that drifts without a trace is indistinguishable from
 			// one that was edited by hand, so every shift lands in the log.

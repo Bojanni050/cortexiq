@@ -1,10 +1,24 @@
 package webui
 
 import (
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 )
+
+func readOptionalBody(r *http.Request, v any) error {
+	defer r.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		return err
+	}
+	if len(data) == 0 {
+		return nil
+	}
+	return json.Unmarshal(data, v)
+}
 
 func (h *Handler) goals(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
@@ -59,7 +73,10 @@ func (h *Handler) goalItem(w http.ResponseWriter, r *http.Request) {
 		Priority int    `json:"priority"`
 	}
 	if r.Method == http.MethodPost {
-		_ = readBody(r, &body)
+		if err := readOptionalBody(r, &body); err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
 	}
 	switch action {
 	case "":
@@ -79,18 +96,30 @@ func (h *Handler) goalItem(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		}
 	case "complete":
+		if r.Method != http.MethodPost {
+			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+			return
+		}
 		g, err := h.Brain.CompleteGoal(r.Context(), id, body.Notes)
 		if !hdl(w, err) {
 			return
 		}
 		writeJSON(w, http.StatusOK, g)
 	case "abandon":
+		if r.Method != http.MethodPost {
+			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+			return
+		}
 		g, err := h.Brain.AbandonGoal(r.Context(), id, body.Notes)
 		if !hdl(w, err) {
 			return
 		}
 		writeJSON(w, http.StatusOK, g)
 	case "update":
+		if r.Method != http.MethodPost {
+			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+			return
+		}
 		g, err := h.Brain.UpdateGoal(r.Context(), id, body.Content, body.Priority, body.Notes)
 		if !hdl(w, err) {
 			return
@@ -215,7 +244,10 @@ func (h *Handler) hypothesisItem(w http.ResponseWriter, r *http.Request) {
 		Status           string  `json:"status"`
 	}
 	if r.Method == http.MethodPost || r.Method == http.MethodPut {
-		_ = readBody(r, &body)
+		if err := readOptionalBody(r, &body); err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
 	}
 	switch action {
 	case "":
@@ -235,6 +267,10 @@ func (h *Handler) hypothesisItem(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		}
 	case "confirm":
+		if r.Method != http.MethodPost {
+			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+			return
+		}
 		hp, fact, err := h.Brain.ConfirmHypothesis(r.Context(), id)
 		if !hdl(w, err) {
 			return
@@ -245,30 +281,50 @@ func (h *Handler) hypothesisItem(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, resp)
 	case "reject":
+		if r.Method != http.MethodPost {
+			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+			return
+		}
 		hp, err := h.Brain.RejectHypothesis(r.Context(), id, body.Reason)
 		if !hdl(w, err) {
 			return
 		}
 		writeJSON(w, http.StatusOK, hp)
 	case "revive":
+		if r.Method != http.MethodPost {
+			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+			return
+		}
 		hp, err := h.Brain.ReviveHypothesis(r.Context(), id, body.Reason)
 		if !hdl(w, err) {
 			return
 		}
 		writeJSON(w, http.StatusOK, hp)
 	case "reopen":
+		if r.Method != http.MethodPost {
+			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+			return
+		}
 		hp, err := h.Brain.ReopenHypothesis(r.Context(), id, body.Reason)
 		if !hdl(w, err) {
 			return
 		}
 		writeJSON(w, http.StatusOK, hp)
 	case "refine":
+		if r.Method != http.MethodPost && r.Method != http.MethodPut {
+			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+			return
+		}
 		hp, err := h.Brain.RefineHypothesis(r.Context(), id, body.Content, body.VerificationPlan, body.Confidence)
 		if !hdl(w, err) {
 			return
 		}
 		writeJSON(w, http.StatusOK, hp)
 	case "status":
+		if r.Method != http.MethodPost && r.Method != http.MethodPut {
+			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+			return
+		}
 		hp, err := h.Brain.UpdateHypothesisStatus(r.Context(), id, body.Status)
 		if !hdl(w, err) {
 			return
@@ -310,6 +366,10 @@ func (h *Handler) contradictionItem(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, c)
 	case "resolve":
+		if r.Method != http.MethodPost {
+			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+			return
+		}
 		var body struct {
 			Resolution string `json:"resolution"`
 		}
@@ -439,9 +499,13 @@ func (h *Handler) causalLinkItem(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 	case "trace":
+		if r.Method != http.MethodGet {
+			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+			return
+		}
 		direction := r.URL.Query().Get("direction")
 		if direction == "" {
-			direction = "both"
+			direction = "forward"
 		}
 		items, err := h.Brain.TraceCausalChain(r.Context(), id, direction, intQuery(r, "depth"))
 		if !hdl(w, err) {

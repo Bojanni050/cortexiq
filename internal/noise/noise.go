@@ -42,12 +42,12 @@ var secretPatterns = []secretPattern{
 	{"slack_token", regexp.MustCompile(`\b(xox[baprs]-[A-Za-z0-9-]{10,})\b`)},
 	{"google_api_key", regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}\b`)},
 	{"stripe_key", regexp.MustCompile(`\b[sr]k_(live|test)_[0-9A-Za-z]{16,}\b`)},
-	{"openai_key", regexp.MustCompile(`\bsk-[A-Za-z0-9]{20,}\b`)},
+	{"openai_key", regexp.MustCompile(`\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}\b`)},
 	{"anthropic_key", regexp.MustCompile(`\bsk-ant-[A-Za-z0-9_-]{20,}\b`)},
 	{"jwt", regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b`)},
-	{"private_key_block", regexp.MustCompile(`-----BEGIN (RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----`)},
-	{"secret_assignment", regexp.MustCompile(`(?i)\b(password|passwd|passphrase|secret|api[_-]?key|apikey|access[_-]?token|auth[_-]?token|client[_-]?secret)\b\s*[:=]\s*[^\s,;]{6,}`)},
-	{"connection_string_credentials", regexp.MustCompile(`(?i)\b(postgres|postgresql|mysql|mongodb(?:\+srv)?|redis|amqp)://[^:/\s]+:[^@\s]+@`)},
+	{"private_key_block", regexp.MustCompile(`(?s)-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----.*?-----END (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----|-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----`)},
+	{"secret_assignment", regexp.MustCompile(`(?i)\b(password|passwd|passphrase|secret|api[_-]?key|apikey|access[_-]?token|auth[_-]?token|client[_-]?secret)\b\s*[:=]\s*(?:"[^"\n]{4,}"|'[^'\n]{4,}'|[^\s,;]{6,})`)},
+	{"connection_string_credentials", regexp.MustCompile(`(?i)\b(postgres|postgresql|mysql|mongodb(?:\+srv)?|rediss?|amqps?|https?|ftp)://[^:/\s]+:[^@\s]+@`)},
 }
 
 // terminalPatterns mark content that is machine output pasted into a

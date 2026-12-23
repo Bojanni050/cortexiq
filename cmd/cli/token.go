@@ -79,7 +79,8 @@ func tokenNewCmd(_ context.Context, cmd *cli.Command) error {
 	fmt.Println()
 	fmt.Println("Point a client at the server with:")
 	fmt.Println()
-	fmt.Printf("  cortexiq connect --token %s --url <your server>/mcp\n", secret)
+	fmt.Printf("  export CORTEXIQ_API_TOKEN=%s\n", secret)
+	fmt.Println("  cortexiq connect --env-ref CORTEXIQ_API_TOKEN --url <your server>/mcp")
 	return nil
 }
 
@@ -107,7 +108,8 @@ func tokenCreateCmd(ctx context.Context, cmd *cli.Command) error {
 	fmt.Println()
 	fmt.Println("Point a client at the server with:")
 	fmt.Println()
-	fmt.Printf("  cortexiq connect --token %s --url <your server>/mcp\n", secret)
+	fmt.Printf("  export CORTEXIQ_API_TOKEN=%s\n", secret)
+	fmt.Println("  cortexiq connect --env-ref CORTEXIQ_API_TOKEN --url <your server>/mcp")
 	return nil
 }
 

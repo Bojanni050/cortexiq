@@ -85,6 +85,9 @@ func (b *Brain) ListCausalLinks(ctx context.Context, namespaceSlugs []string, pa
 
 // CreateCausalLink manually asserts a cause-effect relationship between two facts.
 func (b *Brain) CreateCausalLink(ctx context.Context, nsID, causeFactID, effectFactID int64, confidence float32) (*models.CausalLink, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	if causeFactID == effectFactID {
 		return nil, fmt.Errorf("brain: cause and effect fact IDs must differ")
 	}
@@ -108,6 +111,9 @@ func (b *Brain) CreateCausalLink(ctx context.Context, nsID, causeFactID, effectF
 
 // DeleteCausalLink soft-deletes a causal link by ID.
 func (b *Brain) DeleteCausalLink(ctx context.Context, id int64) error {
+	if err := requireWrite(ctx); err != nil {
+		return err
+	}
 	tag, err := b.pool.Exec(ctx,
 		"UPDATE causal_links SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL",
 		id,
@@ -121,12 +127,25 @@ func (b *Brain) DeleteCausalLink(ctx context.Context, id int64) error {
 	return nil
 }
 
+const (
+	maxCausalTraceDepth = 25
+	maxCausalTraceRows  = 500
+)
+
+func clampCausalTraceDepth(maxDepth int) int {
+	if maxDepth <= 0 {
+		return 10
+	}
+	if maxDepth > maxCausalTraceDepth {
+		return maxCausalTraceDepth
+	}
+	return maxDepth
+}
+
 // TraceCausalChain returns the causal chain starting from a fact, using a bounded recursive CTE.
 // direction: "forward" (what did this fact cause?) or "backward" (what caused this fact?).
 func (b *Brain) TraceCausalChain(ctx context.Context, factID int64, direction string, maxDepth int) ([]models.CausalLink, error) {
-	if maxDepth <= 0 {
-		maxDepth = 10
-	}
+	maxDepth = clampCausalTraceDepth(maxDepth)
 
 	var anchorCol, joinCol string
 	switch direction {
@@ -140,20 +159,24 @@ func (b *Brain) TraceCausalChain(ctx context.Context, factID int64, direction st
 
 	query := fmt.Sprintf(`
 		WITH RECURSIVE chain AS (
-			SELECT id, namespace_id, cause_fact_id, effect_fact_id, confidence, method, created_at, 1 AS depth
+			SELECT id, namespace_id, cause_fact_id, effect_fact_id, confidence, method, created_at,
+			       1 AS depth, ARRAY[cause_fact_id, effect_fact_id] AS path
 			FROM causal_links
 			WHERE %s = $1 AND deleted_at IS NULL
 			UNION ALL
-			SELECT cl.id, cl.namespace_id, cl.cause_fact_id, cl.effect_fact_id, cl.confidence, cl.method, cl.created_at, c.depth + 1
+			SELECT cl.id, cl.namespace_id, cl.cause_fact_id, cl.effect_fact_id, cl.confidence, cl.method, cl.created_at,
+			       c.depth + 1, c.path || cl.%s
 			FROM causal_links cl JOIN chain c ON cl.%s = c.%s
-			WHERE cl.deleted_at IS NULL AND c.depth < $2
+			WHERE cl.deleted_at IS NULL
+			  AND c.depth < $2
+			  AND NOT (cl.%s = ANY(c.path))
 		)
 		SELECT id, namespace_id, cause_fact_id, effect_fact_id, confidence, method, created_at
-		FROM chain ORDER BY depth`,
-		anchorCol, anchorCol, joinCol,
+		FROM chain ORDER BY depth, id LIMIT $3`,
+		anchorCol, joinCol, anchorCol, joinCol, joinCol,
 	)
 
-	rows, err := b.pool.Query(ctx, query, factID, maxDepth)
+	rows, err := b.pool.Query(ctx, query, factID, maxDepth, maxCausalTraceRows)
 	if err != nil {
 		return nil, fmt.Errorf("trace causal chain: %w", err)
 	}

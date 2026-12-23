@@ -217,6 +217,14 @@ func TestFormatSessionNoDate(t *testing.T) {
 	}
 }
 
+func TestFormatSessionEmptyRoleDoesNotPanic(t *testing.T) {
+	s := Session{Turns: []Turn{{Role: "", Content: "hello"}}}
+	got := formatSession(s)
+	if !strings.Contains(got, "Unknown: hello") {
+		t.Errorf("formatSession() = %q, want Unknown: hello", got)
+	}
+}
+
 func TestParseSessionDate(t *testing.T) {
 	tests := []struct {
 		date    string
@@ -282,6 +290,28 @@ func TestNormalizeNamespace(t *testing.T) {
 				t.Errorf("normalizeNamespace(%q) = %q, want %q", tt.ns, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestIsBenchmarkNamespace(t *testing.T) {
+	tests := []struct {
+		ns   string
+		want bool
+	}{
+		{"/benchmark", true},
+		{"/benchmark/run1", true},
+		{"/benchmark/a/b", true},
+		{"/", false},
+		{"/projects", false},
+		{"/benchmark2", false},
+		{"/benchmark-prod", false},
+		{"/foo/benchmark", false},
+		{"", false},
+	}
+	for _, tt := range tests {
+		if got := isBenchmarkNamespace(tt.ns); got != tt.want {
+			t.Errorf("isBenchmarkNamespace(%q) = %v, want %v", tt.ns, got, tt.want)
+		}
 	}
 }
 

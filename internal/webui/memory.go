@@ -191,6 +191,10 @@ func (h *Handler) factItem(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 		}
 	case "confidence":
+		if r.Method != http.MethodPost && r.Method != http.MethodPut {
+			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+			return
+		}
 		var body struct {
 			Confidence float32 `json:"confidence"`
 		}

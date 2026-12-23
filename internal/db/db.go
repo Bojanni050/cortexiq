@@ -5,12 +5,14 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"log"
 	"strconv"
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -261,13 +263,16 @@ func validateDimensionLock(ctx context.Context, pool *pgxpool.Pool, expectedDim 
 		"SELECT value FROM settings WHERE key = 'vector_dimension'",
 	).Scan(&storedDimStr)
 
-	if err != nil {
+	if errors.Is(err, pgx.ErrNoRows) {
 		// No row yet — store the expected dimension as string.
 		_, err := pool.Exec(ctx,
-			"INSERT INTO settings (key, value) VALUES ('vector_dimension', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()",
+			"INSERT INTO settings (key, value) VALUES ('vector_dimension', $1) ON CONFLICT (key) DO NOTHING",
 			fmt.Sprintf("%d", expectedDim),
 		)
 		return err
+	}
+	if err != nil {
+		return fmt.Errorf("read vector dimension lock: %w", err)
 	}
 
 	if storedDimStr != "" {

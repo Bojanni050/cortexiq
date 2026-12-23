@@ -65,6 +65,9 @@ type factTarget struct {
 // keyed by content hash and holds the original text, so without this step a
 // "deleted" memory is still readable in embedding_cache.
 func (b *Brain) PurgeEpisode(ctx context.Context, episodeID int64, opts PurgeOptions) (PurgeCounts, error) {
+	if err := requireWrite(ctx); err != nil {
+		return PurgeCounts{}, err
+	}
 	opts = opts.normalized()
 	var counts PurgeCounts
 
@@ -167,6 +170,9 @@ func (b *Brain) PurgeEpisode(ctx context.Context, episodeID int64, opts PurgeOpt
 
 // PurgeFact hard-deletes a fact and its own traces.
 func (b *Brain) PurgeFact(ctx context.Context, factID int64, opts PurgeOptions) (PurgeCounts, error) {
+	if err := requireWrite(ctx); err != nil {
+		return PurgeCounts{}, err
+	}
 	opts = opts.normalized()
 	var counts PurgeCounts
 
@@ -229,6 +235,9 @@ func (b *Brain) PurgeFact(ctx context.Context, factID int64, opts PurgeOptions) 
 // their own contents, and a typo in a parent slug should not wipe a subtree.
 // Purge the children explicitly, then the parent.
 func (b *Brain) PurgeNamespace(ctx context.Context, slug string, opts PurgeOptions) (PurgeCounts, error) {
+	if err := requireWrite(ctx); err != nil {
+		return PurgeCounts{}, err
+	}
 	opts = opts.normalized()
 	var counts PurgeCounts
 
@@ -256,7 +265,7 @@ func (b *Brain) PurgeNamespace(ctx context.Context, slug string, opts PurgeOptio
 
 	var children int
 	if err := tx.QueryRow(ctx,
-		`SELECT count(*) FROM namespaces WHERE slug LIKE $1 ESCAPE ''`, likePatternForDescendants(slug),
+		`SELECT count(*) FROM namespaces WHERE slug LIKE $1 ESCAPE '\'`, likePatternForDescendants(slug),
 	).Scan(&children); err != nil {
 		return counts, fmt.Errorf("purge namespace: count children: %w", err)
 	}

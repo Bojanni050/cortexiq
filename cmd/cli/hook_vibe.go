@@ -28,9 +28,11 @@ func vibeHookRunCmd(_ context.Context, _ *cli.Command) error {
 		logCaptureHook("fout=capture dir: " + err.Error())
 		return nil
 	}
-	// Keep the most recent raw payload for diagnostics: the desktop app may
-	// report a scratch cwd, and the other fields show where the real project is.
-	_ = os.WriteFile(filepath.Join(dir, "vibe-last-payload.json"), raw, 0o600)
+	// Only keep the raw payload when explicitly debugging: it contains
+	// unredacted prompts and responses.
+	if os.Getenv("CORTEXIQ_CAPTURE_DEBUG") == "1" {
+		_ = os.WriteFile(filepath.Join(dir, "vibe-last-payload.json"), raw, 0o600)
+	}
 	var in capture.VibeHookInput
 	if err := json.Unmarshal(raw, &in); err != nil {
 		logCaptureHook("fout=payload onleesbaar: " + err.Error())

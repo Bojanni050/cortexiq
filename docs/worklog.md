@@ -976,3 +976,121 @@
 - **Aanleiding**: Bo vroeg om een nieuwe release en uitrol (3D-graph, OpenCode-capture, benchmarkprotocol). Geen migratie.
 - **Wijziging**: release `v0.1.148` op `d059773` (CI en Release-workflow groen), `cortexiq-deploy 0.1.148` op `strato-vps`, vorige versie 0.1.147. Geverifieerde back-up: `/opt/cortexiq/backups/cortexiq-20261220T082615Z.dump`.
 - **Verificatie**: `cortexiq version` = v0.1.148/d059773, containers up, `/healthz` en `/ui/` op de UI-poort 200, `/ui/graph3d.js` 200, 0 error/panic/fatal in de logs van de eerste minuten. De 3D-graph is op productie niet in een browser nagekeken.
+
+## 2026-12-20 — Repowise ingericht en weer teruggedraaid
+
+- **Aanleiding**: Repowise opgezet volgens https://docs.repowise.dev/setup.md (alleen deze repo); daarna vroeg Bo om alles terug te draaien. Het programma zelf was intussen al van de machine verwijderd.
+- **Wijziging**: git-hooks `post-commit`, `post-merge`, `post-rewrite`, `.mcp.json`, `.repowise/` en de regels in `.gitignore` verwijderd. Niets gecommit.
+
+## 2026-12-21 — CortexIQ memory-provider voor Hermes op Windows
+
+- **Aanleiding**: de CortexIQ-plugin moest ook in het lokale Windows-profiel komen. Op de VPS draaide de memory-provider al en de lokale MCP-koppeling was al verbonden.
+- **Wijziging**: de mapplugin is vanuit `integrations/hermes` geïnstalleerd in `%LOCALAPPDATA%\hermes\plugins\cortexiq` (SHA-256 van `__init__.py` identiek aan de bron). `cortexiq.json` wijst naar `https://cortexiq.higaia.nl`, gebruikt `recall_scope: profile` en schrijft naar `/hermes/default`; `memory.provider` staat op `cortexiq`. Een aparte database-token `hermes-windows` (id 10) is aangemaakt en werkt zonder herstart van CortexIQ. Het eerste, onjuist uitgelezen token (id 9) is direct ingetrokken. Capture van assistent-antwoorden stond eerst op de plugin-default uit; op verzoek van Bo is `capture_assistant` daarna op `true` gezet, zodat ook assistent-antwoorden worden opgeslagen. De gateway-herstart hiervoor volgt nog.
+- **Verificatie**: 12 unittests groen; `hermes plugins validate` op de geïnstalleerde map geslaagd; geauthenticeerde `GET /api/v1/stats` HTTP 200; recall binnen `/hermes/default` HTTP 200 met één resultaat; `hermes memory status` meldt provider `cortexiq`, status `ok` en `available`. De gateway is daarna herstart en de eerste echte capture is bevestigd als episode 3931 in `/hermes/default` (2026-12-21T08:37:53Z).
+
+## 2026-12-22 — Proactieve recall-hook (thoughts), fase 1
+
+- **Aanleiding**: Hindsight's "Thoughts"-blog liet zien dat geheugen dat meekijkt met het werk beter werkt dan eenmalig recallen bij het eerste bericht. Bo wilde dat idee in zijn eigen Claude Code-opzet.
+- **Wijziging** (buiten deze repo, in `~/.claude`): `hooks/thoughts-core.js` (agent-onafhankelijke kern: wanneer checken, query, filter, dedup, opmaak) en `hooks/cortexiq-thoughts.js` (Claude Code-adapter, PostToolUse). Config in `cortexiq-thoughts/config.json`. Hook geregistreerd in `settings.json` met matcher `Read|Edit|Write|Bash|Grep`. De recall-latency is mediaan 425 ms en p90 2,3 s, daarom start de hook een los proces en geeft hij een klaarstaande thought pas bij de volgende toolaanroep terug.
+- **Stand**: fase 1 staat aan (`inject: false`): alleen loggen in `cortexiq-thoughts/log.jsonl`. `minScore` 0.2, omdat een relevante treffer (fact 8469) 0,22 scoorde. Fase 2 is `inject: true`, fase 3 (oordeel terugschrijven) is nog niet gebouwd.
+- **Verificatie**: met nepinvoer tegen de echte recall getest: log, dedup en het injectiepad (`additionalContext`) werken. In een echte sessie nog niet gezien; hij werkt pas vanaf een nieuwe sessie.
+## 2026-12-22 — Thoughts-hook: twee gaten dichtgezet na de eerste echte test
+
+- **Aanleiding**: een testsessie liet zien dat de hook in een echte sessie draait en logt (check 1,3 s, `injected: false`), maar dat PowerShell-aanroepen niet meetelden en dat mislukte tools nooit de trigger 'fout' gaven.
+- **Wijziging**: de matcher in `~/.claude/settings.json` is nu `Read|Edit|Write|Bash|PowerShell|Grep` (op Windows is PowerShell hier de hoofdshell). Een tweede entry onder `PostToolUseFailure` roept dezelfde hook aan, omdat PostToolUse niet afgaat voor mislukte tools (bevestigd in de Claude Code-docs). In `hooks/cortexiq-thoughts.js` leest de adapter de fout uit `input.error` (niet interrupt) en geeft bij injectie de eigen eventnaam terug.
+- **Verificatie**: met nepinvoer van een `PostToolUseFailure` voor PowerShell: trigger `fout`, recall 1,06 s, exit 0. Settings valide. In een echte sessie nog niet gezien; geldt vanaf een nieuwe sessie. De logregel van de testsessie (2518be94…) staat in de log van 29 december en telt niet mee in de beoordeling.
+## 2026-12-22 — Thoughts-hook: kortere wachttijd na een fout
+
+- **Aanleiding**: de hertest (sessie 9c8261c8) liet zien dat een fout binnen 60 s na een vorige check stil werd genegeerd en niet alsnog gecheckt werd; twee van de drie foutaanroepen verdwenen zo.
+- **Wijziging**: in `~/.claude/hooks/thoughts-core.js` heeft `due()` nu een eigen wachttijd voor fouten, `minGapFailMs: 15000` (instelbaar in `config.json`). Voor tellingen blijft `minGapMs` 60000. Het plafond `maxChecks` geldt voor beide.
+- **Verificatie**: `due()` getest met vaste tijdstippen: fout na 10 s geweigerd, na 20 s toegestaan, telling na 20 s geweigerd, na 70 s toegestaan, en niets meer bij het plafond. Niet in een echte sessie gezien. De hook werkt vanaf de eerstvolgende hookaanroep, een nieuwe sessie is niet nodig omdat het script bij elke aanroep opnieuw wordt gestart.
+
+## 2026-12-22 — Thoughts-hook: fout voorop in de zoekvraag
+
+- **Aanleiding**: in de foutcheck-test (sessie 6a781b58) begon de zoekvraag na een fout met de opdrachttekst, en elke check gaf bijna dezelfde treffers. Het verzoek woog kennelijk zwaarder dan de fout (vermoeden, niet gemeten).
+- **Wijziging**: `buildQuery()` in `~/.claude/hooks/thoughts-core.js` zet na een fout de foutmelding (200) voorop, dan commando of pad (160), dan het verzoek ingekort tot 100 tekens. Bij een telling-check blijft het verzoek (300) voorop.
+- **Verificatie**: `buildQuery()` getest met vaste invoer op volgorde en lengtes. Of de treffers er beter van worden, moet de log nog laten zien. Logregels met trigger `fout` van vóór deze wijziging zijn met de oude zoekvraag gemaakt.
+
+## 2026-12-22 — Thoughts-hook: foutstaart en herhalingsfilter
+
+- **Aanleiding**: vergelijking met de code van Hindsight Thoughts (`engine/sessions/watch.py`). Onze hook nam de eerste 200 tekens van een foutmelding, terwijl de fout in de staart staat, en ontdubbelde alleen op id en alleen als `inject` aan stond.
+- **Wijziging** (in `~/.claude/hooks`): van een fout gaat nu de laatste 300 tekens de zoekvraag in. `thoughts-core.js` heeft `sameClaim()`: deelt de kortste van twee teksten 70% (`sameShare`) van zijn woorden met iets dat al gestuurd is of in dezelfde check zit, dan valt hij af als `zelfde`. De `sent`-state bewaart id en tekst en wordt ook in fase 1 geschreven, zodat de log laat zien wat fase 2 echt zou sturen (inclusief het plafond van 8 per sessie). De gelogde zoekvraag is verlengd tot 400 tekens.
+- **Grenzen**: een fact in het Engels naast zijn Nederlandse bronepisode herkent de woordoverlap niet. Hindsight filtert ook op gedeelde bronnen; de recall-uitvoer geeft die niet mee.
+- **Verificatie**: vaste invoer (binnen een check, tegen eerder gestuurd, oude state met alleen ids, foutstaart) en twee checks tegen de echte recall: de tweede stuurde niets, alle vijf als `herhaling`. In die echte check sloeg `zelfde` niet aan.
+
+## 2026-12-22 — Code review van de Go-backend en Batch 1 (AuthZ & Isolation)
+
+- **Aanleiding**: volledige security- en betrouwbaarheidsreview van `cmd/cli/` en `internal/`; daarna verzoek om het rapport op te slaan en Batch 1 direct op te lossen.
+- **Wijziging**:
+  - Rapport opgeslagen in `docs/code-review-2026-12-22.md`.
+  - **C1** (`internal/brain/hypothesis.go`, `internal/brain/counter_hypothesis.go`): `verifiedFactIDs`, `attachSourceFacts`, `ConfirmHypothesis` en `proposeCounterHypothesis` filteren nu op `namespace_id` (en `deleted_at IS NULL` bij verificatie/bewijs/counter) zodat cross-namespace feiten niet meer gelezen of gekoppeld kunnen worden.
+  - **C2** (`cmd/cli/mcp.go`, `internal/webui/memory.go`, `internal/webui/reasoning.go`, en `internal/brain/*.go`): `readOnlyMCP` faalt nu closed (400 bij lege/ongeldige JSON of batch-arrays, 413 bij >1 MiB) en `readOnlyToolGuard` is als `ToolHandlerMiddleware` toegevoegd; muterende WebUI-acties (`confidence`, `complete`, `abandon`, `update`, `confirm`, `reject`, `revive`, `reopen`, `refine`, `status`, `resolve`) eisen nu `POST`/`PUT` en gebruiken `readOptionalBody`; `requireWrite(ctx)` toegevoegd aan 33 ontbrekende muterende `Brain`-methodes (`episode.go`, `retract.go`, `purge.go`, `fact.go`, `goal.go`, `hypothesis.go`, `hypothesis_lapse.go`, `failure.go`, `causal.go`, `contradiction.go`, `context.go`, `mental_model.go`, `mental_model_settings.go`, `dedup.go`, `cleanup_sweep.go`, `write_jobs.go`, `schedule.go`).
+  - **H8** (`internal/queries/queries.go`, `internal/queries/recall.sql.tmpl`, `internal/brain/brain.go`): `setNamespaces` behoudt `nil` als "alle namespaces" maar zet voor een niet-nil lege slice `no_namespaces` (`AND FALSE`); `resolveNamespaceIDs` geeft `[]int64{}` terug wanneer niets gevonden is.
+  - **H11** (`internal/account/selfservice.go`): `CreateToken` controleert `admin`/eigendom en `disabled_at IS NULL` nu binnen de `FOR UPDATE`-transactie.
+  - **H14** (`internal/oauth/cimd.go`): `cimdClient` controleert de `disabled`-vlag in Postgres ook bij cache-hits (zonder de TTL te resetten) en stopt vóór een uitgaande fetch wanneer een rij al uitstaat.
+  - Regressietests toegevoegd in `cmd/cli/mcp_readonly_test.go`, `internal/queries/queries_test.go`, `internal/webui/webui_test.go` en `internal/brain/authz_test.go`.
+- **Verificatie**: `go test ./cmd/cli ./internal/brain ./internal/queries ./internal/webui ./internal/account ./internal/oauth` geslaagd (exit 0; `internal/account` heeft geen testbestanden; integratietests met `CORTEXIQ_TEST_DSN` zijn niet gedraaid).
+
+## 2026-12-22 — Code review Batch 2 (Safety & Data Loss)
+
+- **Aanleiding**: vervolg op de code review in `docs/code-review-2026-12-22.md` — Batch 2.
+- **Wijziging**:
+  - **C4** (`internal/benchmark/runner.go`): `DeleteNamespace` wordt nu alleen nog uitgevoerd voor `/benchmark` of `/benchmark/...` (`isBenchmarkNamespace`); niet-benchmarknamespaces en verwijderfouten geven een expliciete fout terug.
+  - **H7** (`internal/brain/purge.go`): `ESCAPE ''` gecorrigeerd naar `ESCAPE '\'` bij de child-namespacecontrole in `PurgeNamespace`.
+  - **H10** (`internal/brain/causal.go`, `internal/webui/reasoning.go`): `TraceCausalChain` begrenst `maxDepth` op `[1, 25]` (default `10`), voorkomt cycli via `path`-array (`NOT (cl.<joinCol> = ANY(c.path))`), en limiteert het resultaat tot 500 rijen. `/api/v1/causal-links/{id}/trace` eist nu `GET` en valt terug op `"forward"`.
+  - **H15** (`internal/brain/hypothesis.go`, `internal/brain/consolidate_hypothesis.go`, `internal/brain/goal.go`): statusovergangen en event-inserts voor hypotheses en goals draaien nu atomair in een transactie met `status`- en `deleted_at IS NULL`-guards (`ConfirmHypothesis` vergrendelt de rij `FOR UPDATE` en controleert `confirmed_fact_id IS NULL` vóór `insertFact`); `consolidate_hypothesis.go` voegt confidence- en `supported_by`-update samen in één bewaakte `UPDATE`.
+  - **H16** (`internal/db/db.go`): `validateDimensionLock` schrijft alleen nog bij `errors.Is(err, pgx.ErrNoRows)` (met `ON CONFLICT (key) DO NOTHING`) en geeft andere leesfouten direct terug.
+  - Regressietests toegevoegd in `internal/benchmark/benchmark_test.go`, `internal/brain/purge_test.go` en `internal/webui/webui_test.go`.
+- **Verificatie**: `go test ./internal/benchmark ./internal/brain ./internal/db ./internal/webui` geslaagd (exit 0; integratietests met `CORTEXIQ_TEST_DSN` zijn niet gedraaid).
+
+## 2026-12-22 — Code review Batch 3 (SSRF, Network & Secrets)
+
+- **Aanleiding**: vervolg op de code review in `docs/code-review-2026-12-22.md` — Batch 3.
+- **Wijziging**:
+  - **C5** (`internal/noise/noise.go`): `openai_key` dekt nu ook `sk-proj-`/`sk-svcacct-` met `-`/`_`; `private_key_block` maskeert volledige multiline PEM-blokken (en afgekapte headers); `secret_assignment` dekt nu ook geciteerde waarden met spaties; `connection_string_credentials` dekt nu ook `rediss`, `amqps`, `http`, `https` en `ftp`.
+  - **H6** (`internal/llmreg/models.go`, `internal/llmreg/store.go`, `internal/webui/models.go`, `internal/webui/webui.go`): `ValidateBaseURL` toegevoegd (weigert niet-http(s), userinfo, controletekens, metadata-hosts en link-local/unspecified IP's; lokaal `http://localhost`/private blijft werken voor Ollama/vLLM). `UpsertProvider` wist `api_key` wanneer `base_url` wijzigt zonder nieuwe key. `modelsPath` controleert nu op geparsede hostname (`isDeepInfraHost`). `ListModels` gebruikt een 20s-timeout en weigert cross-host/downgrade redirects; `webui/models.go` geeft `nil` mee i.p.v. `http.DefaultClient`. `ErrInvalidBaseURL` wordt als 400 teruggegeven.
+  - **H12** (`internal/oauth/oauth.go`, `internal/webui/login.go`): `isLoopback` en `clientIP` gebruiken `net.SplitHostPort` + `net.ParseIP` (lost IPv6 `[::1]` op) en lezen alleen de laatste (rechter) geldige IP uit `X-Forwarded-For`. `webui/login.go` begrenst `l.counts` op `maxLoginBuckets` (10.000) en beperkt gelijktijdige SMTP-verzendingen via een semaphore (`maxMailInFlight = 8`), en valideert het XFF-IP.
+  - **H13** (`internal/oauth/token.go`, `internal/oauth/store.go`): gedeelde `parseClientCreds` voor Basic Auth en form-params in `/oauth/revoke`; `Store.Revoke` draait nu atomair in één transactie en filtert op `client_id` wanneer geauthenticeerd.
+  - **H20** (`cmd/cli/cli_env.go`, `cmd/cli/hook_install.go`, `cmd/cli/hook_vibe_install.go`, `cmd/cli/hook_vibe.go`, `cmd/cli/connect.go`, `cmd/cli/token.go`, `internal/clients/clients.go`, `internal/capture/episodes.go`, `internal/capture/vibe_desktop.go`, `internal/capture/gitseed.go`, `internal/capture/memorytag.go`, `internal/capture/inject.go`):
+    - `cli_env.go`: maskeert alle variabelen met gevoelige deelstrings (o.a. `CORTEXIQ_API_TOKENS`) volledig als `[redacted]`.
+    - `hook_install.go` / `hook_vibe_install.go`: shell-safe `shellQuote` voor `exe`.
+    - `hook_vibe.go`: `vibe-last-payload.json` alleen nog weggeschreven als `CORTEXIQ_CAPTURE_DEBUG=1`.
+    - `episodes.go`: trailing `/` afgedwongen op `cfg.Allow`-roots (voorkomt `/app` → `/app-secrets`).
+    - `vibe_desktop.go`: inbox-capture respecteert nu default-inert (`AllowAll` of niet-lege `Allow`) en `cfg.Exclude` (bestaande `TestSweepVibeDesktopInbox` blijft groen).
+    - `gitseed.go`: controleert nu `filterRefuses`, `cfg.Since`, `cfg.SkipTerms` en redigeert commit-onderwerpen via `Redact`.
+    - `memorytag.go` / `inject.go`: `NeutralizeMemoryTags` stript losse `</cortexiq-memory>`/`<cortexiq-memory>`-tags uit geïnjecteerde regels.
+    - `clients.go` / `connect.go` / `token.go`: weigert leidende `-` en control chars in `Target.Validate()`, redigeert literal tokens uit subprocess-fouten en raadt `--env-ref CORTEXIQ_API_TOKEN` aan.
+  - Regressietests toegevoegd in `internal/noise/noise_test.go`, `internal/llmreg/models_test.go`, `internal/oauth/oauth_test.go`, `internal/capture/episodes_test.go` en `internal/capture/inject_test.go`.
+- **Verificatie**: `go test ./internal/noise ./internal/llmreg ./internal/oauth ./internal/webui ./internal/clients ./cmd/cli` groen in de sandbox; `go test ./internal/capture` groen (`10.831s`, buiten de sandbox vanwege Windows-sandbox `unlinkat` op read-only `.git/objects/*` tijdens `TempDir`-cleanup). Integratietests met `CORTEXIQ_TEST_DSN` zijn niet gedraaid.
+
+## 2026-12-22 — Code review Batch 4 (Reliability & Crashes)
+
+- **Aanleiding**: afronding van de vier geprioriteerde fix-batches uit `docs/code-review-2026-12-22.md`.
+- **Wijziging**:
+  - **H17** (`internal/embedder/cache.go`, `internal/embedder/openai.go`): `pending.wg.Add(1)` staat nu vóór `inflight.LoadOrStore`, panics in de leader zetten `callInfo.err` vóór `wg.Done()`, en de gedeelde embed-call draait op een detached context met 60s-timeout zodat één geannuleerde aanroeper de wachtende callers niet raakt. `OpenAI.Embed` controleert `len(resp.Data) == 0`, `len(embedding) == o.dims` en weigert `NaN`/`Inf`.
+  - **H18** (`internal/observability/metrics.go`, `pricing.go`, `persist.go`, `internal/llmreg/manual_price.go`, `internal/llmreg/models.go`, `internal/modelprice/prices.go`): tokentellingen worden op `>= 0` geklemd en gecheckt zonder `int64`-overflow; prijzen en kosten weigeren negatieve, `NaN`- en `Inf`-waarden individueel (`centsPerMTok` vangt overflow naar `Inf` af); `Restore` gebruikt `GetMetricWith` en slaat negatieve/`NaN`/`Inf`-waarden en label-mismatches over i.p.v. te crashen.
+  - **H19** (`internal/benchmark/dataset.go`, `internal/benchmark/runner.go`, `internal/schedule/scheduler.go`): `Dataset.Validate` weigert lege `turn.Role`; `formatSession` gebruikt rune-veilige casing en valt terug op `"Unknown"`. `Scheduler.runNamespaces` filtert nu alleen niet wanneer `s.Namespaces == nil` (lege slice = niets draaien), bewaakt `s.Episodes`/`s.Changes` op `nil`, geeft voorrang aan `ctx.Done()`/`changes` om starvation te voorkomen, en vangt panics in hooks af.
+  - **Worker & dedup** (`internal/brain/write_worker.go`, `internal/brain/write_jobs.go`, `internal/brain/dedup.go`): `runWriteJob` finaliseert met `context.WithoutCancel(ctx)` + 10s-timeout; `RecoverStaleWrites` markeert vastgelopen jobs met `attempts >= DefaultWriteWorkerConfig().MaxAttempts` als `failed` i.p.v. eindeloos te requeuen; `DedupeFacts` slaat groepen `< 2` over vóór `pickSurvivor`, filtert `deleted_at IS NULL AND valid_until IS NULL` in `loadDedupeMembers`, en vergrendelt de overlevende rij `FOR UPDATE` in `mergeFacts`.
+  - Regressietests toegevoegd in `internal/observability/persist_test.go`, `internal/observability/pricing_test.go`, `internal/benchmark/benchmark_test.go` en `internal/schedule/scheduler_test.go`.
+- **Verificatie**: `go test ./internal/embedder ./internal/observability ./internal/llmreg ./internal/modelprice ./internal/benchmark ./internal/schedule ./internal/brain` geslaagd in de sandbox (exit 0; integratietests met `CORTEXIQ_TEST_DSN` zijn niet gedraaid).
+
+## 2026-12-22 — Capture uit Claude Code en OpenChamber stond stil
+
+- **Aanleiding**: beurten in OpenChamber kwamen niet aan. In `~/.claude/cortexiq-archive/log.txt` stond vanaf 19:13 UTC steeds `no API URL`, ook voor Claude Code. De laatste geslaagde opslag was van 2026-12-20. Daarnaast riep de OpenCode-plugin `~/go/bin/cortexiq.exe` aan, dat niet meer bestond. Waarom de URL en het bestand verdwenen zijn, is niet achterhaald.
+- **Wijziging** (buiten de repo): `apiUrl` toegevoegd aan `~/.claude/cortexiq-archive/config.json` (kopie van de oude in `config.json.bak-20261222`). `~/go/bin/cortexiq.exe` opnieuw gebouwd uit de working tree op f6e0247, inclusief de niet-gecommitte wijzigingen die daar op dat moment stonden.
+- **Verificatie**: de Claude Code-hook sloeg 16 achtergebleven beurten van de lopende sessie op. Voor OpenCode is nog geen echte beurt gezien; de plugin laadt wel volgens `opencode.log`.
+
+## 2026-12-22 — OpenCode-plugin las de berichtvorm van OpenCode 2.x niet
+
+- **Aanleiding**: na het herstel van URL en binary kwam een OpenChamber-beurt nog steeds niet aan, zonder foutmelding. Een tijdelijk meetlogje liet zien dat de gebeurtenissen wel binnenkomen, maar dat berichten `type` hebben in plaats van `role`, en dat een gebruikersbericht zijn tekst in `text` heeft. De plugin vond daardoor geen gebruikersbericht en stopte stil.
+- **Wijziging**: in `cmd/cli/hook_opencode_install.go` leest `roleOf()` ook `m.type` en `textOf()` ook `m.text`. Binary opnieuw gebouwd en de globale plugin opnieuw geïnstalleerd (meetlogje daarmee weg). Niet gecommit.
+- **Verificatie**: `go build` geslaagd; de geïnstalleerde plugin met nagebootste berichten in die vorm geeft de juiste payload. Een echte OpenChamber-beurt is met deze versie nog niet gezien. Er is geen Go-test voor de plugin-JS.
+- **Bevestigd** (22:18 UTC): een echte OpenChamber-beurt is opgeslagen onder `/archief/opencode/melodiq`.
+
+## 2026-12-22 — Thoughts-hook ook in OpenChamber (alleen meekijken)
+
+- **Aanleiding**: Bo gebruikt Claude Code en OpenChamber dagelijks; de review op 29-12 had te weinig gevarieerde regels.
+- **Wijziging** (buiten de repo): nieuwe plugin `~/.config/opencode/plugins/cortexiq-thoughts/` geeft afgeronde tools door aan `~/.claude/hooks/cortexiq-thoughts.js`. Voor `client: opencode` wordt nooit geïnjecteerd. Logregels hebben nu een veld `client`; OpenCode-sessies beginnen met `oc_`.
+- **Ook gerepareerd**: de adapter negeerde `allowAll` uit de capture-config, dus de thoughts-hook logde in Claude Code tot nu toe alleen in cortexiq. Nu alle projecten, min `exclude` en `skipTerms`.
+- **Verificatie**: plugin laadt volgens `opencode.log`; met nagebootste gebeurtenissen komt er een juiste logregel. Nog geen echte beurt gezien. Het veld voor de exitcode van een mislukt commando is een aanname.
+- **Bevestigd** (22:23 UTC): een echte OpenChamber-beurt in `melodiq` gaf een logregel. De foutroute is niet in een echte beurt gezien, maar in `opencode.db` hebben mislukte shellcommando's `status: completed` met `metadata.exit = 1`, zoals de plugin aanneemt.

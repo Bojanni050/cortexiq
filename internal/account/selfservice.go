@@ -162,18 +162,6 @@ func (s *Store) CreateToken(ctx context.Context, accountID int64, name, space st
 	if err != nil {
 		return "", err
 	}
-	var may bool
-	if space == memoryspace.Default {
-		err = s.pool.QueryRow(ctx, "SELECT admin FROM accounts WHERE id = $1", accountID).Scan(&may)
-	} else {
-		may, err = s.Owns(ctx, accountID, space)
-	}
-	if err != nil {
-		return "", err
-	}
-	if !may {
-		return "", ErrNotYours
-	}
 	secret, hashed, err := auth.NewSecret()
 	if err != nil {
 		return "", err
@@ -183,9 +171,29 @@ func (s *Store) CreateToken(ctx context.Context, accountID int64, name, space st
 		scope = "ro"
 	}
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		var unlimited bool
-		if err := tx.QueryRow(ctx, "SELECT unlimited FROM accounts WHERE id = $1 FOR UPDATE", accountID).Scan(&unlimited); err != nil {
+		var unlimited, admin bool
+		if err := tx.QueryRow(ctx,
+			"SELECT unlimited, admin FROM accounts WHERE id = $1 AND disabled_at IS NULL FOR UPDATE",
+			accountID,
+		).Scan(&unlimited, &admin); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotYours
+			}
 			return fmt.Errorf("lock account: %w", err)
+		}
+		var may bool
+		if space == memoryspace.Default {
+			may = admin
+		} else {
+			if err := tx.QueryRow(ctx,
+				"SELECT EXISTS (SELECT 1 FROM account_memoryspaces WHERE account_id = $1 AND memoryspace = $2)",
+				accountID, space,
+			).Scan(&may); err != nil {
+				return fmt.Errorf("look up memoryspace owner: %w", err)
+			}
+		}
+		if !may {
+			return ErrNotYours
 		}
 		var count int
 		if err := tx.QueryRow(ctx,

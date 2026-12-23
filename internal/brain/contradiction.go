@@ -339,6 +339,9 @@ var ErrResolutionRequired = fmt.Errorf("brain: a resolution note is required")
 // resolution. An empty note is refused, so a stray click can never make a
 // contradiction disappear silently.
 func (b *Brain) ResolveContradiction(ctx context.Context, id int64, resolution string) error {
+	if err := requireWrite(ctx); err != nil {
+		return err
+	}
 	if strings.TrimSpace(resolution) == "" {
 		return ErrResolutionRequired
 	}
@@ -361,6 +364,9 @@ func (b *Brain) ResolveContradiction(ctx context.Context, id int64, resolution s
 // is kept: it says why it was resolved, which is exactly what you want to read
 // before deciding that it should not have been.
 func (b *Brain) UnresolveContradiction(ctx context.Context, id int64) error {
+	if err := requireWrite(ctx); err != nil {
+		return err
+	}
 	tag, err := b.pool.Exec(ctx,
 		`UPDATE contradictions SET resolved = FALSE, resolved_at = NULL WHERE id = $1`,
 		id,

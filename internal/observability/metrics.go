@@ -253,6 +253,12 @@ func RecordReasonerCall(stage, model string, promptTokens, completionTokens int6
 		status = "error"
 	}
 	reasonerRequests.WithLabelValues(stage, status).Inc()
+	if promptTokens < 0 {
+		promptTokens = 0
+	}
+	if completionTokens < 0 {
+		completionTokens = 0
+	}
 	if promptTokens > 0 {
 		reasonerPromptTokens.WithLabelValues(stage).Add(float64(promptTokens))
 	}
@@ -261,7 +267,7 @@ func RecordReasonerCall(stage, model string, promptTokens, completionTokens int6
 	}
 	// Only price requests that reported usage; failures without usage are not
 	// cost-bearing and would otherwise inflate the unpriced counter.
-	if promptTokens+completionTokens > 0 {
+	if promptTokens > 0 || completionTokens > 0 {
 		recordReasonerCost(stage, model, promptTokens, completionTokens)
 	}
 }

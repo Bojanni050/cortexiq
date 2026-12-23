@@ -220,6 +220,30 @@ func TestSessionSigner(t *testing.T) {
 	}
 }
 
+func TestClientIPAndLoopbackIPv6(t *testing.T) {
+	if !isLoopback("[::1]:12345") {
+		t.Fatal("expected IPv6 loopback [::1]:12345 to be loopback")
+	}
+	if !isLoopback("127.0.0.1:8080") {
+		t.Fatal("expected IPv4 loopback to be loopback")
+	}
+	if isLoopback("203.0.113.10:443") {
+		t.Fatal("expected public IP not to be loopback")
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/oauth/authorize", nil)
+	req.RemoteAddr = "[::1]:12345"
+	req.Header.Set("X-Forwarded-For", "1.1.1.1, 198.51.100.7")
+	if got := clientIP(req); got != "198.51.100.7" {
+		t.Fatalf("clientIP = %q, want rightmost 198.51.100.7", got)
+	}
+
+	req.Header.Set("X-Forwarded-For", "not-an-ip")
+	if got := clientIP(req); got != "::1" {
+		t.Fatalf("clientIP with invalid XFF = %q, want ::1", got)
+	}
+}
+
 func TestMetadata(t *testing.T) {
 	s := testServer()
 

@@ -2,10 +2,12 @@ package brain
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/pgvector/pgvector-go"
 )
 
@@ -254,6 +256,11 @@ type dedupeMember struct {
 // thousand facts per namespace.
 func (b *Brain) DedupeFacts(ctx context.Context, opts DedupeOptions) (DedupeResult, error) {
 	res := DedupeResult{Applied: opts.Apply}
+	if opts.Apply {
+		if err := requireWrite(ctx); err != nil {
+			return res, err
+		}
+	}
 	if opts.Threshold <= 0 || opts.Threshold > 1 {
 		return res, fmt.Errorf("dedupe: threshold must be in (0, 1], got %v", opts.Threshold)
 	}
@@ -332,6 +339,9 @@ func (b *Brain) DedupeFacts(ctx context.Context, opts DedupeOptions) (DedupeResu
 		if err != nil {
 			return res, err
 		}
+		if len(members) < 2 {
+			continue
+		}
 		keep := pickSurvivor(members)
 		g := DedupeGroup{Keep: keep.id, KeepContent: keep.content}
 		var merge []int64
@@ -360,7 +370,7 @@ func (b *Brain) loadDedupeMembers(ctx context.Context, ids []int64) ([]dedupeMem
 	rows, err := b.pool.Query(ctx,
 		`SELECT f.id, f.confidence, f.content,
 		        (SELECT count(*) FROM fact_sources s WHERE s.fact_id = f.id)
-		 FROM facts f WHERE f.id = ANY($1)`, ids)
+		 FROM facts f WHERE f.id = ANY($1) AND f.deleted_at IS NULL AND f.valid_until IS NULL`, ids)
 	if err != nil {
 		return nil, fmt.Errorf("dedupe: load group: %w", err)
 	}
@@ -386,6 +396,16 @@ func (b *Brain) mergeFacts(ctx context.Context, keep dedupeMember, merge []int64
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	var survivorID int64
+	if err := tx.QueryRow(ctx,
+		`SELECT id FROM facts WHERE id = $1 AND deleted_at IS NULL AND valid_until IS NULL FOR UPDATE`,
+		keep.id,
+	).Scan(&survivorID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return fmt.Errorf("dedupe: lock survivor: %w", err)
+	}
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO fact_sources (fact_id, episode_id)
 		 SELECT $1, episode_id FROM fact_sources WHERE fact_id = ANY($2)

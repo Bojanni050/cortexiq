@@ -90,6 +90,16 @@ func TestRestoreAddsPersistedTotals(t *testing.T) {
 	}
 }
 
+func TestRestoreSkipsInvalidValuesAndBadLabels(t *testing.T) {
+	store := &memStore{values: []CounterValue{
+		{Name: "consolidation_facts_created_total", Labels: map[string]string{"namespace": "bad-neg"}, Value: -5},
+		{Name: "reasoner_cost_total", Labels: map[string]string{"wrong": "label"}, Value: 1},
+	}}
+	if err := Restore(context.Background(), store); err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+}
+
 // Flush must save this package's counter series and leave runtime metrics and
 // the duration histogram out of the snapshot.
 func TestFlushPersistsOwnCounters(t *testing.T) {

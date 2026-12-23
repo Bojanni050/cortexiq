@@ -58,9 +58,7 @@ func (q *Queries) RecallEpisodesWindowWithEmbedding(namespaceIDs []int64, vector
 		"limit":             limit,
 		"include_embedding": includeEmbedding,
 	}
-	if len(namespaceIDs) > 0 {
-		args["namespace_ids"] = namespaceIDs
-	}
+	setNamespaces(args, namespaceIDs)
 	setTagFilter(args, tags)
 	setAsOf(args, asOf)
 	setWindow(args, from, to)
@@ -87,9 +85,7 @@ func (q *Queries) RecallFactsWindowWithEmbedding(namespaceIDs []int64, vector pg
 		"limit":             limit,
 		"include_embedding": includeEmbedding,
 	}
-	if len(namespaceIDs) > 0 {
-		args["namespace_ids"] = namespaceIDs
-	}
+	setNamespaces(args, namespaceIDs)
 	setTagFilter(args, tags)
 	setAsOf(args, asOf)
 	setWindow(args, from, to)
@@ -241,9 +237,7 @@ func (q *Queries) RecallFactsPPR(namespaceIDs []int64, entities []string, scores
 // ordered by event/valid-time proximity within the requested window.
 func (q *Queries) RecallEpisodesTemporal(namespaceIDs []int64, limit int, asOf, from, to *time.Time, known Known, tags TagFilter) (string, []any, error) {
 	args := map[string]any{"limit": limit}
-	if len(namespaceIDs) > 0 {
-		args["namespace_ids"] = namespaceIDs
-	}
+	setNamespaces(args, namespaceIDs)
 	setTagFilter(args, tags)
 	setAsOf(args, asOf)
 	setWindow(args, from, to)
@@ -253,9 +247,7 @@ func (q *Queries) RecallEpisodesTemporal(namespaceIDs []int64, limit int, asOf, 
 
 func (q *Queries) RecallFactsTemporal(namespaceIDs []int64, limit int, asOf, from, to *time.Time, known Known, tags TagFilter) (string, []any, error) {
 	args := map[string]any{"limit": limit}
-	if len(namespaceIDs) > 0 {
-		args["namespace_ids"] = namespaceIDs
-	}
+	setNamespaces(args, namespaceIDs)
 	setTagFilter(args, tags)
 	setAsOf(args, asOf)
 	setWindow(args, from, to)
@@ -269,14 +261,25 @@ func (q *Queries) RecallMatchedEntities(namespaceIDs []int64, query string) (str
 	return q.tpl.Execute("recall_matched_entities", keywordArgs(namespaceIDs, query, 0, nil))
 }
 
+// setNamespaces keeps nil as "all namespaces" (matching the existing package
+// contract) while making a non-nil empty slice fail closed to zero rows.
+func setNamespaces(args map[string]any, namespaceIDs []int64) {
+	if namespaceIDs == nil {
+		return
+	}
+	if len(namespaceIDs) == 0 {
+		args["no_namespaces"] = true
+		return
+	}
+	args["namespace_ids"] = namespaceIDs
+}
+
 func keywordArgs(namespaceIDs []int64, query string, limit int, asOf *time.Time) map[string]any {
 	args := map[string]any{
 		"query": query,
 		"limit": limit,
 	}
-	if len(namespaceIDs) > 0 {
-		args["namespace_ids"] = namespaceIDs
-	}
+	setNamespaces(args, namespaceIDs)
 	setAsOf(args, asOf)
 	return args
 }

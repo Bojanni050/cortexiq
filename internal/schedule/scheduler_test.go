@@ -430,3 +430,30 @@ func TestSchedulerReportsArmedRetry(t *testing.T) {
 		t.Fatalf("retry at %s, want a moment in the future", st.RetryAt)
 	}
 }
+
+func TestRunNamespacesEmptySetRunsNothing(t *testing.T) {
+	called := false
+	s := &Scheduler{
+		Namespaces: func(context.Context) ([]int64, error) { return []int64{}, nil },
+		Consolidate: func(context.Context, int64) error {
+			called = true
+			return nil
+		},
+	}
+	s.runNamespaces(context.Background(), []int64{1, 2})
+	if called {
+		t.Fatal("empty configured namespace set must not run any namespace")
+	}
+}
+
+func TestSchedulerRecoversFromConsolidatePanic(t *testing.T) {
+	var logs int
+	s := &Scheduler{
+		Consolidate: func(context.Context, int64) error { panic("boom") },
+		Logf:        func(string, ...any) { logs++ },
+	}
+	s.run(context.Background(), []int64{1})
+	if logs == 0 {
+		t.Fatal("expected panic to be logged")
+	}
+}

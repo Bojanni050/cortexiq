@@ -116,7 +116,7 @@ func (h *Handler) providerItem(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 			return
 		}
-		res, err := llmreg.Test(r.Context(), http.DefaultClient, p)
+		res, err := llmreg.Test(r.Context(), nil, p)
 		if !hdl(w, err) {
 			return
 		}
@@ -126,7 +126,7 @@ func (h *Handler) providerItem(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
 			return
 		}
-		models, err := llmreg.ListModels(r.Context(), http.DefaultClient, p)
+		models, err := llmreg.ListModels(r.Context(), nil, p)
 		if !hdl(w, err) {
 			return
 		}

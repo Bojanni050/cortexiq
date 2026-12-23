@@ -3,6 +3,8 @@ package embedder
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
 
 	"github.com/openai/openai-go"
 	"github.com/openai/openai-go/option"
@@ -75,10 +77,20 @@ func (o *OpenAI) Embed(ctx context.Context, text string) ([]float32, error) {
 		return nil, err
 	}
 
+	if len(resp.Data) == 0 {
+		return nil, errors.New("embedder: empty embedding response")
+	}
 	embedding := resp.Data[0].Embedding
+	if o.dims > 0 && len(embedding) != o.dims {
+		return nil, fmt.Errorf("embedder: got %d dimensions, want %d", len(embedding), o.dims)
+	}
 	vec := make([]float32, len(embedding))
 	for i := range embedding {
-		vec[i] = float32(embedding[i])
+		v := float32(embedding[i])
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+			return nil, fmt.Errorf("embedder: non-finite value at index %d", i)
+		}
+		vec[i] = v
 	}
 	return vec, nil
 }

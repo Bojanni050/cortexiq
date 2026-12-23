@@ -31,3 +31,21 @@ func TestValidateReason(t *testing.T) {
 		t.Fatalf("valid reason err = %v; want nil", err)
 	}
 }
+
+func TestClampCausalTraceDepth(t *testing.T) {
+	cases := []struct {
+		in, want int
+	}{
+		{-5, 10},
+		{0, 10},
+		{1, 1},
+		{10, 10},
+		{25, 25},
+		{1000, maxCausalTraceDepth},
+	}
+	for _, tc := range cases {
+		if got := clampCausalTraceDepth(tc.in); got != tc.want {
+			t.Errorf("clampCausalTraceDepth(%d) = %d, want %d", tc.in, got, tc.want)
+		}
+	}
+}

@@ -372,31 +372,35 @@ func (s *Store) RotateRefresh(ctx context.Context, oldHash []byte, access, refre
 	return nil
 }
 
-// Revoke revokes one token by hash. Revoking a refresh token revokes its whole
-// family: the refresh token is the long-lived credential, so leaving its
-// predecessors or successors alive would defeat the revocation.
-func (s *Store) Revoke(ctx context.Context, hash []byte, now time.Time) error {
-	var family string
-	var kind string
-	err := s.pool.QueryRow(ctx, `
-		UPDATE oauth_tokens SET revoked_at = $2
-		WHERE token_hash = $1 AND revoked_at IS NULL
-		RETURNING family_id, kind`, hash, now).Scan(&family, &kind)
-	if errors.Is(err, pgx.ErrNoRows) {
-		// Unknown or already revoked: RFC 7009 wants the same answer.
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("revoke oauth token: %w", err)
-	}
-	if kind == "refresh" {
-		if _, err := s.pool.Exec(ctx, `
+// Revoke revokes one token by hash in a transaction. When clientID is non-empty
+// the token must belong to that client. Revoking a refresh token revokes its
+// whole family atomically: the refresh token is the long-lived credential, so
+// leaving its predecessors or successors alive would defeat the revocation.
+func (s *Store) Revoke(ctx context.Context, hash []byte, clientID string, now time.Time) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var family string
+		var kind string
+		err := tx.QueryRow(ctx, `
 			UPDATE oauth_tokens SET revoked_at = $2
-			WHERE family_id = $1 AND revoked_at IS NULL`, family, now); err != nil {
-			return fmt.Errorf("revoke token family: %w", err)
+			WHERE token_hash = $1 AND ($3 = '' OR client_id = $3)
+			RETURNING family_id, kind`, hash, now, clientID).Scan(&family, &kind)
+		if errors.Is(err, pgx.ErrNoRows) {
+			// Unknown or owned by another client: RFC 7009 wants the same 200 answer.
+			return nil
 		}
-	}
-	return nil
+		if err != nil {
+			return fmt.Errorf("revoke oauth token: %w", err)
+		}
+		if kind == "refresh" {
+			if _, err := tx.Exec(ctx, `
+				UPDATE oauth_tokens SET revoked_at = $2
+				WHERE family_id = $1 AND ($3 = '' OR client_id = $3) AND revoked_at IS NULL`,
+				family, now, clientID); err != nil {
+				return fmt.Errorf("revoke token family: %w", err)
+			}
+		}
+		return nil
+	})
 }
 
 // RevokeClient revokes every live token of one client.

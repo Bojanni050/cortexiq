@@ -1,6 +1,7 @@
 package observability
 
 import (
+	"math"
 	"strings"
 	"sync"
 
@@ -88,7 +89,16 @@ func recordReasonerCost(stage, model string, promptTokens, completionTokens int6
 		reasonerUnpriced.WithLabelValues(stage, model).Inc()
 		return false
 	}
+	if promptTokens < 0 {
+		promptTokens = 0
+	}
+	if completionTokens < 0 {
+		completionTokens = 0
+	}
 	cost := float64(promptTokens)/1e6*price.InputPerM + float64(completionTokens)/1e6*price.OutputPerM
+	if cost < 0 || math.IsNaN(cost) || math.IsInf(cost, 0) {
+		return false
+	}
 	reasonerCost.WithLabelValues(stage, model).Add(cost)
 	return true
 }

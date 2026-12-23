@@ -132,9 +132,37 @@ func SeedGitLog(ctx context.Context, o GitSeedOptions) (stored, failed int, err 
 		return 0, 0, err
 	}
 
+	if o.DryRun == nil && o.Poster != nil {
+		if refused, note := filterRefuses(ctx, o.Poster); refused {
+			Log(o.Dir, "git-seed skip="+note)
+			return 0, 0, nil
+		}
+	}
+
+	skip := make([]string, 0, len(cfg.SkipTerms))
+	for _, t := range cfg.SkipTerms {
+		if t = strings.ToLower(t); t != "" {
+			skip = append(skip, t)
+		}
+	}
+
 	changed := false
 	for _, c := range commits {
 		if st.Seeded[c.sha] {
+			continue
+		}
+		if cfg.Since != "" && c.date < cfg.Since {
+			continue
+		}
+		subjLower := strings.ToLower(c.subj)
+		skipped := false
+		for _, term := range skip {
+			if strings.Contains(subjLower, term) {
+				skipped = true
+				break
+			}
+		}
+		if skipped {
 			continue
 		}
 		day := c.date
@@ -147,7 +175,7 @@ func SeedGitLog(ctx context.Context, o GitSeedOptions) (stored, failed int, err 
 		}
 		ep := Episode{
 			Namespace:    namespace,
-			Content:      fmt.Sprintf("Git, project %s, %s\n\nCommit %s: %s", slug, day, short, c.subj),
+			Content:      fmt.Sprintf("Git, project %s, %s\n\nCommit %s: %s", slug, day, short, Redact(c.subj)),
 			ExternalKey:  "gitlog:" + slug + ":" + c.sha,
 			ExternalRefs: []string{"repo:" + slug, "commit:" + c.sha},
 			OccurredAt:   c.date,

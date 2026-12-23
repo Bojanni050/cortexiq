@@ -15,6 +15,9 @@ const failureColumns = `id, namespace_id, goal_id, content, reason, lesson, crea
 
 // CreateFailure records what didn't work, why, and what to do instead.
 func (b *Brain) CreateFailure(ctx context.Context, nsID int64, content, reason, lesson string, goalID *int64) (*models.Failure, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	if content == "" {
 		return nil, ErrEmptyContent
 	}
@@ -108,6 +111,9 @@ func (b *Brain) GetFailure(ctx context.Context, id int64) (*models.Failure, erro
 
 // DeleteFailure soft-deletes a failure by ID.
 func (b *Brain) DeleteFailure(ctx context.Context, id int64) error {
+	if err := requireWrite(ctx); err != nil {
+		return err
+	}
 	tag, err := b.pool.Exec(ctx,
 		"UPDATE failures SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL",
 		id,

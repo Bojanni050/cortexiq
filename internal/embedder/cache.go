@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"log"
 	"sync"
 	"time"
@@ -44,8 +45,11 @@ func (c *Cached) Embed(ctx context.Context, text string) ([]float32, error) {
 		return cached, nil
 	}
 
-	// Check inflight dedup
-	callVal, loaded := c.inflight.LoadOrStore(hash, &call{})
+	// Add to WaitGroup before publishing the entry so concurrent waiters can
+	// never observe counter 0 and return (nil, nil) or race on WaitGroup reuse.
+	pending := &call{}
+	pending.wg.Add(1)
+	callVal, loaded := c.inflight.LoadOrStore(hash, pending)
 	callInfo := callVal.(*call)
 
 	if loaded {
@@ -53,13 +57,22 @@ func (c *Cached) Embed(ctx context.Context, text string) ([]float32, error) {
 		return callInfo.vec, callInfo.err
 	}
 
-	callInfo.wg.Add(1)
 	defer func() {
+		if r := recover(); r != nil {
+			callInfo.err = fmt.Errorf("embedder: panic: %v", r)
+			callInfo.wg.Done()
+			c.inflight.Delete(hash)
+			panic(r)
+		}
 		callInfo.wg.Done()
 		c.inflight.Delete(hash)
 	}()
 
-	vec, err := c.embedder.Embed(ctx, text)
+	// Detach from the leader's cancellation so one aborted caller does not
+	// fail concurrent waiters sharing this in-flight embedding call.
+	embedCtx, embedCancel := context.WithTimeout(context.WithoutCancel(ctx), 60*time.Second)
+	defer embedCancel()
+	vec, err := c.embedder.Embed(embedCtx, text)
 	if err != nil {
 		callInfo.err = err
 		return nil, err

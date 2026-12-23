@@ -39,11 +39,15 @@ func norm(p string) string { return strings.ToLower(strings.ReplaceAll(p, `\`, "
 // project; otherwise cwd must sit under an allowed root. An empty allow list
 // without AllowAll allows nothing: capture starts inert. Exclude vetoes both.
 func Allowed(cwd string, cfg Config) bool {
-	dir := norm(cwd) + "/"
+	dir := strings.TrimRight(norm(cwd), "/") + "/"
 	allowed := cfg.AllowAll
 	if !allowed {
 		for _, root := range cfg.Allow {
-			if strings.HasPrefix(dir, norm(root)) {
+			r := strings.TrimRight(norm(root), "/")
+			if r == "" {
+				continue
+			}
+			if strings.HasPrefix(dir, r+"/") {
 				allowed = true
 				break
 			}
@@ -53,7 +57,7 @@ func Allowed(cwd string, cfg Config) bool {
 		return false
 	}
 	for _, part := range cfg.Exclude {
-		if strings.Contains(dir, norm(part)) {
+		if part != "" && strings.Contains(dir, norm(part)) {
 			return false
 		}
 	}

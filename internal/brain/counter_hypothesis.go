@@ -64,11 +64,17 @@ func (b *Brain) proposeCounterHypothesis(ctx context.Context, h *models.Hypothes
 		return
 	}
 
-	evidence, err := b.FactsByIDs(ctx, h.SourceFactIDs)
+	rawEvidence, err := b.FactsByIDs(ctx, h.SourceFactIDs)
 	if err != nil {
 		// The critic can still argue from the hypothesis itself; the facts are
 		// context, not a requirement.
 		log.Printf("counter hypothesis: cannot load source facts for #%d: %v", h.ID, err)
+	}
+	evidence := make([]models.Fact, 0, len(rawEvidence))
+	for _, f := range rawEvidence {
+		if f.NamespaceID == h.NamespaceID && f.DeletedAt == nil {
+			evidence = append(evidence, f)
+		}
 	}
 	if len(evidence) > maxCounterEvidence {
 		evidence = evidence[:maxCounterEvidence]

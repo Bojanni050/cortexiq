@@ -307,7 +307,7 @@ func errStatus(err error) int {
 	case errors.Is(err, llmreg.ErrProviderNotFound):
 		return http.StatusNotFound
 	case errors.Is(err, llmreg.ErrModelRequired), errors.Is(err, llmreg.ErrPurposeUnknown),
-		errors.Is(err, llmreg.ErrPriceInvalid):
+		errors.Is(err, llmreg.ErrPriceInvalid), errors.Is(err, llmreg.ErrInvalidBaseURL):
 		return http.StatusBadRequest
 	case errors.Is(err, brain.ErrReadOnly):
 		return http.StatusForbidden

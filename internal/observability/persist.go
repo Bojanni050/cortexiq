@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"strings"
 	"time"
 
@@ -146,7 +147,16 @@ func Restore(ctx context.Context, store CounterStore) error {
 		if vec == nil {
 			continue
 		}
-		vec.With(prometheus.Labels(v.Labels)).Add(v.Value)
+		if v.Value < 0 || math.IsNaN(v.Value) || math.IsInf(v.Value, 0) {
+			log.Printf("observability: skipping invalid persisted counter %s=%v", v.Name, v.Value)
+			continue
+		}
+		counter, err := vec.GetMetricWith(prometheus.Labels(v.Labels))
+		if err != nil {
+			log.Printf("observability: skipping persisted counter %s with mismatched labels: %v", v.Name, err)
+			continue
+		}
+		counter.Add(v.Value)
 	}
 	return nil
 }

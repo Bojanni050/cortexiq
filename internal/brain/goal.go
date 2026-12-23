@@ -44,6 +44,9 @@ func scanGoalRows(rows pgx.Rows) ([]models.Goal, error) {
 
 // CreateGoal creates a new goal in active status.
 func (b *Brain) CreateGoal(ctx context.Context, nsID int64, content string, parentID *int64, priority int) (*models.Goal, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	if content == "" {
 		return nil, ErrEmptyContent
 	}
@@ -224,21 +227,33 @@ func (b *Brain) CompleteGoal(ctx context.Context, id int64, notes string) (*mode
 // episode is a completion without evidence (the dashboard, or a caller that only
 // knows the goal).
 func (b *Brain) CompleteGoalWithEvidence(ctx context.Context, id int64, notes string, episodeID *int64) (*models.Goal, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	current, err := b.GetGoal(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
+	if current.DeletedAt != nil {
+		return nil, ErrGoalNotFound
+	}
 	if current.Status != "active" {
 		return nil, fmt.Errorf("%w: goal %d is %s, must be active", ErrGoalNotActive, id, current.Status)
 	}
 
 	now := time.Now().UTC()
 
+	tx, err := b.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin complete goal: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
 	var g models.Goal
-	err = b.pool.QueryRow(ctx,
+	err = tx.QueryRow(ctx,
 		`UPDATE goals SET status = 'completed', completed_at = $2, notes = CASE WHEN $3 = '' THEN notes ELSE $3 END, updated_at = $2
-		 WHERE id = $1
+		 WHERE id = $1 AND status = 'active' AND deleted_at IS NULL
 		 RETURNING `+goalColumns,
 		id, now, notes,
 	).Scan(
@@ -246,15 +261,21 @@ func (b *Brain) CompleteGoalWithEvidence(ctx context.Context, id int64, notes st
 		&g.CompletedAt, &g.AbandonedAt, &g.CreatedAt, &g.UpdatedAt, &g.DeletedAt,
 	)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("%w: goal %d is no longer active", ErrGoalNotActive, id)
+		}
 		return nil, fmt.Errorf("complete goal: %w", err)
 	}
 
-	if err := recordGoalEvent(ctx, b.pool, goalEvent{
+	if err := recordGoalEvent(ctx, tx, goalEvent{
 		GoalID: g.ID, NamespaceID: g.NamespaceID, Event: GoalEventCompleted,
 		StatusFrom: strPtr(current.Status), StatusTo: strPtr(g.Status),
 		Note: strPtr(notes), EpisodeID: episodeID,
 	}); err != nil {
-		return &g, err
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit complete goal: %w", err)
 	}
 
 	if g.ParentID != nil {
@@ -322,21 +343,33 @@ func (b *Brain) autoCompleteParent(ctx context.Context, parentID int64) error {
 
 // AbandonGoal marks a goal as abandoned.
 func (b *Brain) AbandonGoal(ctx context.Context, id int64, notes string) (*models.Goal, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	current, err := b.GetGoal(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
+	if current.DeletedAt != nil {
+		return nil, ErrGoalNotFound
+	}
 	if current.Status != "active" {
 		return nil, fmt.Errorf("%w: goal %d is %s, must be active", ErrGoalNotActive, id, current.Status)
 	}
 
 	now := time.Now().UTC()
 
+	tx, err := b.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin abandon goal: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
 	var g models.Goal
-	err = b.pool.QueryRow(ctx,
+	err = tx.QueryRow(ctx,
 		`UPDATE goals SET status = 'abandoned', abandoned_at = $2, notes = CASE WHEN $3 = '' THEN notes ELSE $3 END, updated_at = $2
-		 WHERE id = $1
+		 WHERE id = $1 AND status = 'active' AND deleted_at IS NULL
 		 RETURNING `+goalColumns,
 		id, now, notes,
 	).Scan(
@@ -344,13 +377,19 @@ func (b *Brain) AbandonGoal(ctx context.Context, id int64, notes string) (*model
 		&g.CompletedAt, &g.AbandonedAt, &g.CreatedAt, &g.UpdatedAt, &g.DeletedAt,
 	)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("%w: goal %d is no longer active", ErrGoalNotActive, id)
+		}
 		return nil, fmt.Errorf("abandon goal: %w", err)
 	}
-	if err := recordGoalEvent(ctx, b.pool, goalEvent{
+	if err := recordGoalEvent(ctx, tx, goalEvent{
 		GoalID: g.ID, NamespaceID: g.NamespaceID, Event: GoalEventAbandoned,
 		StatusFrom: strPtr(current.Status), StatusTo: strPtr(g.Status), Note: strPtr(notes),
 	}); err != nil {
-		return &g, err
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit abandon goal: %w", err)
 	}
 	if latest, err := b.latestGoalEvents(ctx, []int64{g.ID}); err == nil {
 		setLatestEvent(&g, latest)
@@ -360,11 +399,17 @@ func (b *Brain) AbandonGoal(ctx context.Context, id int64, notes string) (*model
 
 // UpdateGoal updates content, priority, and notes of an active goal.
 func (b *Brain) UpdateGoal(ctx context.Context, id int64, content string, priority int, notes string) (*models.Goal, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	current, err := b.GetGoal(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
+	if current.DeletedAt != nil {
+		return nil, ErrGoalNotFound
+	}
 	if current.Status != "active" {
 		return nil, fmt.Errorf("%w: goal %d is %s, must be active", ErrGoalNotActive, id, current.Status)
 	}
@@ -384,7 +429,7 @@ func (b *Brain) UpdateGoal(ctx context.Context, id int64, content string, priori
 	var g models.Goal
 	err = b.pool.QueryRow(ctx,
 		`UPDATE goals SET content = $2, priority = $3, notes = $4, updated_at = $5
-		 WHERE id = $1
+		 WHERE id = $1 AND status = 'active' AND deleted_at IS NULL
 		 RETURNING `+goalColumns,
 		id, content, priority, notes, now,
 	).Scan(
@@ -392,6 +437,9 @@ func (b *Brain) UpdateGoal(ctx context.Context, id int64, content string, priori
 		&g.CompletedAt, &g.AbandonedAt, &g.CreatedAt, &g.UpdatedAt, &g.DeletedAt,
 	)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("%w: goal %d is no longer active", ErrGoalNotActive, id)
+		}
 		return nil, fmt.Errorf("update goal: %w", err)
 	}
 	return &g, nil
@@ -399,6 +447,9 @@ func (b *Brain) UpdateGoal(ctx context.Context, id int64, content string, priori
 
 // DeleteGoal soft-deletes a goal by ID. Children cascade via FK.
 func (b *Brain) DeleteGoal(ctx context.Context, id int64) error {
+	if err := requireWrite(ctx); err != nil {
+		return err
+	}
 	tag, err := b.pool.Exec(ctx,
 		"UPDATE goals SET deleted_at = now(), updated_at = now() WHERE id = $1 AND deleted_at IS NULL",
 		id,

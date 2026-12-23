@@ -22,7 +22,11 @@ const sessionCookie = "cxq_session"
 
 // requestsPerClient caps how many login links one address on the internet can
 // ask for within account.LinkLifetime.
-const requestsPerClient = 10
+const (
+	requestsPerClient = 10
+	maxLoginBuckets   = 10000
+	maxMailInFlight   = 8
+)
 
 // Mailer sends the login link.
 type Mailer interface {
@@ -47,9 +51,10 @@ type Login struct {
 	// SignupOpen lets anyone with an e-mail address make an account.
 	SignupOpen bool
 
-	mu     sync.Mutex
-	counts map[string]int
-	reset  time.Time
+	mu      sync.Mutex
+	counts  map[string]int
+	reset   time.Time
+	sendSem chan struct{}
 }
 
 // NewLogin returns an error when publicURL is not an http(s) origin.
@@ -63,7 +68,13 @@ func NewLogin(accounts *account.Store, mail Mailer, publicURL string) (*Login, e
 	if err := csrf.AddTrustedOrigin(publicURL); err != nil {
 		return nil, err
 	}
-	return &Login{accounts: accounts, mail: mail, publicURL: publicURL, csrf: csrf}, nil
+	return &Login{
+		accounts:  accounts,
+		mail:      mail,
+		publicURL: publicURL,
+		csrf:      csrf,
+		sendSem:   make(chan struct{}, maxMailInFlight),
+	}, nil
 }
 
 func (l *Login) register(mux *http.ServeMux) {
@@ -143,8 +154,9 @@ func (l *Login) login(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Looked up and sent after answering, so neither the answer nor its
-		// timing says whether the address has an account.
-		go l.send(context.WithoutCancel(r.Context()), email)
+		// timing says whether the address has an account. Bounded so a flood
+		// cannot spawn unbounded SMTP goroutines.
+		l.enqueueSend(context.WithoutCancel(r.Context()), email)
 		message := "If " + email + " has an account, a login link is on its way. It works once, for 15 minutes."
 		if l.SignupOpen {
 			message = "A link is on its way to " + email + ". It works once, for 15 minutes."
@@ -152,6 +164,22 @@ func (l *Login) login(w http.ResponseWriter, r *http.Request) {
 		render(w, http.StatusOK, loginPage{Title: "Check your mail", Message: message})
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+func (l *Login) enqueueSend(ctx context.Context, email string) {
+	if l.sendSem == nil {
+		go l.send(ctx, email)
+		return
+	}
+	select {
+	case l.sendSem <- struct{}{}:
+		go func() {
+			defer func() { <-l.sendSem }()
+			l.send(ctx, email)
+		}()
+	default:
+		log.Printf("login: mail queue full; dropping send request")
 	}
 }
 
@@ -265,8 +293,11 @@ func (l *Login) setCookie(w http.ResponseWriter, name, value string, maxAge int)
 func (l *Login) allow(client string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if now.After(l.reset) {
+	if now.After(l.reset) || l.counts == nil {
 		l.counts, l.reset = map[string]int{}, now.Add(account.LinkLifetime)
+	}
+	if _, exists := l.counts[client]; !exists && len(l.counts) >= maxLoginBuckets {
+		return false
 	}
 	l.counts[client]++
 	return l.counts[client] <= requestsPerClient
@@ -274,15 +305,19 @@ func (l *Login) allow(client string, now time.Time) bool {
 
 // clientAddress is who the rate limit counts. Behind a reverse proxy the peer is
 // the proxy, which appends the caller to X-Forwarded-For; only that last entry
-// is taken, since the caller can write the others.
+// is taken when it parses as an IP, since the caller can write the others.
 func clientAddress(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
 	}
+	host = strings.Trim(host, "[]")
 	if ip := net.ParseIP(host); ip != nil && (ip.IsLoopback() || ip.IsPrivate()) {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			return strings.TrimSpace(xff[strings.LastIndexByte(xff, ',')+1:])
+			last := strings.TrimSpace(xff[strings.LastIndexByte(xff, ',')+1:])
+			if parsed := net.ParseIP(last); parsed != nil {
+				return parsed.String()
+			}
 		}
 	}
 	return host

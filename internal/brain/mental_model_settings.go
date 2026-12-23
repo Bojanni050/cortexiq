@@ -189,6 +189,9 @@ func (b *Brain) ListMentalModelVersions(ctx context.Context, id int64) ([]models
 // content goes to the history. The model is stale afterwards, so an automatic
 // or explicit refresh writes it again from nothing.
 func (b *Brain) ClearMentalModel(ctx context.Context, id int64) (*models.MentalModel, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	release, busy := b.beginMentalModelRefresh(id)
 	if busy {
 		return nil, ErrMentalModelRefreshInFlight

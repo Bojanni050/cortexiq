@@ -28,13 +28,14 @@ func EnvCmd(ctx context.Context, cmd *cli.Command) error {
 	t.SetStyle(table.StyleLight)
 	t.AppendHeader(table.Row{"Environment Variable", "Value"})
 
-	sensitiveSuffixes := []string{"KEY", "SECRET", "PASSWORD", "TOKEN", "DSN"}
+	sensitiveParts := []string{"KEY", "SECRET", "PASSWORD", "TOKEN", "DSN", "CREDENTIAL", "COOKIE", "AUTH"}
 
 	for _, env := range vars {
 		masked := env[1]
-		for _, suffix := range sensitiveSuffixes {
-			if strings.HasSuffix(env[0], suffix) && len(masked) > 4 {
-				masked = masked[:4] + strings.Repeat("*", len(masked)-4)
+		upper := strings.ToUpper(env[0])
+		for _, part := range sensitiveParts {
+			if strings.Contains(upper, part) && masked != "" {
+				masked = "[redacted]"
 				break
 			}
 		}

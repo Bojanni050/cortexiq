@@ -430,6 +430,9 @@ func (b *Brain) findEpisode(ctx context.Context, namespaceSlugs []string, query 
 // value may come back, but a reader can see that it was forgotten and by whom.
 // The soft delete and the entry happen in one transaction.
 func (b *Brain) ForgetEpisode(ctx context.Context, namespaceSlugs []string, query, actor string) error {
+	if err := requireWrite(ctx); err != nil {
+		return err
+	}
 	id, nsID, content, err := b.findEpisode(ctx, namespaceSlugs, query)
 	if err != nil {
 		return err
@@ -463,6 +466,9 @@ func (b *Brain) ForgetEpisode(ctx context.Context, namespaceSlugs []string, quer
 // exists for the MCP `forget` tool, where the caller names a memory by what it
 // says, not by an id it has never seen.
 func (b *Brain) PurgeEpisodeByQuery(ctx context.Context, namespaceSlugs []string, query string, opts PurgeOptions) (PurgeCounts, error) {
+	if err := requireWrite(ctx); err != nil {
+		return PurgeCounts{}, err
+	}
 	id, _, _, err := b.findEpisode(ctx, namespaceSlugs, query)
 	if err != nil {
 		return PurgeCounts{}, err

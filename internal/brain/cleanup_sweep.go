@@ -59,6 +59,9 @@ type SweepRefusal struct {
 // decide is never folded, whatever a future kind decides.
 func (b *Brain) SweepCleanup(ctx context.Context, namespaceSlugs []string) (SweepReport, error) {
 	var rep SweepReport
+	if err := requireWrite(ctx); err != nil {
+		return rep, err
+	}
 	nsIDs, err := b.resolveNamespaceIDs(ctx, namespaceSlugs)
 	if err != nil {
 		return rep, err

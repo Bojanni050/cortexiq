@@ -111,6 +111,9 @@ func (b *Brain) LapseHypotheses(ctx context.Context, namespaceSlugs []string) (i
 
 // ReviveHypothesis puts a lapsed hypothesis back to proposed.
 func (b *Brain) ReviveHypothesis(ctx context.Context, id int64, reason string) (*models.Hypothesis, error) {
+	if err := requireWrite(ctx); err != nil {
+		return nil, err
+	}
 	return b.revive(ctx, id, reason, nil)
 }
 

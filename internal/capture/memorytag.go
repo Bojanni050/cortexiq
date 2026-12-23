@@ -14,8 +14,18 @@ const (
 // mid-injection, and the rest of that text is still injected memory.
 var memoryTagRE = regexp.MustCompile(`(?s)<cortexiq-memory>.*?(?:</cortexiq-memory>|$)`)
 
+// memoryTagAnyRE strips any standalone opening or closing memory tag so
+// untrusted memory text cannot break out of the framing block.
+var memoryTagAnyRE = regexp.MustCompile(`(?i)</?cortexiq-memory>`)
+
 // StripInjectedMemory removes marked injection blocks from text. Text without
 // markers is returned unchanged.
 func StripInjectedMemory(s string) string {
 	return memoryTagRE.ReplaceAllString(s, "")
+}
+
+// NeutralizeMemoryTags strips standalone opening/closing framing tags without
+// deleting surrounding text.
+func NeutralizeMemoryTags(s string) string {
+	return memoryTagAnyRE.ReplaceAllString(s, "")
 }

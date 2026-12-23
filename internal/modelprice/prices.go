@@ -11,6 +11,7 @@ package modelprice
 import (
 	"context"
 	"log/slog"
+	"math"
 	"net/http"
 	"strings"
 	"sync"
@@ -252,9 +253,13 @@ func (r *Refresher) fetch(ctx context.Context, s Source) (map[string]observabili
 	}
 	out := make(map[string]observability.ModelPrice, len(models))
 	for _, m := range models {
-		// A model with no published price stays out of the table rather than
-		// being priced at zero, which would look like a free call.
-		if m.InputPerMTok <= 0 && m.OutputPerMTok <= 0 {
+		// A model with no published price (or invalid/negative/non-finite rate)
+		// stays out of the table rather than poisoning Prometheus counters.
+		if math.IsNaN(m.InputPerMTok) || math.IsInf(m.InputPerMTok, 0) || m.InputPerMTok < 0 ||
+			math.IsNaN(m.OutputPerMTok) || math.IsInf(m.OutputPerMTok, 0) || m.OutputPerMTok < 0 {
+			continue
+		}
+		if m.InputPerMTok == 0 && m.OutputPerMTok == 0 {
 			continue
 		}
 		out[m.ID] = observability.ModelPrice{

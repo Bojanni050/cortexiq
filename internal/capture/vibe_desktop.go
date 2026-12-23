@@ -312,6 +312,23 @@ func SweepVibeDesktop(ctx context.Context, o VibeDesktopSweepOptions) (stored, f
 			}
 			project = ProjectSlug(cwd)
 			namespace = "/archief/vibe/" + project
+		} else {
+			// Default-inert: without AllowAll or at least one configured Allow
+			// root, inbox capture must stay off, and Exclude always vetoes.
+			if !cfg.AllowAll && len(cfg.Allow) == 0 {
+				continue
+			}
+			dirNorm := norm(cwd)
+			excluded := false
+			for _, part := range cfg.Exclude {
+				if part != "" && strings.Contains(dirNorm, norm(part)) {
+					excluded = true
+					break
+				}
+			}
+			if excluded {
+				continue
+			}
 		}
 		session := meta.SessionID
 		if session == "" {

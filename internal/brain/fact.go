@@ -149,6 +149,9 @@ func (b *Brain) CountFactsWindow(ctx context.Context, namespaceSlugs []string, s
 
 // UpdateFactConfidence updates the confidence score of a fact.
 func (b *Brain) UpdateFactConfidence(ctx context.Context, factID int64, confidence float32) error {
+	if err := requireWrite(ctx); err != nil {
+		return err
+	}
 	_, err := b.pool.Exec(ctx,
 		"UPDATE facts SET confidence = $2, updated_at = now() WHERE id = $1",
 		factID, confidence,

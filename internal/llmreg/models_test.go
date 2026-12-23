@@ -220,6 +220,34 @@ func TestDeepInfraPathMovesToTheHostRoot(t *testing.T) {
 	if other := modelsPath(Provider{BaseURL: "https://api.mistral.ai/v1"}); other != "https://api.mistral.ai/v1/models" {
 		t.Fatalf("mistral path = %q", other)
 	}
+	if spoof := modelsPath(Provider{BaseURL: "https://deepinfra.com.evil.example/v1"}); spoof != "https://deepinfra.com.evil.example/v1/models" {
+		t.Fatalf("spoofed deepinfra host rewritten: %q", spoof)
+	}
+}
+
+func TestValidateBaseURL(t *testing.T) {
+	for _, ok := range []string{
+		"https://api.openai.com/v1",
+		"http://localhost:11434/v1",
+		"http://127.0.0.1:8080/v1",
+	} {
+		if err := ValidateBaseURL(ok); err != nil {
+			t.Errorf("ValidateBaseURL(%q) unexpected error: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{
+		"",
+		"ftp://example.com/v1",
+		"https://user:pass@example.com/v1",
+		"http://169.254.169.254/latest/meta-data",
+		"http://metadata.google.internal/computeMetadata/v1",
+		"http://[::]/v1",
+		"https://example.com/v1\nHeader: evil",
+	} {
+		if err := ValidateBaseURL(bad); err == nil {
+			t.Errorf("ValidateBaseURL(%q) expected error, got nil", bad)
+		}
+	}
 }
 
 // Hopscotch states everything in its own block beside the OpenAI-shaped entry:

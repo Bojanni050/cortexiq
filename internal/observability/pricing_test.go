@@ -61,3 +61,14 @@ func TestRecordReasonerCostUnpriced(t *testing.T) {
 		t.Fatalf("expected unpriced counter +1, got %v -> %v", before, after)
 	}
 }
+
+func TestRecordReasonerCostRejectsNegativeAndNaN(t *testing.T) {
+	model := "test-model-bad-price"
+	SetModelPrices(map[string]ModelPrice{model: {InputPerM: -1, OutputPerM: 2}})
+	defer SetModelPrices(nil)
+
+	if recordReasonerCost("structured", model, 1000, 0) {
+		t.Fatal("negative cost must not be recorded")
+	}
+	RecordReasonerCall("structured", model, 1000, -500, true)
+}

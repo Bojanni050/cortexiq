@@ -494,3 +494,53 @@ func argsContainAll(args []any, want []string) bool {
 	}
 	return true
 }
+
+func TestEmptyNamespaceSliceFailsClosed(t *testing.T) {
+	q, err := New()
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	empty := []int64{}
+	vec := pgvector.NewVector([]float32{1, 0})
+
+	cases := map[string]func() (string, []any, error){
+		"episodes":         func() (string, []any, error) { return q.RecallEpisodes(empty, vec, 5, nil) },
+		"facts":            func() (string, []any, error) { return q.RecallFacts(empty, vec, 5, nil) },
+		"episodes_keyword": func() (string, []any, error) { return q.RecallEpisodesKeyword(empty, "port", 5, nil) },
+		"facts_keyword":    func() (string, []any, error) { return q.RecallFactsKeyword(empty, "port", 5, nil) },
+		"episodes_exact": func() (string, []any, error) {
+			return q.RecallEpisodesExact(empty, "port", 5, nil, nil, nil, Known{}, TagFilter{})
+		},
+		"facts_exact": func() (string, []any, error) {
+			return q.RecallFactsExact(empty, "port", 5, nil, nil, nil, Known{}, TagFilter{})
+		},
+		"episodes_temporal": func() (string, []any, error) {
+			return q.RecallEpisodesTemporal(empty, 5, nil, nil, nil, Known{}, TagFilter{})
+		},
+		"facts_temporal": func() (string, []any, error) {
+			return q.RecallFactsTemporal(empty, 5, nil, nil, nil, Known{}, TagFilter{})
+		},
+		"facts_graph": func() (string, []any, error) { return q.RecallFactsGraph(empty, "cortexiq", vec, 5, nil) },
+		"graph_edges": func() (string, []any, error) { return q.RecallGraphEdges(empty, "cortexiq", 2) },
+		"facts_ppr": func() (string, []any, error) {
+			return q.RecallFactsPPR(empty, []string{"a"}, []float32{1}, []bool{true}, vec, 5, 2, 0, nil, nil, nil, Known{}, TagFilter{})
+		},
+		"matched_entities": func() (string, []any, error) { return q.RecallMatchedEntities(empty, "cortexiq") },
+		"failures_keyword": func() (string, []any, error) { return q.RecallFailuresKeyword(empty, "port", 5, nil) },
+		"goals_keyword":    func() (string, []any, error) { return q.RecallGoalsKeyword(empty, "port", 5, nil) },
+	}
+	for name, build := range cases {
+		t.Run(name, func(t *testing.T) {
+			sql, _, err := build()
+			if err != nil {
+				t.Fatalf("build: %v", err)
+			}
+			if !strings.Contains(sql, "AND FALSE") {
+				t.Fatalf("expected AND FALSE for empty non-nil namespace slice:\n%s", sql)
+			}
+			if strings.Contains(sql, "namespace_id IN") {
+				t.Fatalf("unexpected namespace_id IN:\n%s", sql)
+			}
+		})
+	}
+}

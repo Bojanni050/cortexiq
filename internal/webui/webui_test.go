@@ -666,3 +666,35 @@ func TestNamespaceRoutesWithDatabase(t *testing.T) {
 		t.Fatalf("overrides after DELETE = %v", got)
 	}
 }
+
+func TestMutatingActionsRejectGET(t *testing.T) {
+	mux := http.NewServeMux()
+	(&Handler{}).Register(mux)
+
+	paths := []string{
+		"/api/v1/facts/1/confidence",
+		"/api/v1/goals/1/complete",
+		"/api/v1/goals/1/abandon",
+		"/api/v1/goals/1/update",
+		"/api/v1/hypotheses/1/confirm",
+		"/api/v1/hypotheses/1/reject",
+		"/api/v1/hypotheses/1/revive",
+		"/api/v1/hypotheses/1/reopen",
+		"/api/v1/hypotheses/1/refine",
+		"/api/v1/hypotheses/1/status",
+		"/api/v1/contradictions/1/resolve",
+	}
+	for _, p := range paths {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		if rec.Code != http.StatusMethodNotAllowed {
+			t.Errorf("GET %s = %d, want 405", p, rec.Code)
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/causal-links/1/trace", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("POST /api/v1/causal-links/1/trace = %d, want 405", rec.Code)
+	}
+}

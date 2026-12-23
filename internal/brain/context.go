@@ -12,6 +12,9 @@ import (
 
 // SetContext updates the working context for a namespace.
 func (b *Brain) SetContext(ctx context.Context, namespaceSlug, focus string, expiresAt time.Time) error {
+	if err := requireWrite(ctx); err != nil {
+		return err
+	}
 	if err := validatePath(namespaceSlug); err != nil {
 		return err
 	}
@@ -62,6 +65,9 @@ func (b *Brain) GetContext(ctx context.Context, namespaceSlug string) (*models.C
 
 // ClearContext removes the working context for a namespace.
 func (b *Brain) ClearContext(ctx context.Context, namespaceSlug string) error {
+	if err := requireWrite(ctx); err != nil {
+		return err
+	}
 	if err := validatePath(namespaceSlug); err != nil {
 		return err
 	}

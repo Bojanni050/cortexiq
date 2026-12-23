@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 )
@@ -53,6 +54,9 @@ func (s *Store) ManualPrices(ctx context.Context) ([]ManualPrice, error) {
 func (s *Store) SetManualPrice(ctx context.Context, model string, in, out float64) (ManualPrice, error) {
 	if model = strings.TrimSpace(model); model == "" {
 		return ManualPrice{}, fmt.Errorf("%w: a model name is required", ErrPriceInvalid)
+	}
+	if math.IsNaN(in) || math.IsInf(in, 0) || math.IsNaN(out) || math.IsInf(out, 0) {
+		return ManualPrice{}, fmt.Errorf("%w: rates must be finite numbers", ErrPriceInvalid)
 	}
 	if in < 0 || out < 0 {
 		return ManualPrice{}, fmt.Errorf("%w: rates cannot be negative", ErrPriceInvalid)

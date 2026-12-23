@@ -4,13 +4,17 @@ package llmreg
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Provider is one OpenAI-compatible endpoint CortexIQ can call. The key is
@@ -71,26 +75,88 @@ type TestResult struct {
 // ErrModelRequired means a binding was saved without naming a model.
 var ErrModelRequired = fmt.Errorf("llmreg: a model is required")
 
+// ErrInvalidBaseURL is returned when a provider base URL uses a disallowed
+// scheme, carries userinfo/control characters, or points at a link-local
+// metadata endpoint.
+var ErrInvalidBaseURL = errors.New("llmreg: invalid base URL")
+
+// ValidateBaseURL checks a provider base URL. Plain http and loopback/private
+// hosts remain allowed for local Ollama/vLLM deployments, while non-http(s)
+// schemes, embedded credentials, and cloud metadata / link-local addresses are
+// refused.
+func ValidateBaseURL(raw string) error {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || strings.ContainsFunc(raw, unicode.IsControl) {
+		return ErrInvalidBaseURL
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidBaseURL, err)
+	}
+	if u.Scheme != "https" && u.Scheme != "http" {
+		return fmt.Errorf("%w: scheme must be http or https", ErrInvalidBaseURL)
+	}
+	if u.Host == "" || u.User != nil {
+		return fmt.Errorf("%w: host required and userinfo forbidden", ErrInvalidBaseURL)
+	}
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	if host == "metadata.google.internal" || host == "metadata.goog" {
+		return fmt.Errorf("%w: metadata host is forbidden", ErrInvalidBaseURL)
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() {
+			return fmt.Errorf("%w: link-local or unspecified IP is forbidden", ErrInvalidBaseURL)
+		}
+		if ip.Equal(net.ParseIP("fd00:ec2::254")) {
+			return fmt.Errorf("%w: metadata IP is forbidden", ErrInvalidBaseURL)
+		}
+	}
+	return nil
+}
+
+// isDeepInfraHost checks the parsed hostname rather than doing a substring
+// match on the full URL.
+func isDeepInfraHost(u *url.URL) bool {
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	return host == "deepinfra.com" || strings.HasSuffix(host, ".deepinfra.com")
+}
+
+func refuseUnsafeRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return errors.New("llmreg: stopped after 5 redirects")
+	}
+	if err := ValidateBaseURL(req.URL.String()); err != nil {
+		return err
+	}
+	if len(via) > 0 && !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
+		return errors.New("llmreg: refusing cross-host redirect")
+	}
+	if len(via) > 0 && via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
+		return errors.New("llmreg: refusing https downgrade redirect")
+	}
+	return nil
+}
+
 // modelsPath is where a provider lists its catalogue. DeepInfra publishes a
 // richer catalogue on the host root (pricing, tags, descriptions) while its
 // OpenAI-compatible path only has the standard endpoint, so the two differ.
 func modelsPath(p Provider) string {
 	base := strings.TrimRight(p.BaseURL, "/")
-	if strings.Contains(base, "deepinfra.com") {
-		u, err := url.Parse(base)
-		if err == nil {
-			u.Path = "/models/list"
-			u.RawQuery = ""
-			return u.String()
-		}
+	if u, err := url.Parse(base); err == nil && isDeepInfraHost(u) {
+		u.Path = "/models/list"
+		u.RawQuery = ""
+		return u.String()
 	}
 	return base + "/models"
 }
 
 // ListModels fetches and normalises a provider's catalogue.
 func ListModels(ctx context.Context, c *http.Client, p Provider) ([]Model, error) {
+	if err := ValidateBaseURL(p.BaseURL); err != nil {
+		return nil, err
+	}
 	if c == nil {
-		c = &http.Client{Timeout: 20 * time.Second}
+		c = &http.Client{Timeout: 20 * time.Second, CheckRedirect: refuseUnsafeRedirect}
 	}
 	endpoint := modelsPath(p)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
@@ -311,6 +377,10 @@ func modelPricing(raw json.RawMessage) *[2]float64 {
 	if in == 0 && out == 0 {
 		in, out = p.Prompt, p.Comp
 	}
+	if math.IsNaN(in) || math.IsInf(in, 0) || in < 0 ||
+		math.IsNaN(out) || math.IsInf(out, 0) || out < 0 {
+		return nil
+	}
 	if in == 0 && out == 0 {
 		return nil
 	}
@@ -349,6 +419,10 @@ func uniblockPricing(b *uniblockBlock) *[2]float64 {
 	if c := strings.TrimSpace(b.Currency); c != "" && !strings.EqualFold(c, "USD") {
 		return nil
 	}
+	if math.IsNaN(b.InputRate) || math.IsInf(b.InputRate, 0) || b.InputRate < 0 ||
+		math.IsNaN(b.OutputRate) || math.IsInf(b.OutputRate, 0) || b.OutputRate < 0 {
+		return nil
+	}
 	if b.InputRate == 0 && b.OutputRate == 0 {
 		return nil
 	}
@@ -356,11 +430,15 @@ func uniblockPricing(b *uniblockBlock) *[2]float64 {
 }
 
 func centsPerMTok(cents float64) float64 {
-	if cents <= 0 {
+	if math.IsNaN(cents) || math.IsInf(cents, 0) || cents <= 0 {
 		return 0
 	}
 	// cents per token -> dollars per million tokens
-	return cents / 100 * 1_000_000
+	v := cents / 100 * 1_000_000
+	if math.IsInf(v, 0) {
+		return 0
+	}
+	return v
 }
 
 func firstNonZero(values ...int) int {

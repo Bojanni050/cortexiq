@@ -108,7 +108,21 @@ func (s *Server) resolveClient(ctx context.Context, clientID string) (Client, er
 func (s *Server) cimdClient(ctx context.Context, raw string) (Client, error) {
 	now := s.now()
 	if cl, ok := s.cimd.get(raw, now); ok {
+		// The stored row is authoritative for the disabled flag: an admin must be
+		// able to block a CIMD client without the cache overriding that decision.
+		stored, err := s.store.Client(ctx, raw)
+		if err == nil {
+			cl.Disabled = stored.Disabled
+		} else if !errors.Is(err, ErrUnknownClient) {
+			return Client{}, err
+		}
 		return cl, nil
+	}
+	// If the client is already recorded as disabled, stop before making an
+	// outbound metadata fetch or updating its row.
+	if stored, err := s.store.Client(ctx, raw); err == nil && stored.Disabled {
+		s.cimd.put(raw, stored, now)
+		return stored, nil
 	}
 	cl, err := s.fetchCIMD(ctx, raw)
 	if err != nil {
@@ -120,8 +134,6 @@ func (s *Server) cimdClient(ctx context.Context, raw string) (Client, error) {
 	if err := s.store.UpsertClient(ctx, cl); err != nil {
 		return Client{}, err
 	}
-	// The stored row is authoritative for the disabled flag: an admin must be
-	// able to block a CIMD client without the cache overriding that decision.
 	if stored, err := s.store.Client(ctx, raw); err == nil {
 		cl = stored
 	}
