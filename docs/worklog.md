@@ -1116,3 +1116,4 @@
 - **Wijziging**: een invoerbestand met extensie `.json` wordt als lijst gelezen (ook `{"items": [...]}`); `--split`, `--list-tags` en `--observations` werken hetzelfde.
 - **Verificatie**: unit-test en een droge omzetting van een eigen back-up: 491 episodes, 466 observations, geen record zonder datum. Niets geïmporteerd. Gecommit als 5a5d81b.
 - **Oude Hindsight-datamap uitgelezen**: op een kopie in een afgesloten tijdelijke container, daarna kopie, container en image verwijderd. De JSON staat buiten de repo. Droge omzetting: 1824 episodes, 973 observations. Niets geïmporteerd.
+- **Proefimport op productie**: eerst een volledige back-up (`scripts/backup-prod.sh`, zonder opschonen), daarna 4 oude episodes geïmporteerd met `/cortexiq import -` in de servercontainer. Aantal en afwezigheid van dubbelen nagekeken met recall.
