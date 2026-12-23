@@ -1117,3 +1117,10 @@
 - **Verificatie**: unit-test en een droge omzetting van een eigen back-up: 491 episodes, 466 observations, geen record zonder datum. Niets geïmporteerd. Gecommit als 5a5d81b.
 - **Oude Hindsight-datamap uitgelezen**: op een kopie in een afgesloten tijdelijke container, daarna kopie, container en image verwijderd. De JSON staat buiten de repo. Droge omzetting: 1824 episodes, 973 observations. Niets geïmporteerd.
 - **Proefimport op productie**: eerst een volledige back-up (`scripts/backup-prod.sh`, zonder opschonen), daarna 4 oude episodes geïmporteerd met `/cortexiq import -` in de servercontainer. Aantal en afwezigheid van dubbelen nagekeken met recall. Daarna, na een nieuwe back-up, nog 50 episodes (54 in totaal, geen dubbele).
+
+## 2026-12-23 — Overgenomen zinnen als feit, en `--strip`
+
+- **Aanleiding**: bij geïmporteerde herinneringen (al één korte feitzin) weigerde de grounding-controle de feiten, en het cluster kwam elke ronde terug.
+- **Wijziging**: na de tweede poging blijft een overgenomen zin staan als hij kort is, geen vraag is en niet in de ik- of je-vorm staat; anders valt hij weg zonder fout, zodat het cluster als afgehandeld telt. `hindsight-convert --strip "<tekst>"` verwijdert een verkeerd label uit elke herinnering.
+- **Verificatie**: unit-tests in `internal/reasoner` en `internal/hindsight`. Nog niet uitgerold op productie.
+- **Correctie in de proefimport**: een aantal herinneringen met een verkeerd label ingetrokken (soft delete) en zonder label opnieuw geïmporteerd.

@@ -145,6 +145,17 @@ func TestConvertList(t *testing.T) {
 	}
 }
 
+func TestConvertStrip(t *testing.T) {
+	in := `[{"text":"Alex (AI agent) moved house.","fact_type":"world","date":"2026-03-01T10:00:00Z"}]`
+	var out bytes.Buffer
+	if _, err := hindsight.ConvertList(strings.NewReader(in), &out, hindsight.Options{Namespace: "/h", Strip: []string{" (AI agent)"}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"content":"Alex moved house."`) {
+		t.Errorf("label not removed: %s", out.String())
+	}
+}
+
 // TestConvertArchive runs against a real archive when one is named.
 func TestConvertArchive(t *testing.T) {
 	path := os.Getenv("HINDSIGHT_ARCHIVE")

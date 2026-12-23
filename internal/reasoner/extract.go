@@ -204,21 +204,25 @@ func (o *OpenAI) ReasonStructured(ctx context.Context, texts []string, subject s
 			continue
 		}
 
-		// Grounding: no fact may be a (near-)verbatim copy of a source text. On the
-		// last attempt keep the facts that pass instead of losing all of them.
+		// Grounding: a fact should not be a (near-)verbatim copy of a source text,
+		// so the model is asked once more. On the last attempt a copy that reads as
+		// a statement is kept after all: a source that already is one short fact
+		// (an imported memory) leaves nothing to rewrite. The answer is then final
+		// even when nothing is left, because an error would bring the same episodes
+		// back every round.
+		last := attempt == attempts-1
 		var good []*StructuredFact
 		var groundErr error
 		for _, sf := range facts {
 			if err := validateFactGrounding(sf, texts); err != nil {
 				groundErr = err
-				continue
+				if !last || !copyMayStand(sf.Summary) {
+					continue
+				}
 			}
 			good = append(good, sf)
 		}
-		if groundErr == nil {
-			return good, nil
-		}
-		if attempt == attempts-1 && len(good) > 0 {
+		if groundErr == nil || last {
 			return good, nil
 		}
 		valErr = fmt.Errorf("grounding validation: %w", groundErr)

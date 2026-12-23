@@ -115,6 +115,7 @@ func hindsightConvertCmd(_ context.Context, cmd *cli.Command) error {
 		Namespace:    cmd.String("namespace"),
 		Observations: cmd.Bool("observations"),
 		Routes:       routes,
+		Strip:        cmd.StringSlice("strip"),
 	})
 	if err != nil {
 		return err

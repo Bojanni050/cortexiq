@@ -33,9 +33,10 @@ const (
 
 // Options controls a conversion.
 type Options struct {
-	Namespace    string  // target namespace for records no route claims
-	Observations bool    // also emit observations, as facts
-	Routes       []Route // split by tag; the first route that matches wins
+	Namespace    string   // target namespace for records no route claims
+	Observations bool     // also emit observations, as facts
+	Routes       []Route  // split by tag; the first route that matches wins
+	Strip        []string // texts removed from every memory, such as a wrong label
 }
 
 // Route files every memory that carries Tag under Namespace.
@@ -227,6 +228,11 @@ func (b bank) write(w io.Writer, opts Options) (Stats, error) {
 
 	seen := map[string]bool{}
 	emit := func(r record) error {
+		for _, s := range opts.Strip {
+			if s != "" {
+				r.Content = strings.ReplaceAll(r.Content, s, "")
+			}
+		}
 		parts := split(strings.TrimSpace(r.Content))
 		if len(parts) == 0 {
 			st.EmptySkipped++

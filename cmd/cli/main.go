@@ -365,6 +365,7 @@ func main() {
 					&cli.StringFlag{Name: "namespace", Aliases: []string{"n"}, Usage: "Target namespace for what no --split claims, for example /hindsight/bojan"},
 					&cli.StringSliceFlag{Name: "split", Aliases: []string{"s"}, Usage: "tag=/namespace: file memories with this tag there (repeatable; first match wins)"},
 					&cli.BoolFlag{Name: "list-tags", Usage: "Only list the archive's tags with their fact counts"},
+					&cli.StringSliceFlag{Name: "strip", Usage: "Text to remove from every memory, for example \" (AI agent)\" (repeatable)"},
 					&cli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "Output file (default: stdout)"},
 					&cli.BoolFlag{Name: "observations", Usage: "Also import observations, as facts with confidence 0.7"},
 				},

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/Bojanni050/cortexiq/internal/observability"
 	"github.com/openai/openai-go"
@@ -446,6 +447,35 @@ func validateFactGrounding(sf *StructuredFact, texts []string) error {
 	}
 
 	return nil
+}
+
+// copyMaxRunes bounds the copy copyMayStand lets through: a fact is one
+// sentence or two, not a stored paragraph.
+const copyMaxRunes = 300
+
+// speakerWords mark a sentence as talk (someone speaking about themselves or to
+// someone) rather than a statement about a subject. Dutch and English.
+var speakerWords = map[string]bool{
+	"i": true, "me": true, "my": true, "we": true, "our": true, "you": true, "your": true,
+	"ik": true, "mij": true, "mijn": true, "wij": true, "ons": true, "onze": true, "je": true, "jij": true, "jouw": true,
+}
+
+// copyMayStand reports whether a copied sentence is good enough to store as a
+// fact when the model cannot word it otherwise: short, no question, and written
+// about a subject instead of by a speaker.
+func copyMayStand(summary string) bool {
+	if utf8.RuneCountInString(summary) > copyMaxRunes || strings.Contains(summary, "?") {
+		return false
+	}
+	words := strings.FieldsFunc(strings.ToLower(summary), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
+	for _, w := range words {
+		if speakerWords[w] {
+			return false
+		}
+	}
+	return true
 }
 
 func tokenize(s string) map[string]bool {
