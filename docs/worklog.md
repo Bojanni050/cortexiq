@@ -1166,3 +1166,9 @@
 - **Aanleiding**: geïmporteerde herinneringen uit maart tot en met mei leverden feiten op met `valid_from` in december; zoeken op periode sloeg ze over.
 - **Wijziging**: consolidatie zet `valid_from` op de vroegste `occurred_at` van de bron-episodes (terugval: nu); een later verwerkte, oudere bron schuift de datum terug. `scripts/backfill-fact-valid-from.sql` doet hetzelfde voor bestaande feiten en laat door aanroeper of import gekozen datums staan.
 - **Verificatie**: nieuwe integratietest; `go test ./... -p 1` groen tegen een tijdelijke Postgres. Backfill alleen als proef gedraaid (productie: 9965 feiten, teruggedraaid). Niet uitgerold.
+
+## 2026-12-24 — v0.1.151 uitgerold en rest van de import
+
+- **Uitrol**: v0.1.151 (geweigerde prompt stopt de consolidatie niet meer), geen migratie, gecontroleerde back-up, geen waarschuwingen of fouten bij het opstarten.
+- **Import**: de resterende 137 records uit de back-up van 3 mei (droogloop eerst, 0 mislukt). `/hindsight/bojan` 127 → 147, `/hindsight/bojan/suno` 175 → 292.
+- **Open**: de latere mei-records uit de back-up van 31 mei zijn niet geïmporteerd.
