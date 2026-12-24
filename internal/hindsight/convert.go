@@ -37,6 +37,7 @@ type Options struct {
 	Observations bool     // also emit observations, as facts
 	Routes       []Route  // split by tag; the first route that matches wins
 	Strip        []string // texts removed from every memory, such as a wrong label
+	Last         []string // general tags, the first to fall off when there are too many
 }
 
 // Route files every memory that carries Tag under Namespace.
@@ -262,6 +263,11 @@ func (b bank) write(w io.Writer, opts Options) (Stats, error) {
 		return nil
 	}
 
+	last := map[string]bool{}
+	for _, t := range opts.Last {
+		last[cleanTag(t)] = true
+	}
+
 	// Tags per fact, so an observation without a routing tag of its own can
 	// follow the facts it was built from.
 	factTags := map[source][]string{}
@@ -286,7 +292,7 @@ func (b bank) write(w io.Writer, opts Options) (Stats, error) {
 				Content:    f.Text,
 				OccurredAt: occurred,
 				CreatedAt:  firstTime(f.CreatedAt, f.MentionedAt, doc.CreatedAt),
-				Tags:       tags(&st, matched, all),
+				Tags:       tags(&st, last, matched, all),
 			})
 			if err != nil {
 				return st, err
@@ -315,7 +321,7 @@ func (b bank) write(w io.Writer, opts Options) (Stats, error) {
 			Confidence: &conf,
 			ValidFrom:  firstTime(o.OccurredStart),
 			CreatedAt:  firstTime(o.CreatedAt, o.MentionedAt, o.EventDate),
-			Tags:       tags(&st, matched, o.Tags),
+			Tags:       tags(&st, last, matched, o.Tags),
 		})
 		if err != nil {
 			return st, err
@@ -357,6 +363,20 @@ func firstTime(values ...string) *time.Time {
 
 var tagInvalid = regexp.MustCompile(`[^a-z0-9_:-]+`)
 
+// foldAccents spells accented letters in plain ASCII, since a tag allows nothing
+// else and would otherwise break a word apart at every accent.
+var foldAccents = strings.NewReplacer(
+	"à", "a", "á", "a", "â", "a", "ã", "a", "ä", "a", "å", "a", "ą", "a", "æ", "ae",
+	"ç", "c", "ć", "c", "č", "c", "ď", "d", "đ", "dj",
+	"è", "e", "é", "e", "ê", "e", "ë", "e", "ę", "e", "ě", "e",
+	"ì", "i", "í", "i", "î", "i", "ï", "i", "ł", "l",
+	"ñ", "n", "ń", "n", "ň", "n",
+	"ò", "o", "ó", "o", "ô", "o", "õ", "o", "ö", "o", "ø", "o", "œ", "oe",
+	"ř", "r", "ś", "s", "š", "s", "ß", "ss", "ť", "t",
+	"ù", "u", "ú", "u", "û", "u", "ü", "u", "ů", "u",
+	"ý", "y", "ÿ", "y", "ź", "z", "ż", "z", "ž", "z",
+)
+
 // route picks the namespace for a memory and reports the tag that decided it.
 func route(opts Options, tags []string) (namespace, matched string) {
 	have := map[string]bool{}
@@ -372,7 +392,7 @@ func route(opts Options, tags []string) (namespace, matched string) {
 }
 
 func cleanTag(raw string) string {
-	t := strings.ToLower(strings.TrimSpace(raw))
+	t := foldAccents.Replace(strings.ToLower(strings.TrimSpace(raw)))
 	clean := strings.Trim(tagInvalid.ReplaceAllString(t, "-"), "-_:")
 	if len(clean) > maxTag {
 		clean = strings.TrimRight(clean[:maxTag], "-_:")
@@ -383,7 +403,7 @@ func cleanTag(raw string) string {
 // tags turns Hindsight tags into ones CortexIQ accepts. The source tag comes
 // first so an import can always be found again, then the tag that routed the
 // memory, so it never falls off the end.
-func tags(st *Stats, matched string, raws []string) []string {
+func tags(st *Stats, last map[string]bool, matched string, raws []string) []string {
 	out := []string{sourceTag}
 	seen := map[string]bool{sourceTag: true}
 	if matched != "" && !seen[matched] {
@@ -391,9 +411,18 @@ func tags(st *Stats, matched string, raws []string) []string {
 		out = append(out, matched)
 	}
 	all := append([]string{}, raws...)
-	// Session ids say least about a memory, so they are the first to fall off
-	// when there are more tags than fit.
-	sort.SliceStable(all, func(i, j int) bool { return !isSession(all[i]) && isSession(all[j]) })
+	// When there are more tags than fit, session ids fall off first, since they
+	// say least about a memory, and then the tags the caller called general.
+	rank := func(raw string) int {
+		switch {
+		case isSession(raw):
+			return 2
+		case last[cleanTag(raw)]:
+			return 1
+		}
+		return 0
+	}
+	sort.SliceStable(all, func(i, j int) bool { return rank(all[i]) < rank(all[j]) })
 	for _, raw := range all {
 		t := strings.ToLower(strings.TrimSpace(raw))
 		clean := cleanTag(raw)

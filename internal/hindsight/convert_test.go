@@ -156,6 +156,19 @@ func TestConvertStrip(t *testing.T) {
 	}
 }
 
+func TestConvertLastAndAccentedTags(t *testing.T) {
+	in := `[{"text":"A song.","fact_type":"world","tags":["general","Längre än hit","a","b","c","d","e","f"]}]`
+	var out bytes.Buffer
+	st, err := hindsight.ConvertList(strings.NewReader(in), &out, hindsight.Options{Namespace: "/h", Last: []string{"General"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `"tags":["hindsight","langre-an-hit","a","b","c","d","e","f"]`
+	if !strings.Contains(out.String(), want) || st.TagsDropped != 1 {
+		t.Fatalf("dropped %d, got %s", st.TagsDropped, out.String())
+	}
+}
+
 // TestConvertArchive runs against a real archive when one is named.
 func TestConvertArchive(t *testing.T) {
 	path := os.Getenv("HINDSIGHT_ARCHIVE")

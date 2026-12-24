@@ -1124,3 +1124,9 @@
 - **Wijziging**: na de tweede poging blijft een overgenomen zin staan als hij kort is, geen vraag is en niet in de ik- of je-vorm staat; anders valt hij weg zonder fout, zodat het cluster als afgehandeld telt. `hindsight-convert --strip "<tekst>"` verwijdert een verkeerd label uit elke herinnering.
 - **Verificatie**: unit-tests in `internal/reasoner` en `internal/hindsight`. Nog niet uitgerold op productie.
 - **Correctie in de proefimport**: een aantal herinneringen met een verkeerd label ingetrokken (soft delete) en zonder label opnieuw geïmporteerd. Daarna, na een nieuwe back-up, nog 50 episodes met `--strip` (104 in totaal, geen dubbele). Op 2026-12-24 nog 50 (154 in totaal, geen dubbele), weer na een back-up; door de grens van 8 tags vielen op enkele episodes tags weg. Daarna nog 50 (204 in totaal). Daarna nog 50 (254 in totaal).
+
+## 2026-12-24 — hindsight-convert: algemene tags eerst laten vallen
+
+- **Aanleiding**: door de grens van 8 tags vielen inhoudelijke tags weg, terwijl tags die op bijna elke herinnering staan weinig zeggen.
+- **Wijziging**: nieuwe herhaalbare vlag `--last <tag>`: die tags vallen als eerste af (na sessie-tags). Letters met accenten worden nu in ASCII geschreven in plaats van een woord te breken.
+- **Verificatie**: unit-test in `internal/hindsight`; op een portie van 50 bleven 23 specifieke tags meer behouden. Geldt alleen voor nieuwe imports.
