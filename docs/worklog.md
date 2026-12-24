@@ -1177,3 +1177,10 @@
 
 - **Uitrol**: v0.1.152 (feit krijgt de datum van de vroegste bron), geen migratie, gecontroleerde back-up `cortexiq-20261224T090636Z.dump`, 0 herstarts.
 - **Backfill**: `scripts/backfill-fact-valid-from.sql` op productie, 10008 feiten; geen feit met `valid_until` vóór `valid_from`.
+
+## 2026-12-24 — Proefimport van 100 mei-records
+
+- **Aanleiding**: eerst meten wat de back-up van 31 mei oplevert voor de rest wordt ingelezen.
+- **Import**: 100 records in vijf blokken van 20, alleen van na de back-up van 3 mei (de eerdere records in die back-up zijn grotendeels herschreven versies van al ingelezen herinneringen). 94 in `/hindsight/bojan`, 4 in `suno`, 2 in `/user`; 0 mislukt. Terug te vinden als episodes met id > 4736. Back-up van ervoor: `cortexiq-20261224T090636Z.dump`.
+- **Uitkomst**: ongeveer 110 feiten, op het oog zo'n 15 overlappend; veel eenmalige installatiestappen en verwarring tussen Bo en de assistent "bojan".
+- **Open**: 1455 records; één ronde kan het redeneerbudget (250) opmaken, zoals bij `suno` gebeurde.
