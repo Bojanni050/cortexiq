@@ -392,6 +392,31 @@ func (b *Brain) EffectiveNamespaceConfig(ctx context.Context, slug string) (*Eff
 	return &EffectiveNamespaceConfig{overrides: mergeOverrides(paths, bySlug), defaults: b.config}, nil
 }
 
+// NamespaceOverrideKeys lists, per namespace slug, the keys it overrides
+// itself. A namespace without own overrides is left out.
+func (b *Brain) NamespaceOverrideKeys(ctx context.Context) (map[string][]string, error) {
+	rows, err := b.pool.Query(ctx,
+		`SELECT n.slug, k
+		   FROM namespace_configs nc
+		   JOIN namespaces n ON n.id = nc.namespace_id,
+		        jsonb_object_keys(nc.overrides::jsonb) AS k
+		  ORDER BY n.slug, k`)
+	if err != nil {
+		return nil, fmt.Errorf("namespace config: list overrides: %w", err)
+	}
+	defer rows.Close()
+
+	out := map[string][]string{}
+	for rows.Next() {
+		var slug, key string
+		if err := rows.Scan(&slug, &key); err != nil {
+			return nil, fmt.Errorf("namespace config: scan override key: %w", err)
+		}
+		out[slug] = append(out[slug], key)
+	}
+	return out, rows.Err()
+}
+
 // GetNamespaceConfig returns the effective configuration and the namespace's
 // own overrides for one namespace.
 func (b *Brain) GetNamespaceConfig(ctx context.Context, slug string) (*models.NamespaceConfigResponse, error) {

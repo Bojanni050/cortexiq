@@ -1142,3 +1142,9 @@
 - **Aanleiding**: productie draaide nog zonder de soepelere grounding-controle, dus geweigerde clusters kwamen elke ronde terug.
 - **Wijziging**: release `v0.1.149` (grounding, `hindsight-convert`, code review batches 1-4, OpenCode-capture; geen migratie), uitgerold met `cortexiq-deploy` en een gecontroleerde back-up.
 - **Verificatie**: CI groen, productie meldt v0.1.149, containers draaien, geen waarschuwingen of fouten bij het opstarten. Een consolidatieronde met de nieuwe controle is nog niet gezien.
+
+## 2026-12-24 — Dashboard: override zichtbaar op de Config-knop
+
+- **Aanleiding**: aan de namespace-lijst was niet te zien waar een eigen configuratie geldt.
+- **Wijziging**: nieuw endpoint `/api/v1/namespace-overrides` (`NamespaceOverrideKeys`). De Config-knop is gevuld bij een eigen override en gestippeld omrand als alleen een bovenliggende namespace er een heeft; de tooltip noemt de sleutels.
+- **Verificatie**: tests in `internal/brain` en `internal/webui` (de integratietest voor het endpoint draait alleen in CI), in de browser bekeken met nagebootste data. Nog niet uitgerold.

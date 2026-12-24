@@ -100,6 +100,7 @@ func (h *Handler) API() http.Handler {
 	api.HandleFunc("/api/v1/tags", h.tags)
 	api.HandleFunc("/api/v1/namespaces", h.namespaces)
 	api.HandleFunc("/api/v1/namespace-counts", h.namespaceCounts)
+	api.HandleFunc("/api/v1/namespace-overrides", h.namespaceOverrides)
 	api.HandleFunc("/api/v1/namespaces/", h.namespaceItem)
 	api.HandleFunc("/api/v1/episodes", h.episodes)
 	api.HandleFunc("/api/v1/episodes/", h.episodeItem)

@@ -522,6 +522,20 @@ func (h *Handler) namespaceConfig(w http.ResponseWriter, r *http.Request, slug s
 	}
 }
 
+// namespaceOverrides serves which config keys each namespace overrides itself,
+// so the namespaces screen can mark the ones that differ from the default.
+func (h *Handler) namespaceOverrides(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+		return
+	}
+	keys, err := h.Brain.NamespaceOverrideKeys(r.Context())
+	if !hdl(w, err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, keys)
+}
+
 // namespaceCounts serves what each namespace holds, counted in the database.
 // The namespaces screen used to count list pages, which stop at 1000 rows.
 func (h *Handler) namespaceCounts(w http.ResponseWriter, r *http.Request) {

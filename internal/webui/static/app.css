@@ -260,6 +260,10 @@ button.danger:hover { background: color-mix(in srgb, var(--red) 12%, transparent
    the destructive colour is repeated at their weight. */
 .row-actions button.danger, dialog .actions button.danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--border)); }
 dialog .actions button.danger:hover { background: color-mix(in srgb, var(--red) 12%, transparent); border-color: var(--red); }
+/* A namespace with its own config override is filled; one that only inherits
+   from an ancestor gets a dashed outline, so the two differ without colour. */
+.row-actions button.cfg-own { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
+.row-actions button.cfg-inherited { color: var(--accent); border-color: var(--accent-line); border-style: dashed; }
 .icon-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   background: none; border: 1px solid transparent; color: var(--muted);

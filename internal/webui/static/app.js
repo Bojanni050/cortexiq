@@ -2324,6 +2324,20 @@ async function renderNamespaces() {
     const v = (counts[id] || {})[kinds[i]] || 0;
     return v ? String(v) : '<span class="muted">-</span>';
   };
+  // Keys each namespace overrides itself; a child inherits its ancestors'.
+  let overrides = {};
+  const configButton = n => {
+    const parts = n.slug.split('/').filter(Boolean);
+    const own = overrides[n.slug];
+    const from = parts.map((_, i) => '/' + parts.slice(0, i).join('/'))
+      .filter(s => overrides[s]);
+    const cls = own ? 'cfg-own' : from.length ? 'cfg-inherited' : '';
+    const title = [
+      own ? 'Own override: ' + own.join(', ') : '',
+      from.length ? 'Inherited from ' + from.join(', ') : '',
+    ].filter(Boolean).join(' | ');
+    return `<button class="${cls}" title="${esc(title)}" onclick="event.stopPropagation();nsConfigDialog('${encodeURIComponent(n.slug)}')">Config</button>`;
+  };
   await listTab('namespaces', {
     path: o => `/namespaces?limit=${PAGE}&offset=${o}`,
     headers: ['Namespace', 'Description', ''],
@@ -2331,11 +2345,12 @@ async function renderNamespaces() {
     actions: '<button class="primary" onclick="nsDialog()">+ New namespace</button>',
     enrich: async () => {
       counts = (await api('/namespace-counts')) || {};
+      overrides = (await api('/namespace-overrides')) || {};
     },
     row: n => `<tr class="rowlink" onclick="pickRow('namespaces', ${n.id}, this)">
         <td class="nsname" style="--depth:${depth(n)}"><b>${esc(n.name || n.slug)}</b><div class="mono">${esc(n.slug)}</div></td>
         <td class="wrap"><span class="muted">${esc(n.description)}</span></td>
-        <td class="row-actions"><button onclick="event.stopPropagation();nsConfigDialog('${encodeURIComponent(n.slug)}')">Config</button></td>
+        <td class="row-actions">${configButton(n)}</td>
       </tr>`,
     railTitle: n => n.slug,
     rail: n => `

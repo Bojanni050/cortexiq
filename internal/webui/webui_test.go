@@ -657,6 +657,12 @@ func TestNamespaceRoutesWithDatabase(t *testing.T) {
 	if got := overrides(); got["remember.min_episode_length"] != float64(42) || got["recall.hybrid"] != false {
 		t.Fatalf("overrides after PUT = %v", got)
 	}
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/namespace-overrides", nil))
+	var listed map[string][]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &listed); err != nil || strings.Join(listed[slug], ",") != "recall.hybrid,remember.min_episode_length" {
+		t.Fatalf("namespace-overrides = %d %v, err %v", rec.Code, listed[slug], err)
+	}
 	call(http.MethodDelete, "/config?key=recall.hybrid", "", http.StatusNoContent)
 	if got := overrides(); len(got) != 1 {
 		t.Fatalf("overrides after DELETE key = %v", got)
