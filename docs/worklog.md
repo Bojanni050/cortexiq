@@ -1204,3 +1204,8 @@
 - **Aanleiding**: een ronde verwerkt per namespace een blok, en de planner probeerde daarna maar een keer opnieuw. Na een grote import bleef de rest liggen tot een nieuwe herinnering of de timer.
 - **Aanpak**: na de herkansing volgt er nog een zolang de checkpoints van een namespace opschuiven (`Position`, via `ConsolidationPosition`). Wat niet opschuift valt af, zodat een blijvend falend blok geen reeks modelaanroepen geeft.
 - **Gewijzigd**: `internal/schedule/scheduler.go` (+test), `internal/brain/progress.go`, `cmd/cli/consolidate.go`. `go test ./...` groen; de integratietests zonder testdatabase zijn overgeslagen. Nog niet uitgerold.
+
+## 2026-12-24 — v0.1.153 uitgerold
+
+- **Uitrol**: v0.1.153 (planner blijft een achterstand opnieuw proberen), geen migratie, gecontroleerde back-up `cortexiq-20261224T175505Z.dump`; app en dashboard draaien.
+- **Niet gezien**: het nieuwe gedrag is nog niet op productie waargenomen, omdat er geen achterstand meer was.
