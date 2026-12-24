@@ -1184,3 +1184,10 @@
 - **Import**: 100 records in vijf blokken van 20, alleen van na de back-up van 3 mei (de eerdere records in die back-up zijn grotendeels herschreven versies van al ingelezen herinneringen). 94 in `/hindsight/bojan`, 4 in `suno`, 2 in `/user`; 0 mislukt. Terug te vinden als episodes met id > 4736. Back-up van ervoor: `cortexiq-20261224T090636Z.dump`.
 - **Uitkomst**: ongeveer 110 feiten, op het oog zo'n 15 overlappend; veel eenmalige installatiestappen en verwarring tussen Bo en de assistent "bojan".
 - **Open**: 1455 records; één ronde kan het redeneerbudget (250) opmaken, zoals bij `suno` gebeurde.
+
+## 2026-12-24 — Rest van mei geimporteerd na voorfilter
+
+- **Aanleiding**: de proefimport gaf vooral ruis (handelingen van de assistent, eenmalige stappen).
+- **Filter** (script buiten de repo): alleen na 3 mei, geen observaties, uit Hermes-gesprekken alleen wereldfeiten, bijna gelijke teksten een keer, records met mogelijke sleutels apart. 132 records, waarvan 19 al in de proefportie.
+- **Import**: 113 records, 0 mislukt (episodes id > 4838): 108 `/hindsight/bojan`, 4 `/user`, 1 `/user/prive`. Back-up: `/opt/cortexiq/backups/voor-mei-import-20261224.dump` (wordt niet automatisch opgeruimd).
+- **Opgemerkt**: in een `suno`-ronde weigerde de modelroute een prompt wegens inhoudsbeleid (403 `content_policy_refused`).
