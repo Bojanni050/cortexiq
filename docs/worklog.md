@@ -1191,3 +1191,10 @@
 - **Filter** (script buiten de repo): alleen na 3 mei, geen observaties, uit Hermes-gesprekken alleen wereldfeiten, bijna gelijke teksten een keer, records met mogelijke sleutels apart. 132 records, waarvan 19 al in de proefportie.
 - **Import**: 113 records, 0 mislukt (episodes id > 4838): 108 `/hindsight/bojan`, 4 `/user`, 1 `/user/prive`. Back-up: `/opt/cortexiq/backups/voor-mei-import-20261224.dump` (wordt niet automatisch opgeruimd).
 - **Opgemerkt**: in een `suno`-ronde weigerde de modelroute een prompt wegens inhoudsbeleid (403 `content_policy_refused`).
+
+## 2026-12-24 — Live Hindsight na 31 mei geimporteerd
+
+- **Aanleiding**: de live Hindsight-bank bevatte records van na de laatste back-up die niet in CortexIQ stonden.
+- **Besluit**: eerst voorfilteren (geen observaties, geen mogelijke sleutels, geen bijna gelijke teksten of eenmalige stappen), daarna alles uit die selectie inlezen.
+- **Import**: 819 records, 0 mislukt (episodes id > 4951): 573 `/hindsight/bojan`, 105 `suno`, 123 `/user/prive`, 18 `/user`. Back-up: `/opt/cortexiq/backups/voor-live-import-20261224.dump` (wordt niet automatisch opgeruimd).
+- **Open**: consolidatie loopt nog; duplicaten en fouten daarna controleren. De indeling is op trefwoord gedaan, dus kan records verkeerd plaatsen.
