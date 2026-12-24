@@ -1135,4 +1135,4 @@
 
 - **Aanleiding**: een onderwerp met veel herinneringen krijgt zo een eigen namespace, in plaats van alleen een tag.
 - **Werkwijze**: back-up, de betreffende episodes soft delete (`forget`), opnieuw geïmporteerd met `hindsight-convert --split <tag>=/namespace`. Er rustten nog geen feiten op.
-- **Verificatie**: 94 verhuisd, precies die 94 verwijderd, geen dubbele; 254 episodes blijven samen. Volgende porties worden op dezelfde manier gesplitst.
+- **Verificatie**: 94 verhuisd, precies die 94 verwijderd, geen dubbele; 254 episodes blijven samen. Volgende porties worden op dezelfde manier gesplitst. Daarna nog 50 gesplitst geïmporteerd (304 in totaal).
