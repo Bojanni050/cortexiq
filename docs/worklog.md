@@ -1160,3 +1160,9 @@
 - **Aanleiding**: de modelrouter weigert een prompt op inhoudsbeleid (403); het cluster kwam elke ronde terug en het checkpoint bleef staan.
 - **Wijziging**: bij een weigering op inhoudsbeleid bij het uittrekken van feiten wordt de fout één keer gemeld en telt het cluster als afgehandeld (`reasoner.IsContentRefusal`). Andere 403's, limieten en storingen worden nog steeds opnieuw geprobeerd. De episodes blijven bewaard.
 - **Verificatie**: tests in `internal/reasoner` en `internal/brain`. Nog niet uitgerold.
+
+## 2026-12-24 — Feiten dragen de datum van hun bron, niet van de consolidatie
+
+- **Aanleiding**: geïmporteerde herinneringen uit maart tot en met mei leverden feiten op met `valid_from` in december; zoeken op periode sloeg ze over.
+- **Wijziging**: consolidatie zet `valid_from` op de vroegste `occurred_at` van de bron-episodes (terugval: nu); een later verwerkte, oudere bron schuift de datum terug. `scripts/backfill-fact-valid-from.sql` doet hetzelfde voor bestaande feiten en laat door aanroeper of import gekozen datums staan.
+- **Verificatie**: nieuwe integratietest; `go test ./... -p 1` groen tegen een tijdelijke Postgres. Backfill alleen als proef gedraaid (productie: 9965 feiten, teruggedraaid). Niet uitgerold.

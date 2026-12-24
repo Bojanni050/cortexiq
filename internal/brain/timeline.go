@@ -26,7 +26,7 @@ type TimelineOptions struct {
 type TimelineFact struct {
 	ID int64 `json:"id"`
 	// At is when the memory learned the fact (created_at). valid_from is not used:
-	// it only repeats created_at, so it says nothing about when the fact was true.
+	// it is when the statement was first made, and this timeline is about the memory.
 	At time.Time `json:"at"`
 	// ValidUntil is set when a newer fact replaced this one.
 	ValidUntil *time.Time `json:"valid_until,omitempty"`

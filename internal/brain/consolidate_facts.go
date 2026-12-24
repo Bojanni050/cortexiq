@@ -393,7 +393,7 @@ func (b *Brain) storeFactWithConfig(ctx context.Context, nsID int64, sf *reasone
 	r.nearMiss = out.BestScore >= dedupNearMissFloor
 
 	confidence := calculateConfidence(len(episodeIDs), sf.Entity != "" && sf.Property != "")
-	now := time.Now().UTC()
+	validFrom := b.sourceValidFrom(ctx, episodeIDs)
 
 	factID, err := b.insertFact(ctx, b.pool, factInsert{
 		Origin:         originConsolidation,
@@ -405,7 +405,7 @@ func (b *Brain) storeFactWithConfig(ctx context.Context, nsID int64, sf *reasone
 		Entity:         strPtrOrNull(sf.Entity),
 		Property:       strPtrOrNull(sf.Property),
 		Value:          strPtrOrNull(sf.Value),
-		ValidFrom:      &now,
+		ValidFrom:      &validFrom,
 		Importance:     b.sourceImportance(ctx, episodeIDs),
 		Tags:           b.sourceTags(ctx, episodeIDs),
 		ExternalRefs:   b.sourceRefs(ctx, episodeIDs),
@@ -456,6 +456,7 @@ func (b *Brain) reviveFact(ctx context.Context, factID int64) error {
 // never reinforced without the episodes that reinforced it, or the other way
 // round. Confidence is nudged only by an episode that was not yet a source of
 // the fact: reading the same episode again (a rebuild) is not new evidence.
+// An older episode processed late moves a consolidated fact's valid_from back.
 // Best effort — a failure here must not fail consolidation.
 func (b *Brain) reinforceFact(ctx context.Context, factID int64, episodeIDs []int64) {
 	_, _ = b.pool.Exec(ctx,
@@ -467,6 +468,9 @@ func (b *Brain) reinforceFact(ctx context.Context, factID int64, episodeIDs []in
 		            THEN LEAST(1.0, confidence + (1 - confidence) * $2)
 		            ELSE confidence END,
 		          strength = 1.0,
+		          valid_from = CASE WHEN origin = $7
+		            THEN LEAST(valid_from, (SELECT MIN(occurred_at) FROM episodes WHERE id = ANY($6)))
+		            ELSE valid_from END,
 		          importance = GREATEST(importance, $3),
 		          tags = (SELECT COALESCE(array_agg(DISTINCT t ORDER BY t), '{}') FROM unnest(tags || $4) AS t),
 		          external_refs = (SELECT COALESCE(array_agg(DISTINCT r ORDER BY r), '{}') FROM unnest(external_refs || $5::text[]) AS r),
@@ -478,8 +482,23 @@ func (b *Brain) reinforceFact(ctx context.Context, factID int64, episodeIDs []in
 		 SELECT reinforced.id, e FROM reinforced, unnest($6::bigint[]) AS e
 		 ON CONFLICT DO NOTHING`,
 		factID, reinforceStep, b.sourceImportance(ctx, episodeIDs), b.sourceTags(ctx, episodeIDs), b.sourceRefs(ctx, episodeIDs),
-		idsOrEmpty(episodeIDs),
+		idsOrEmpty(episodeIDs), originConsolidation,
 	)
+}
+
+// sourceValidFrom is when a fact's statement was first made: the earliest of its
+// source episodes, so a memory from April consolidated in December does not read
+// as true since December. Never later than now; now when there are no sources or
+// the lookup fails.
+func (b *Brain) sourceValidFrom(ctx context.Context, episodeIDs []int64) time.Time {
+	now := time.Now().UTC()
+	var first *time.Time
+	if err := b.pool.QueryRow(ctx,
+		"SELECT MIN(occurred_at) FROM episodes WHERE id = ANY($1)", idsOrEmpty(episodeIDs),
+	).Scan(&first); err != nil || first == nil || first.After(now) {
+		return now
+	}
+	return first.UTC()
 }
 
 // sourceTags is the union of the tags on the given source episodes, sorted so
