@@ -1198,3 +1198,9 @@
 - **Besluit**: eerst voorfilteren (geen observaties, geen mogelijke sleutels, geen bijna gelijke teksten of eenmalige stappen), daarna alles uit die selectie inlezen.
 - **Import**: 819 records, 0 mislukt (episodes id > 4951): 573 `/hindsight/bojan`, 105 `suno`, 123 `/user/prive`, 18 `/user`. Back-up: `/opt/cortexiq/backups/voor-live-import-20261224.dump` (wordt niet automatisch opgeruimd).
 - **Open**: consolidatie loopt nog; duplicaten en fouten daarna controleren. De indeling is op trefwoord gedaan, dus kan records verkeerd plaatsen.
+
+## 2026-12-24 — Planner werkt een achterstand zelf weg
+
+- **Aanleiding**: een ronde verwerkt per namespace een blok, en de planner probeerde daarna maar een keer opnieuw. Na een grote import bleef de rest liggen tot een nieuwe herinnering of de timer.
+- **Aanpak**: na de herkansing volgt er nog een zolang de checkpoints van een namespace opschuiven (`Position`, via `ConsolidationPosition`). Wat niet opschuift valt af, zodat een blijvend falend blok geen reeks modelaanroepen geeft.
+- **Gewijzigd**: `internal/schedule/scheduler.go` (+test), `internal/brain/progress.go`, `cmd/cli/consolidate.go`. `go test ./...` groen; de integratietests zonder testdatabase zijn overgeslagen. Nog niet uitgerold.

@@ -457,3 +457,47 @@ func TestSchedulerRecoversFromConsolidatePanic(t *testing.T) {
 		t.Fatal("expected panic to be logged")
 	}
 }
+
+// A backlog larger than one batch is retried for as long as the checkpoints
+// move, and a namespace that stays where it is drops out.
+func TestSchedulerKeepsRetryingWhileProgressing(t *testing.T) {
+	h := newHarness(ConfigFromInterval(time.Hour), 1, 2)
+	h.setTickEvery(time.Hour)
+	h.setWork(1, 2)
+
+	var pos int64
+	s := h.scheduler()
+	s.RetryDelay = 20 * time.Millisecond
+	s.Consolidate = func(ctx context.Context, id int64) error {
+		h.mu.Lock()
+		if id == 2 {
+			pos++
+			if pos == 4 {
+				h.work = []int64{1}
+			}
+		}
+		h.mu.Unlock()
+		return h.consolidate(ctx, id)
+	}
+	s.Position = func(_ context.Context, id int64) (int64, error) {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if id == 2 {
+			return pos, nil
+		}
+		return 0, nil // namespace 1 is stuck
+	}
+	run(t, s)
+
+	// catch-up (1, 2), first retry (1, 2), then only 2 until its work is gone.
+	for i, want := range []int64{1, 2, 1, 2, 2, 2} {
+		if id := waitCall(t, h); id != want {
+			t.Fatalf("run %d = namespace %d, want %d", i+1, id, want)
+		}
+	}
+	select {
+	case id := <-h.ran:
+		t.Fatalf("namespace %d ran after the backlog was gone", id)
+	case <-time.After(80 * time.Millisecond):
+	}
+}

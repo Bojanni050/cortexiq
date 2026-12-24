@@ -298,3 +298,17 @@ func (b *Brain) NamespacesWithPendingWork(ctx context.Context) ([]int64, error) 
 	}
 	return on, nil
 }
+
+// ConsolidationPosition is how far the two extraction stages of a namespace have
+// come. Checkpoints only move forward, so the scheduler compares two readings to
+// tell a backlog that is being worked off from one that is stuck.
+func (b *Brain) ConsolidationPosition(ctx context.Context, nsID int64) (int64, error) {
+	var pos int64
+	err := b.pool.QueryRow(ctx,
+		`SELECT COALESCE(sum(COALESCE(last_episode_id, 0) + COALESCE(last_fact_id, 0)), 0)::bigint
+		   FROM consolidation_progress WHERE namespace_id = $1`, nsID).Scan(&pos)
+	if err != nil {
+		return 0, fmt.Errorf("consolidation position: %w", err)
+	}
+	return pos, nil
+}

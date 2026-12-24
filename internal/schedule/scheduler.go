@@ -41,9 +41,13 @@ type Scheduler struct {
 	// interval — a day on a slow schedule. nil disables the early retry.
 	Pending func(ctx context.Context) ([]int64, error)
 	// RetryDelay is how long after such a run the pending work is tried again.
-	// One retry per cycle, never a loop: a batch that fails deterministically
-	// must not turn into an LLM call every few minutes.
+	// A namespace is retried again only while its Position keeps moving: a
+	// backlog larger than one batch is worked off, but a batch that fails
+	// deterministically must not turn into an LLM call every few minutes.
 	RetryDelay time.Duration
+	// Position returns how far a namespace's checkpoints have come; it only ever
+	// grows. nil means progress cannot be seen, so there is one retry per cycle.
+	Position func(ctx context.Context, namespaceID int64) (int64, error)
 	// NewTicker makes the periodic timer; nil means time.NewTicker. Tests
 	// replace it to get a fast clock without waiting minutes.
 	NewTicker func(time.Duration) *time.Ticker
@@ -151,6 +155,9 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	// retry is armed after a run that left work behind, and fires once.
 	var retryT *time.Timer
 	var retryC <-chan time.Time
+	// follow limits a follow-up retry to the namespaces that moved in the last
+	// one; nil means every namespace with work waiting.
+	var follow map[int64]bool
 	armRetry := func(ctx context.Context) {
 		if s.Pending == nil || s.RetryDelay <= 0 {
 			return
@@ -163,6 +170,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 			s.logf("schedule: cannot read pending work: %v", err)
 			return
 		}
+		ids = only(ids, follow)
 		if len(ids) == 0 {
 			return
 		}
@@ -182,6 +190,11 @@ func (s *Scheduler) Run(ctx context.Context) error {
 
 	s.runAll(ctx)
 	armRetry(ctx)
+	// afterRun arms the retry that follows a new round, for all pending work.
+	afterRun := func(ctx context.Context) {
+		follow = nil
+		armRetry(ctx)
+	}
 
 	for {
 		if ctx.Err() != nil {
@@ -212,7 +225,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 		ids := s.drain()
 		if len(ids) > 0 && cfg.TriggersOnEvents() {
 			s.runNamespaces(ctx, ids)
-			armRetry(ctx)
+			afterRun(ctx)
 			continue
 		}
 
@@ -235,9 +248,9 @@ func (s *Scheduler) Run(ctx context.Context) error {
 				}
 			})
 			s.runAll(ctx)
-			armRetry(ctx)
+			afterRun(ctx)
 		case <-retryC:
-			// One attempt: whatever is still behind after this waits for the next
+			// Whatever does not move in this attempt waits for the next event or
 			// tick, so a permanently failing batch cannot spin.
 			retryC = nil
 			s.publish(func(st *Status) { st.RetryAt = time.Time{} })
@@ -246,15 +259,27 @@ func (s *Scheduler) Run(ctx context.Context) error {
 				s.logf("schedule: cannot read pending work: %v", err)
 				continue
 			}
+			left = only(left, follow)
 			if len(left) == 0 {
 				continue
 			}
 			s.logf("schedule: retrying %d namespace(s) with work still waiting", len(left))
+			before := s.positions(ctx, left)
 			s.runNamespaces(ctx, left)
+			moved := map[int64]bool{}
+			for id, pos := range s.positions(ctx, left) {
+				if was, ok := before[id]; ok && pos > was {
+					moved[id] = true
+				}
+			}
+			if len(moved) > 0 {
+				follow = moved
+				armRetry(ctx)
+			}
 		case <-now:
 			s.logf("schedule: manual round requested")
 			s.runAll(ctx)
-			armRetry(ctx)
+			afterRun(ctx)
 		case <-episodes:
 			// Only a wake-up; the next iteration drains the namespaces.
 		case <-changes:
@@ -272,6 +297,43 @@ func (s *Scheduler) Run(ctx context.Context) error {
 			s.logf("schedule: now mode=%s interval=%s", cfg.Mode, cfg.Interval())
 		}
 	}
+}
+
+// only keeps the ids that are in set; a nil set keeps them all.
+func only(ids []int64, set map[int64]bool) []int64 {
+	if set == nil {
+		return ids
+	}
+	var out []int64
+	for _, id := range ids {
+		if set[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// positions reads the checkpoint position of each namespace. One that cannot be
+// read is left out, which counts as not having moved.
+func (s *Scheduler) positions(ctx context.Context, ids []int64) (out map[int64]int64) {
+	if s.Position == nil {
+		return nil
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			s.logf("schedule: panic in Position hook: %v", r)
+		}
+	}()
+	out = make(map[int64]int64, len(ids))
+	for _, id := range ids {
+		pos, err := s.Position(ctx, id)
+		if err != nil {
+			s.logf("schedule: cannot read position of namespace %d: %v", id, err)
+			continue
+		}
+		out[id] = pos
+	}
+	return out
 }
 
 // runAll consolidates every configured namespace: a timer run or the start-up

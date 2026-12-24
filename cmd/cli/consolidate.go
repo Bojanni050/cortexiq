@@ -161,10 +161,11 @@ func runMemoryspaceSchedule(ctx context.Context, bc *bootstrap.Context, interval
 		Drain:    bc.Brain.DrainEpisodeNamespaces,
 		Changes:  bc.Brain.ScheduleChanged,
 		Now:      bc.Brain.RunNow,
-		// A run that failed on a batch leaves work waiting behind it. Retrying
-		// two minutes later beats waiting for the next tick, which on a slow
-		// schedule is a day.
+		// A run takes one batch, and a failed one leaves work waiting behind it.
+		// Retrying two minutes later, for as long as the checkpoints move, beats
+		// waiting for the next tick, which on a slow schedule is a day.
 		Pending:    bc.Brain.NamespacesWithPendingWork,
+		Position:   bc.Brain.ConsolidationPosition,
 		RetryDelay: 2 * time.Minute,
 		Logf:       log.Printf,
 	}
