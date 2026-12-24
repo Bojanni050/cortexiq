@@ -1172,3 +1172,8 @@
 - **Uitrol**: v0.1.151 (geweigerde prompt stopt de consolidatie niet meer), geen migratie, gecontroleerde back-up, geen waarschuwingen of fouten bij het opstarten.
 - **Import**: de resterende 137 records uit de back-up van 3 mei (droogloop eerst, 0 mislukt). `/hindsight/bojan` 127 → 147, `/hindsight/bojan/suno` 175 → 292.
 - **Open**: de latere mei-records uit de back-up van 31 mei zijn niet geïmporteerd.
+
+## 2026-12-24 — v0.1.152 uitgerold en oude feitdatums bijgewerkt
+
+- **Uitrol**: v0.1.152 (feit krijgt de datum van de vroegste bron), geen migratie, gecontroleerde back-up `cortexiq-20261224T090636Z.dump`, 0 herstarts.
+- **Backfill**: `scripts/backfill-fact-valid-from.sql` op productie, 10008 feiten; geen feit met `valid_until` vóór `valid_from`.
