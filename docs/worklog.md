@@ -1136,3 +1136,9 @@
 - **Aanleiding**: een onderwerp met veel herinneringen krijgt zo een eigen namespace, in plaats van alleen een tag.
 - **Werkwijze**: back-up, de betreffende episodes soft delete (`forget`), opnieuw geïmporteerd met `hindsight-convert --split <tag>=/namespace`. Er rustten nog geen feiten op.
 - **Verificatie**: 94 verhuisd, precies die 94 verwijderd, geen dubbele; 254 episodes blijven samen. Volgende porties worden op dezelfde manier gesplitst. Daarna nog 50 gesplitst geïmporteerd (304 in totaal). Daarna nog 50 (354 in totaal).
+
+## 2026-12-24 — v0.1.149 uitgebracht en uitgerold op productie
+
+- **Aanleiding**: productie draaide nog zonder de soepelere grounding-controle, dus geweigerde clusters kwamen elke ronde terug.
+- **Wijziging**: release `v0.1.149` (grounding, `hindsight-convert`, code review batches 1-4, OpenCode-capture; geen migratie), uitgerold met `cortexiq-deploy` en een gecontroleerde back-up.
+- **Verificatie**: CI groen, productie meldt v0.1.149, containers draaien, geen waarschuwingen of fouten bij het opstarten. Een consolidatieronde met de nieuwe controle is nog niet gezien.
