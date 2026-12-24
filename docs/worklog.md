@@ -1148,3 +1148,9 @@
 - **Aanleiding**: aan de namespace-lijst was niet te zien waar een eigen configuratie geldt.
 - **Wijziging**: nieuw endpoint `/api/v1/namespace-overrides` (`NamespaceOverrideKeys`). De Config-knop is gevuld bij een eigen override en gestippeld omrand als alleen een bovenliggende namespace er een heeft; de tooltip noemt de sleutels.
 - **Verificatie**: tests in `internal/brain` en `internal/webui` (de integratietest voor het endpoint draait alleen in CI), in de browser bekeken met nagebootste data. Nog niet uitgerold.
+
+## 2026-12-24 — v0.1.150 uitgebracht en uitgerold
+
+- **Wijziging**: override-markering in de namespace-lijst; geen migratie. Uitgerold met een gecontroleerde back-up.
+- **Verificatie**: productie meldt v0.1.150, geen waarschuwingen of fouten bij het opstarten.
+- **Open**: in één namespace weigert de modelrouter een prompt (403, inhoudsbeleid); het checkpoint blijft daar staan en het cluster komt elke ronde terug.
