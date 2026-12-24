@@ -1130,3 +1130,9 @@
 - **Aanleiding**: door de grens van 8 tags vielen inhoudelijke tags weg, terwijl tags die op bijna elke herinnering staan weinig zeggen.
 - **Wijziging**: nieuwe herhaalbare vlag `--last <tag>`: die tags vallen als eerste af (na sessie-tags). Letters met accenten worden nu in ASCII geschreven in plaats van een woord te breken.
 - **Verificatie**: unit-test in `internal/hindsight`; op een portie van 50 bleven 23 specifieke tags meer behouden. Geldt alleen voor nieuwe imports.
+
+## 2026-12-24 — Geïmporteerde episodes op tag verhuisd naar een onderliggende namespace
+
+- **Aanleiding**: een onderwerp met veel herinneringen krijgt zo een eigen namespace, in plaats van alleen een tag.
+- **Werkwijze**: back-up, de betreffende episodes soft delete (`forget`), opnieuw geïmporteerd met `hindsight-convert --split <tag>=/namespace`. Er rustten nog geen feiten op.
+- **Verificatie**: 94 verhuisd, precies die 94 verwijderd, geen dubbele; 254 episodes blijven samen. Volgende porties worden op dezelfde manier gesplitst.
