@@ -132,6 +132,12 @@ func (b *Brain) consolidateEpisodesToFacts(ctx context.Context, nsID int64, cp *
 		llmCalls++
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("reason structured: %v", err))
+			// A refused prompt is refused again next time: reported once, then
+			// passed, so the checkpoint does not stop here for good. The episodes
+			// stay; only no fact comes out of this cluster.
+			if reasoner.IsContentRefusal(err) {
+				markDone(cluster)
+			}
 			continue
 		}
 

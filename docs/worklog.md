@@ -1154,3 +1154,9 @@
 - **Wijziging**: override-markering in de namespace-lijst; geen migratie. Uitgerold met een gecontroleerde back-up.
 - **Verificatie**: productie meldt v0.1.150, geen waarschuwingen of fouten bij het opstarten.
 - **Open**: in één namespace weigert de modelrouter een prompt (403, inhoudsbeleid); het checkpoint blijft daar staan en het cluster komt elke ronde terug.
+
+## 2026-12-24 — Geweigerde prompt stopt de consolidatie niet meer
+
+- **Aanleiding**: de modelrouter weigert een prompt op inhoudsbeleid (403); het cluster kwam elke ronde terug en het checkpoint bleef staan.
+- **Wijziging**: bij een weigering op inhoudsbeleid bij het uittrekken van feiten wordt de fout één keer gemeld en telt het cluster als afgehandeld (`reasoner.IsContentRefusal`). Andere 403's, limieten en storingen worden nog steeds opnieuw geprobeerd. De episodes blijven bewaard.
+- **Verificatie**: tests in `internal/reasoner` en `internal/brain`. Nog niet uitgerold.
