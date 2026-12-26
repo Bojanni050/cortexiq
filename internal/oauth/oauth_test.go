@@ -399,6 +399,59 @@ func TestConsentFormCarriesTheWholeRequest(t *testing.T) {
 	}
 }
 
+// TestCIMDAuthMethodChatGPT guards the exact metadata ChatGPT publishes. The
+// plural list includes "none" while the legacy singular preference is
+// "private_key_jwt"; reading only the singular field rejected ChatGPT as an
+// unknown client before the consent page.
+func TestCIMDAuthMethodChatGPT(t *testing.T) {
+	const doc = `{
+		"client_id":"https://chatgpt.com/oauth/client.json",
+		"client_name":"ChatGPT",
+		"redirect_uris":["https://chatgpt.com/connector_platform_oauth_redirect"],
+		"token_endpoint_auth_method":"private_key_jwt",
+		"token_endpoint_auth_methods_supported":["none","private_key_jwt"],
+		"grant_types":["authorization_code","refresh_token"],
+		"response_types":["code"]
+	}`
+	var parsed cimdDocument
+	if err := json.Unmarshal([]byte(doc), &parsed); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	got, err := cimdAuthMethod(parsed)
+	if err != nil {
+		t.Fatalf("cimdAuthMethod() error = %v, want none", err)
+	}
+	if got != cimdAuthMethodNone {
+		t.Fatalf("cimdAuthMethod() = %q, want %q", got, cimdAuthMethodNone)
+	}
+}
+
+func TestCIMDAuthMethod(t *testing.T) {
+	tests := []struct {
+		name    string
+		doc     cimdDocument
+		want    string
+		wantErr bool
+	}{
+		{"plural includes none in any order", cimdDocument{TokenEndpointAuthMethod: "private_key_jwt", TokenEndpointAuthMethodsSupported: []string{"private_key_jwt", "none"}}, "none", false},
+		{"legacy singular none only", cimdDocument{TokenEndpointAuthMethod: "none"}, "none", false},
+		{"neither field defaults to none", cimdDocument{}, "none", false},
+		{"plural without none is refused even when singular is none", cimdDocument{TokenEndpointAuthMethod: "none", TokenEndpointAuthMethodsSupported: []string{"private_key_jwt"}}, "", true},
+		{"legacy singular private_key_jwt without plural is refused", cimdDocument{TokenEndpointAuthMethod: "private_key_jwt"}, "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := cimdAuthMethod(tt.doc)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("cimdAuthMethod() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Fatalf("cimdAuthMethod() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestConsentCSPDoesNotBlockConsentPost(t *testing.T) {
 	rec := httptest.NewRecorder()
 	renderConsent(rec, http.StatusOK, consentData{})

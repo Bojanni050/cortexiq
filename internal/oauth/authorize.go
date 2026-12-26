@@ -226,6 +226,9 @@ func (s *Server) parseAuthorize(ctx context.Context, v url.Values) (authorizeReq
 
 	client, err := s.resolveClient(ctx, clientID)
 	if err != nil {
+		// The consent page can only say "Unknown client"; log why so a failing
+		// metadata fetch or unsupported auth method is diagnosable.
+		s.log.Warn("oauth: authorize client not resolved", "client_id", clientID, "err", err)
 		return authorizeRequest{}, &authorizeFailure{
 			Code:        "invalid_request",
 			Description: "Unknown client. Register the client or check its client_id.",

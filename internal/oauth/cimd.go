@@ -29,14 +29,14 @@ import (
 // reach loopback, link-local or private addresses (SSRF).
 
 const (
-	cimdTTL         = time.Hour
-	cimdMaxBytes    = 64 << 10
-	cimdTimeout     = 5 * time.Second
-	cimdMaxURLLen   = 2048
-	cimdMediaType   = "application/json"
-	cimdAuthMethod  = "none"
-	clientIDPrefix  = "https://"
-	clientNameLimit = 100
+	cimdTTL            = time.Hour
+	cimdMaxBytes       = 64 << 10
+	cimdTimeout        = 5 * time.Second
+	cimdMaxURLLen      = 2048
+	cimdMediaType      = "application/json"
+	cimdAuthMethodNone = "none"
+	clientIDPrefix     = "https://"
+	clientNameLimit    = 100
 )
 
 type cimdDocument struct {
@@ -46,6 +46,10 @@ type cimdDocument struct {
 	GrantTypes              []string `json:"grant_types"`
 	ResponseTypes           []string `json:"response_types"`
 	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
+	// token_endpoint_auth_methods_supported is the MCP SEP-3149 plural form.
+	// ChatGPT sends both: ["none", "private_key_jwt"] alongside the legacy
+	// singular preference "private_key_jwt".
+	TokenEndpointAuthMethodsSupported []string `json:"token_endpoint_auth_methods_supported"`
 }
 
 type cimdEntry struct {
@@ -201,8 +205,9 @@ func (s *Server) fetchCIMD(ctx context.Context, raw string) (Client, error) {
 			return Client{}, fmt.Errorf("client metadata: %w", err)
 		}
 	}
-	if doc.TokenEndpointAuthMethod != "" && doc.TokenEndpointAuthMethod != cimdAuthMethod {
-		return Client{}, fmt.Errorf("client metadata: unsupported token_endpoint_auth_method %q", doc.TokenEndpointAuthMethod)
+	authMethod, err := cimdAuthMethod(doc)
+	if err != nil {
+		return Client{}, err
 	}
 
 	name := strings.TrimSpace(doc.ClientName)
@@ -216,9 +221,32 @@ func (s *Server) fetchCIMD(ctx context.Context, raw string) (Client, error) {
 		ID:           raw,
 		Name:         name,
 		RedirectURIs: doc.RedirectURIs,
-		AuthMethod:   cimdAuthMethod,
+		AuthMethod:   authMethod,
 		Source:       "cimd",
 	}, nil
+}
+
+// cimdAuthMethod picks the token endpoint authentication method for a CIMD
+// client. It follows MCP SEP-3149: the plural list is authoritative when
+// present, and the legacy singular field is only a preference among methods
+// both sides support. ChatGPT advertises ["none", "private_key_jwt"] with
+// singular "private_key_jwt"; this server has no JWKS to verify a signed
+// assertion, so the intersection is "none" and ChatGPT uses that. Reading only
+// the singular field rejected the client before the user ever saw the consent
+// page ("Unknown client").
+func cimdAuthMethod(doc cimdDocument) (string, error) {
+	if len(doc.TokenEndpointAuthMethodsSupported) > 0 {
+		for _, m := range doc.TokenEndpointAuthMethodsSupported {
+			if m == cimdAuthMethodNone {
+				return cimdAuthMethodNone, nil
+			}
+		}
+		return "", fmt.Errorf("client metadata: unsupported token_endpoint_auth_methods_supported %v", doc.TokenEndpointAuthMethodsSupported)
+	}
+	if doc.TokenEndpointAuthMethod != "" && doc.TokenEndpointAuthMethod != cimdAuthMethodNone {
+		return "", fmt.Errorf("client metadata: unsupported token_endpoint_auth_method %q", doc.TokenEndpointAuthMethod)
+	}
+	return cimdAuthMethodNone, nil
 }
 
 // validateCIMDURL enforces the shape of a client id URL.
