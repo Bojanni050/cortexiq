@@ -169,9 +169,9 @@ type Hypothesis struct {
 	ConfirmedFactID  *int64  `db:"confirmed_fact_id" json:"confirmed_fact_id"`
 	RejectionReason  *string `db:"rejection_reason" json:"rejection_reason"`
 	SourceFactIDs    []int64 `db:"source_fact_ids" json:"source_fact_ids"`
-	// SupportedBy is every fact that has ever argued FOR this belief: what it
-	// was created from plus the facts later named as supporting it. Its length
-	// is the proof count.
+	// SupportedBy holds the facts later named as supporting this belief. What it
+	// was built from is SourceFactIDs and does not count. Its length is the
+	// proof count.
 	SupportedBy []int64 `db:"supported_by" json:"supported_by"`
 	// CounterOf points at the hypothesis this one argues against. It is set on
 	// the counter, not on the original, so the original stays a plain belief.

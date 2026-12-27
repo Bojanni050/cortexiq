@@ -1248,3 +1248,10 @@
 - **Wijziging**: het model geeft per oordeel `fact_ids` terug (`internal/reasoner`); alleen genoemde feiten uit de batch tellen, en "supports" zonder genoemd feit wordt genegeerd (wel gelogd in de serverlog). `evidenceFor` filtert op `factRecordedAt` (tijd van de bron-episode). Hypothese-events krijgen `cited_fact_ids`.
 - **Grenzen**: bestaande tellingen en statussen op productie zijn niet hersteld. Of het productiemodel `fact_ids` goed invult is niet getest; vult het niets in, dan komt er geen steun meer bij.
 - **Verificatie**: `go vet ./...` en `go test ./...` met testdatabase (tijdelijke container) groen, twee nieuwe integratietests. Niet uitgerold.
+
+## 2026-12-27 — Bronfeiten tellen niet meer als steun
+
+- **Aanleiding**: een nieuwe hypothese en zijn tegenhypothese begonnen met hun bronfeiten in `supported_by`, zodat de bewijstelling meetelde wat de hypothese had opgeleverd.
+- **Wijziging**: beide inserts laten `supported_by` leeg; dashboard toont dan "nothing yet", en de MCP-prompt legt `support_episodes` 0 uit.
+- **Grenzen**: bestaande rijen zijn niet aangepast. Het dashboard is niet in de browser bekeken.
+- **Verificatie**: `go vet ./...` en `go test ./...` met testdatabase (tijdelijke container). Niet uitgerold.

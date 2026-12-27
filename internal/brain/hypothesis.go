@@ -150,8 +150,8 @@ func (b *Brain) insertHypothesis(ctx context.Context, in hypothesisInput) (*mode
 
 	var h models.Hypothesis
 	err = b.pool.QueryRow(ctx,
-		`INSERT INTO hypotheses (namespace_id, content, confidence, verification_plan, source_fact_ids, supported_by, method)
-		 VALUES ($1, $2, $3, $4, $5, $5, $6)
+		`INSERT INTO hypotheses (namespace_id, content, confidence, verification_plan, source_fact_ids, method)
+		 VALUES ($1, $2, $3, $4, $5, $6)
 		 RETURNING id, namespace_id, content, confidence, status, verification_plan, method,
          confirmed_fact_id, rejection_reason, source_fact_ids, supported_by, tested_at, confirmed_at, rejected_at,
              created_at, updated_at, deleted_at, counter_of`,
@@ -165,9 +165,6 @@ func (b *Brain) insertHypothesis(ctx context.Context, in hypothesisInput) (*mode
 	if err != nil {
 		return nil, fmt.Errorf("create hypothesis: %w", err)
 	}
-	// The belief starts out resting on what it was built from.
-	h.SupportedBy = sourceFactIDs
-
 	detail := map[string]any{"method": h.Method, "source_fact_ids": sourceFactIDs}
 	for k, v := range in.Detail {
 		detail[k] = v
@@ -277,8 +274,8 @@ func (b *Brain) ListHypotheses(ctx context.Context, namespaceSlugs []string, sta
 // query. A fact that no longer exists keeps its id with empty content, so a
 // reader sees that it is gone instead of watching the id disappear.
 //
-// The same rows are the proof count: supported_by is every fact that has ever
-// argued for the belief. Episodes come from fact_sources, because six facts
+// supported_by is the proof count: the facts later named as supporting the
+// belief, without the ones it was built from. Episodes come from fact_sources, because six facts
 // from one conversation are one leg, not six.
 func (b *Brain) attachSourceFacts(ctx context.Context, hyps []models.Hypothesis) error {
 	seen := make(map[int64]struct{})

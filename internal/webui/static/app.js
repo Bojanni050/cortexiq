@@ -1528,7 +1528,7 @@ async function doReflect() {
       <td><span class="badge ${h.status === 'testing' ? 'pending' : 'pending'}">${esc(h.status)}</span></td>
       <td class="wrap" style="min-width:280px">${esc(h.content)}</td>
       <td>${pct(h.confidence)}</td>
-      <td class="muted">${h.support_facts} fact${h.support_facts === 1 ? '' : 's'}${h.support_episodes <= 1 ? ' · <b>single source</b>' : ' · ' + h.support_episodes + ' conversations'}</td>
+      <td class="muted">${!h.support_facts ? 'nothing yet' : `${h.support_facts} fact${h.support_facts === 1 ? '' : 's'}${h.support_episodes <= 1 ? ' · <b>single source</b>' : ' · ' + h.support_episodes + ' conversations'}`}</td>
     </tr>`);
     out.innerHTML = `<div class="card"><h2>Answer</h2>
       <div class="card-body md answer">${md(res.answer)}</div>

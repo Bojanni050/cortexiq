@@ -117,8 +117,27 @@ func TestIntegrationOnlyNamedFactsCountAsSupport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(h.SupportedBy, named) || slices.Contains(h.SupportedBy, other) {
-		t.Fatalf("supported_by = %v, want %d and not %d", h.SupportedBy, named, other)
+	if !slices.Equal(h.SupportedBy, []int64{named}) {
+		t.Fatalf("supported_by = %v, want [%d] and not %d", h.SupportedBy, named, other)
+	}
+}
+
+// What a belief was built from is not support for it.
+func TestIntegrationSourceFactsAreNotSupport(t *testing.T) {
+	e := newEnv(t, nil)
+	fact := e.insertFact(t, "the staging database is rebuilt every friday night", nil)
+	h, err := e.b.CreateHypothesis(e.ctx, e.nsID, "staging is rebuilt weekly", "check the cron log", 0.7, []int64{fact})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := e.b.GetHypothesis(e.ctx, h.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, got := range []*models.Hypothesis{h, stored} {
+		if len(got.SupportedBy) != 0 || !slices.Equal(got.SourceFactIDs, []int64{fact}) {
+			t.Fatalf("supported_by = %v, source_fact_ids = %v, want none and [%d]", got.SupportedBy, got.SourceFactIDs, fact)
+		}
 	}
 }
 

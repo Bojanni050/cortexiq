@@ -63,3 +63,9 @@
 - Findings: Steuntellingen waren opgeblazen doordat de hele batch meetelde en importfeiten van maanden eerder als nieuw bewijs golden.
 - Conclusions: Het model moet zijn bewijs noemen; "nieuw" is wat na de hypothese is gezegd, niet wat erna is opgeslagen.
 - Actions: internal/reasoner/{reasoner.go,openai.go,reasoning_stages.go}, internal/brain/{consolidate_hypothesis.go,hypothesis_lapse.go,integration_test.go,hypothesis_evidence_age_integration_test.go}, internal/models/models.go; validatie zie docs/worklog.md.
+
+## 2026-12-27 (Bronfeiten zijn geen steun)
+
+- Findings: Bronfeiten stonden vanaf het begin in de bewijstelling.
+- Conclusions: Herkomst (source_fact_ids) en steun (supported_by) blijven gescheiden.
+- Actions: internal/brain/{hypothesis.go,counter_hypothesis.go,hypothesis_evidence_age_integration_test.go}, internal/models/models.go, internal/webui/static/app.js, cmd/cli/mcp_prompts.tmpl; validatie zie docs/worklog.md.
