@@ -1255,3 +1255,9 @@
 - **Wijziging**: beide inserts laten `supported_by` leeg; dashboard toont dan "nothing yet", en de MCP-prompt legt `support_episodes` 0 uit.
 - **Grenzen**: bestaande rijen zijn niet aangepast. Het dashboard is niet in de browser bekeken.
 - **Verificatie**: `go vet ./...` en `go test ./...` met testdatabase (tijdelijke container). Niet uitgerold.
+
+## 2026-12-27 — v0.1.157 uitgerold
+
+- **Uitrol**: v0.1.157 (hypothesebewijs: alleen genoemde en latere feiten, geen bronfeiten; `fbffd75`, `d9a928e`), geen migratie, gecontroleerde back-up `cortexiq-20261227T123451Z.dump`, via `cortexiq-deploy`. Versie klopt, geen herstarts, geen fouten in de eerste logs, `healthz`, `readyz` en `/ui/` geven 200.
+- **Niet gezien**: nog geen hypothese-event met `cited_fact_ids` op productie.
+- **Niet hersteld**: bestaande supporttellingen en corroborations.
