@@ -112,7 +112,13 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 		return
 	}
 
-	candidates, triggers := revivalCandidates(lapsed, facts)
+	recorded, err := b.factRecordedTimes(ctx, factIDsOf(facts))
+	if err != nil {
+		errs = append(errs, fmt.Sprintf("fetch fact times for hypotheses: %v", err))
+		return
+	}
+
+	candidates, triggers := revivalCandidates(lapsed, facts, recorded)
 	hypotheses = append(hypotheses, candidates...)
 
 	// With nothing to ask (no belief older than these facts, or only lapsed ones
@@ -120,9 +126,10 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 	type judged struct {
 		*reasoner.HypothesisEvidenceResult
 		facts []models.Fact
+		cited []int64
 	}
 	var results []judged
-	for _, group := range groupByEvidence(hypotheses, facts) {
+	for _, group := range groupByEvidence(hypotheses, facts, recorded) {
 		llmCalls++
 		answers, err := b.reasoner.ReasonHypothesisEvidence(ctx, group.hypotheses, group.facts)
 		if err != nil {
@@ -133,7 +140,14 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 			// A verdict on a belief from another group was reached on facts that
 			// may be older than that belief.
 			if slices.ContainsFunc(group.hypotheses, func(h models.Hypothesis) bool { return h.ID == a.HypothesisID }) {
-				results = append(results, judged{a, group.facts})
+				cited := citedFactIDs(a.FactIDs, group.facts)
+				// Support that names no fact it was shown cannot be counted or
+				// checked, so it moves nothing.
+				if a.Verdict == "supports" && len(cited) == 0 {
+					log.Printf("hypothesis %d: ignoring support that names no fact of the batch", a.HypothesisID)
+					continue
+				}
+				results = append(results, judged{a, group.facts, cited})
 			}
 		}
 	}
@@ -161,7 +175,7 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 
 		switch {
 		case r.Verdict == "supports" && r.Confidence >= b.config.HypothesisAutoConfirmThreshold && hyp.Status == "proposed":
-			if _, statusErr := b.updateHypothesisStatus(ctx, r.HypothesisID, "testing", strPtr(r.Reasoning), verdictDetail(r.HypothesisEvidenceResult, r.facts)); statusErr != nil {
+			if _, statusErr := b.updateHypothesisStatus(ctx, r.HypothesisID, "testing", strPtr(r.Reasoning), verdictDetail(r.HypothesisEvidenceResult, r.facts, r.cited)); statusErr != nil {
 				errs = append(errs, fmt.Sprintf("auto-transition hypothesis %d to testing: %v", r.HypothesisID, statusErr))
 				continue
 			}
@@ -178,12 +192,12 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 				continue
 			} else if settled {
 				log.Printf("hypothesis %d: not corroborating, its counterpart already is", r.HypothesisID)
-				if err := b.recordUnactedEvidence(ctx, hyp, r.HypothesisEvidenceResult, r.facts, map[string]any{"blocked_by_counterpart": true}); err != nil {
+				if err := b.recordUnactedEvidence(ctx, hyp, r.HypothesisEvidenceResult, r.facts, r.cited, map[string]any{"blocked_by_counterpart": true}); err != nil {
 					errs = append(errs, fmt.Sprintf("record evidence for hypothesis %d: %v", r.HypothesisID, err))
 				}
 				continue
 			}
-			if err := b.corroborateHypothesis(ctx, hyp, r.NewConfidence, factIDsOf(r.facts), r.Reasoning, verdictDetail(r.HypothesisEvidenceResult, r.facts)); err != nil {
+			if err := b.corroborateHypothesis(ctx, hyp, r.NewConfidence, r.cited, r.Reasoning, verdictDetail(r.HypothesisEvidenceResult, r.facts, r.cited)); err != nil {
 				errs = append(errs, fmt.Sprintf("corroborate hypothesis %d: %v", r.HypothesisID, err))
 				continue
 			}
@@ -198,7 +212,7 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 					reason = "contradicting evidence detected during consolidation"
 				}
 				confidence := min(hyp.Confidence, max(r.NewConfidence, 0))
-				if err := b.demoteHypothesis(ctx, hyp, confidence, reason, verdictDetail(r.HypothesisEvidenceResult, r.facts)); err != nil {
+				if err := b.demoteHypothesis(ctx, hyp, confidence, reason, verdictDetail(r.HypothesisEvidenceResult, r.facts, r.cited)); err != nil {
 					errs = append(errs, fmt.Sprintf("demote hypothesis %d: %v", r.HypothesisID, err))
 					continue
 				}
@@ -218,7 +232,7 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 		// Not sure enough to reject, but doubt was raised: without a trace the
 		// belief would look like nothing had come in about it at all.
 		case r.Verdict == "contradicts":
-			if err := b.recordUnactedEvidence(ctx, hyp, r.HypothesisEvidenceResult, r.facts, nil); err != nil {
+			if err := b.recordUnactedEvidence(ctx, hyp, r.HypothesisEvidenceResult, r.facts, r.cited, nil); err != nil {
 				errs = append(errs, fmt.Sprintf("record evidence for hypothesis %d: %v", r.HypothesisID, err))
 			}
 
@@ -226,17 +240,16 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 			// Only a supporting batch adds to the proof count. A weakening batch
 			// is evidence too, but counting it as support would make a belief
 			// look better the more it was doubted.
-			detail := verdictDetail(r.HypothesisEvidenceResult, r.facts)
-			factIDs := factIDsOf(r.facts)
+			detail := verdictDetail(r.HypothesisEvidenceResult, r.facts, r.cited)
 			var tag interface{ RowsAffected() int64 }
 			var err error
-			if r.Verdict == "supports" && len(factIDs) > 0 {
+			if r.Verdict == "supports" {
 				tag, err = b.pool.Exec(ctx,
 					`UPDATE hypotheses
 					    SET confidence = $2, updated_at = now(),
 					        supported_by = ARRAY(SELECT DISTINCT unnest(supported_by || $3::bigint[]))
 					  WHERE id = $1 AND status = $4 AND deleted_at IS NULL`,
-					r.HypothesisID, r.NewConfidence, factIDs, hyp.Status,
+					r.HypothesisID, r.NewConfidence, r.cited, hyp.Status,
 				)
 			} else {
 				tag, err = b.pool.Exec(ctx,
@@ -288,12 +301,18 @@ func (b *Brain) consolidateHypothesisEvidence(ctx context.Context, nsID int64, c
 }
 
 // evidenceFor returns the facts that can say anything about a belief: the ones
-// recorded after it. A belief is derived from what was already known, so older
-// facts agree with it by construction.
-func evidenceFor(h models.Hypothesis, facts []models.Fact) []models.Fact {
+// observed after it. A belief is derived from what was already known, so older
+// facts agree with it by construction. recorded holds when each fact's statement
+// was made (factRecordedAt): an imported conversation from months ago is stored
+// today but is not news. A fact missing from it counts from when it was stored.
+func evidenceFor(h models.Hypothesis, facts []models.Fact, recorded map[int64]time.Time) []models.Fact {
 	var out []models.Fact
 	for _, f := range facts {
-		if f.CreatedAt.After(h.CreatedAt) && !slices.Contains(h.SourceFactIDs, f.ID) {
+		at, ok := recorded[f.ID]
+		if !ok {
+			at = f.CreatedAt
+		}
+		if at.After(h.CreatedAt) && !slices.Contains(h.SourceFactIDs, f.ID) {
 			out = append(out, f)
 		}
 	}
@@ -307,11 +326,11 @@ type evidenceGroup struct {
 
 // groupByEvidence puts the beliefs that may be judged on the same facts into one
 // model call, and leaves out the ones no fact in the batch can speak to.
-func groupByEvidence(hypotheses []models.Hypothesis, facts []models.Fact) []evidenceGroup {
+func groupByEvidence(hypotheses []models.Hypothesis, facts []models.Fact, recorded map[int64]time.Time) []evidenceGroup {
 	var groups []evidenceGroup
 	index := make(map[string]int)
 	for _, h := range hypotheses {
-		eligible := evidenceFor(h, facts)
+		eligible := evidenceFor(h, facts, recorded)
 		if len(eligible) == 0 {
 			continue
 		}
@@ -327,17 +346,49 @@ func groupByEvidence(hypotheses []models.Hypothesis, facts []models.Fact) []evid
 	return groups
 }
 
+// factRecordedTimes is factRecordedAt for a set of facts.
+func (b *Brain) factRecordedTimes(ctx context.Context, ids []int64) (map[int64]time.Time, error) {
+	rows, err := b.pool.Query(ctx,
+		`SELECT f.id, `+factRecordedAt("f")+` FROM facts f WHERE f.id = ANY($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make(map[int64]time.Time, len(ids))
+	for rows.Next() {
+		var id int64
+		var at time.Time
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, err
+		}
+		out[id] = at
+	}
+	return out, rows.Err()
+}
+
+// citedFactIDs keeps what the model named out of the facts it was shown.
+func citedFactIDs(named []int64, shown []models.Fact) []int64 {
+	out := []int64{}
+	for _, f := range shown {
+		if slices.Contains(named, f.ID) {
+			out = append(out, f.ID)
+		}
+	}
+	return out
+}
+
 // verdictDetail is what every logged verdict carries, whether it moved the
 // belief or not, so the confidences can be compared across events.
-func verdictDetail(r *reasoner.HypothesisEvidenceResult, facts []models.Fact) map[string]any {
-	return map[string]any{"verdict": r.Verdict, "llm_confidence": r.Confidence, "facts_considered": len(facts), "fact_ids": factIDsOf(facts)}
+func verdictDetail(r *reasoner.HypothesisEvidenceResult, facts []models.Fact, cited []int64) map[string]any {
+	return map[string]any{"verdict": r.Verdict, "llm_confidence": r.Confidence, "facts_considered": len(facts), "fact_ids": factIDsOf(facts), "cited_fact_ids": cited}
 }
 
 // recordUnactedEvidence logs a verdict about a belief that changed neither its
 // status nor its confidence. Neutral verdicts are deliberately not logged:
 // "nothing relevant came in" is what silence in the log has to keep meaning.
-func (b *Brain) recordUnactedEvidence(ctx context.Context, h *models.Hypothesis, r *reasoner.HypothesisEvidenceResult, facts []models.Fact, extra map[string]any) error {
-	detail := verdictDetail(r, facts)
+func (b *Brain) recordUnactedEvidence(ctx context.Context, h *models.Hypothesis, r *reasoner.HypothesisEvidenceResult, facts []models.Fact, cited []int64, extra map[string]any) error {
+	detail := verdictDetail(r, facts, cited)
 	for k, v := range extra {
 		detail[k] = v
 	}

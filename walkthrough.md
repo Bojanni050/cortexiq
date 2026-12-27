@@ -57,3 +57,9 @@
 - Findings: Een ingeplante instructie werd opgeslagen en door recall zonder markering teruggegeven; alleen de injectie bij sessiestart labelde geheugen.
 - Conclusions: Eerst een goedkoop label en een regel; een quarantaine op triggerwoorden is makkelijk te omzeilen en is niet gebouwd.
 - Actions: cmd/cli/{mcp_tools_memory.go,mcp_prompts.tmpl,mcp_memory_notice_test.go}, internal/brain/{reflect.go,reflect_prompt_test.go}; validated (`go test ./...` met testdatabase groen).
+
+## 2026-12-27 (Hypothesebewijs: alleen genoemde, latere feiten)
+
+- Findings: Steuntellingen waren opgeblazen doordat de hele batch meetelde en importfeiten van maanden eerder als nieuw bewijs golden.
+- Conclusions: Het model moet zijn bewijs noemen; "nieuw" is wat na de hypothese is gezegd, niet wat erna is opgeslagen.
+- Actions: internal/reasoner/{reasoner.go,openai.go,reasoning_stages.go}, internal/brain/{consolidate_hypothesis.go,hypothesis_lapse.go,integration_test.go,hypothesis_evidence_age_integration_test.go}, internal/models/models.go; validatie zie docs/worklog.md.

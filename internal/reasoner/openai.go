@@ -274,6 +274,7 @@ type jsonHypothesisEvidence struct {
 	Confidence    float32 `json:"confidence"`
 	Reasoning     string  `json:"reasoning"`
 	NewConfidence float32 `json:"new_confidence"`
+	FactIDs       []int64 `json:"fact_ids"`
 }
 
 // The list stages below are asked for a bare JSON array and are read in every

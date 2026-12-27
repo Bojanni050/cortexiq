@@ -293,10 +293,11 @@ Recent Facts:
 %s
 
 Output ONLY a JSON array of objects:
-[{"hypothesis_id": 1, "verdict": "supports|weakens|contradicts|irrelevant", "confidence": 0.9, "reasoning": "brief explanation", "new_confidence": 0.7}]
+[{"hypothesis_id": 1, "verdict": "supports|weakens|contradicts|irrelevant", "confidence": 0.9, "reasoning": "brief explanation", "new_confidence": 0.7, "fact_ids": [12, 15]}]
 
 Rules:
 - hypothesis_id must be a hypothesis ID from the list above.
+- fact_ids must list the IDs of the facts your verdict rests on, and only those. Never list a fact that says nothing about the hypothesis. A "supports" without fact_ids is discarded.
 - Use "supports" if the fact provides evidence confirming or reinforcing the hypothesis.
 - Use "weakens" if the fact provides evidence against but does not conclusively disprove the hypothesis.
 - Use "contradicts" if the fact conclusively disproves the hypothesis.
@@ -377,6 +378,7 @@ Rules:
 				Confidence:    conf,
 				Reasoning:     je.Reasoning,
 				NewConfidence: newConf,
+				FactIDs:       je.FactIDs,
 			})
 		}
 

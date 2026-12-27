@@ -1241,3 +1241,10 @@
 
 - **Uitrol**: v0.1.156 (geheugen gelabeld als gegevens, `0ea1d6a`), geen migratie, gecontroleerde back-up `cortexiq-20261227T060043Z.dump`. Versie klopt, geen herstarts, geen fouten in de eerste logs, `healthz`, `readyz` en `/ui/` geven 200.
 - **Op productie gezien**: een MCP `recall` geeft het labelblok terug. `reflect` en de nieuwe serverinstructies zijn daar niet apart bekeken.
+
+## 2026-12-27 — Hypothesebewijs telde de hele batch en oude importfeiten mee
+
+- **Aanleiding**: na de Hindsight-import hadden hypothesen honderden ondersteunende feiten en confidence 1.0. Bij "supports" ging de hele aangeboden batch (max 30) in `supported_by`, en `evidenceFor` filterde op opslagtijd, zodat later geconsolideerde oude feiten als nieuw bewijs telden.
+- **Wijziging**: het model geeft per oordeel `fact_ids` terug (`internal/reasoner`); alleen genoemde feiten uit de batch tellen, en "supports" zonder genoemd feit wordt genegeerd (wel gelogd in de serverlog). `evidenceFor` filtert op `factRecordedAt` (tijd van de bron-episode). Hypothese-events krijgen `cited_fact_ids`.
+- **Grenzen**: bestaande tellingen en statussen op productie zijn niet hersteld. Of het productiemodel `fact_ids` goed invult is niet getest; vult het niets in, dan komt er geen steun meer bij.
+- **Verificatie**: `go vet ./...` en `go test ./...` met testdatabase (tijdelijke container) groen, twee nieuwe integratietests. Niet uitgerold.

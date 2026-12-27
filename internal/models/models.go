@@ -170,7 +170,7 @@ type Hypothesis struct {
 	RejectionReason  *string `db:"rejection_reason" json:"rejection_reason"`
 	SourceFactIDs    []int64 `db:"source_fact_ids" json:"source_fact_ids"`
 	// SupportedBy is every fact that has ever argued FOR this belief: what it
-	// was created from plus each batch that came back supporting it. Its length
+	// was created from plus the facts later named as supporting it. Its length
 	// is the proof count.
 	SupportedBy []int64 `db:"supported_by" json:"supported_by"`
 	// CounterOf points at the hypothesis this one argues against. It is set on

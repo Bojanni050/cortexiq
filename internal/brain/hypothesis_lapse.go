@@ -208,7 +208,7 @@ func (b *Brain) moveHypothesis(ctx context.Context, id, nsID int64, from, to, ev
 // revivalCandidates picks the lapsed beliefs the new facts seem to be about,
 // and says per belief which facts made it a candidate. Word overlap is crude and misses evidence phrased differently; it is the
 // price of not spending a model call on every belief that was set aside.
-func revivalCandidates(lapsed []models.Hypothesis, facts []models.Fact) ([]models.Hypothesis, map[int64][]int64) {
+func revivalCandidates(lapsed []models.Hypothesis, facts []models.Fact, recorded map[int64]time.Time) ([]models.Hypothesis, map[int64][]int64) {
 	if len(lapsed) == 0 {
 		return nil, nil
 	}
@@ -221,7 +221,7 @@ func revivalCandidates(lapsed []models.Hypothesis, facts []models.Fact) ([]model
 	for _, h := range lapsed {
 		terms := matchTerms(h.Content)
 		for i, ft := range factTerms {
-			if len(evidenceFor(h, facts[i:i+1])) == 0 {
+			if len(evidenceFor(h, facts[i:i+1], recorded)) == 0 {
 				continue
 			}
 			shared := 0

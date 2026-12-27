@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Bojanni050/cortexiq/internal/models"
 	"github.com/Bojanni050/cortexiq/internal/reasoner"
@@ -87,6 +88,65 @@ func TestIntegrationEvidenceCursorPassesHistoryWithoutHypotheses(t *testing.T) {
 	e.judge(t, &models.ConsolidationProgress{})
 	if seen := e.r.evidenceSeen[id]; !slices.Equal(seen, []int64{later}) {
 		t.Fatalf("judged against %v from a cursor at zero, want [%d] in the first run", seen, later)
+	}
+}
+
+// A batch is what the model was shown, not what spoke for the belief.
+func TestIntegrationOnlyNamedFactsCountAsSupport(t *testing.T) {
+	e := newEnv(t, nil)
+	id := e.hypothesis(t, "the staging database rebuild happens every friday")
+	named := e.insertFact(t, "the staging database was rebuilt this friday", nil)
+	other := e.insertFact(t, "monday's deploy took twenty minutes", nil)
+
+	// Support naming nothing, or only a fact that was never shown, moves nothing.
+	for _, ids := range [][]int64{{}, {other + 1000000}} {
+		e.r.evidence = []*reasoner.HypothesisEvidenceResult{
+			{HypothesisID: id, Verdict: "supports", Confidence: 0.99, NewConfidence: 0.99, FactIDs: ids},
+		}
+		e.judge(t, &models.ConsolidationProgress{})
+		if got := e.status(t, id); got != "proposed" {
+			t.Fatalf("status = %s after support naming %v, want proposed", got, ids)
+		}
+	}
+
+	e.r.evidence = []*reasoner.HypothesisEvidenceResult{
+		{HypothesisID: id, Verdict: "supports", Confidence: 0.5, NewConfidence: 0.8, FactIDs: []int64{named}},
+	}
+	e.judge(t, &models.ConsolidationProgress{})
+	h, err := e.b.GetHypothesis(e.ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(h.SupportedBy, named) || slices.Contains(h.SupportedBy, other) {
+		t.Fatalf("supported_by = %v, want %d and not %d", h.SupportedBy, named, other)
+	}
+}
+
+// An old conversation consolidated today is stored after the belief, but what it
+// says was said before it.
+func TestIntegrationImportedHistoryIsNotEvidence(t *testing.T) {
+	e := newEnv(t, nil)
+	id := e.hypothesis(t, "the staging database rebuild happens every friday")
+
+	sourced := func(content string, occurred time.Time) int64 {
+		ep := e.rememberEpisode(t, content)
+		fact := e.insertFact(t, content, nil)
+		if _, err := e.b.pool.Exec(e.ctx,
+			`UPDATE episodes SET occurred_at = $2 WHERE id = $1`, ep, occurred); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.b.pool.Exec(e.ctx,
+			`INSERT INTO fact_sources (fact_id, episode_id) VALUES ($1, $2)`, fact, ep); err != nil {
+			t.Fatal(err)
+		}
+		return fact
+	}
+	sourced("the staging database was rebuilt on a friday in april", time.Now().AddDate(0, -8, 0))
+	fresh := sourced("the staging database was rebuilt again this friday", time.Now().Add(time.Minute))
+
+	e.judge(t, &models.ConsolidationProgress{})
+	if seen := e.r.evidenceSeen[id]; !slices.Equal(seen, []int64{fresh}) {
+		t.Fatalf("judged against %v, want only [%d]", seen, fresh)
 	}
 }
 

@@ -90,6 +90,8 @@ type HypothesisEvidenceResult struct {
 	Confidence    float32
 	Reasoning     string
 	NewConfidence float32
+	// FactIDs names the facts of the batch the verdict rests on.
+	FactIDs []int64
 }
 
 // CounterHypothesis is the opposing belief a critic model formulates for an

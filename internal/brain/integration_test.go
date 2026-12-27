@@ -175,7 +175,17 @@ func (r *fakeReasoner) ReasonHypothesisEvidence(_ context.Context, hyps []models
 			r.evidenceSeen[h.ID] = append(r.evidenceSeen[h.ID], f.ID)
 		}
 	}
-	return r.evidence, nil
+	// A canned verdict that names no facts stands for one that rests on all of
+	// them; an empty, non-nil list stays empty.
+	out := make([]*reasoner.HypothesisEvidenceResult, len(r.evidence))
+	for i, a := range r.evidence {
+		c := *a
+		if c.FactIDs == nil {
+			c.FactIDs = factIDsOf(facts)
+		}
+		out[i] = &c
+	}
+	return out, nil
 }
 
 // The fake refuses to produce a counter: these tests are about storage and
