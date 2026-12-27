@@ -1223,3 +1223,9 @@
 - **Wijziging**: `internal/brain/dedup_guard.go` (`mergeWouldLose`): niet automatisch samenvoegen als het nieuwe feit een getal bevat dat het oude mist, of als maar een van beide een ontkenning (NL/EN) bevat. Het feit wordt apart opgeslagen. `DedupeFacts` controleert in beide richtingen en ook via ketens. De LLM-review onder de drempel is ongewijzigd.
 - **Grenzen**: verschillen in alleen woorden ("enabled"/"disabled") worden niet gezien. Een datum in woorden tegenover ISO kan een extra duplicaat geven. Al verloren waarden zijn niet hersteld.
 - **Verificatie**: `go vet ./...` en `go test ./...` met testdatabase groen. Niet uitgerold.
+
+## 2026-12-27 — v0.1.155 uitgerold
+
+- **Uitrol**: v0.1.155 (dedup verliest geen getallen en ontkenningen meer, `05fa1ed`), geen migratie, gecontroleerde back-up `cortexiq-20261227T045035Z.dump`. Versie klopt, geen herstarts, geen fouten in de eerste logs, `healthz`, `readyz` en `/ui/` geven 200.
+- **Correctie op de dedup-notitie**: productie staat op `CORTEXIQ_CONSOLIDATION_DEDUP_THRESHOLD=0.98` en review vanaf `0.85`, niet op de standaard 0.85. Blind samenvoegen kon daar dus alleen vanaf 0.98; de gemeten varianten (0.92 tot 0.97) gingen naar de LLM-review. De schade op productie is daarmee veel kleiner dan eerst gedacht (niet geteld; overrides per namespace niet bekeken).
+- **Niet gezien**: het nieuwe gedrag is nog niet op productie waargenomen.
