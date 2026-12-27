@@ -1268,3 +1268,9 @@
 - **Actie** (na akkoord, in één transactie per database, eerst met rollback geproefd): `supported_by` geleegd en confidence terug naar de beginwaarde voor alle niet-bevestigde hypothesen; in de hoofddatabase 4 (438, 298, 367, 476) naar proposed en 39 afwijzingen heropend als proposed, elk met een logregel van actor `reset-v0.1.157`. Lapsed, 12 afwijzingen, de memoryspace-statussen en de 2 bevestigde hypothesen zijn niet van status veranderd.
 - **Back-up vooraf**: `cortexiq-20261227T123950Z.dump` plus beide memoryspaces.
 - **Niet hersteld**: datering, aliassen, duplicaten, patronen en tegenstrijdigheden.
+
+## 2026-12-27 — Bojan samengevoegd met Bo op productie
+
+- **Actie** (na akkoord, hoofddatabase, één transactie): entiteit `bojan`/`bo` naar `Bo` op 596 feiten en in de relaties (1030 from, 207 to); 12 zelfverwijzingen en 7 dubbele relaties zacht verwijderd. Back-up vooraf `cortexiq-20261227T125839Z.dump`.
+- **Niet aangepast**: feitteksten, samengestelde namen (`Bojan van der Heide`, `bojan ui`, `Bo (gebruiker)`), de memoryspaces.
+- **Open**: er is geen aliasregel bij het wegschrijven, dus nieuwe feiten kunnen weer onder `Bojan` binnenkomen.

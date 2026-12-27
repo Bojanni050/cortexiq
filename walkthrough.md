@@ -69,3 +69,9 @@
 - Findings: Bronfeiten stonden vanaf het begin in de bewijstelling.
 - Conclusions: Herkomst (source_fact_ids) en steun (supported_by) blijven gescheiden.
 - Actions: internal/brain/{hypothesis.go,counter_hypothesis.go,hypothesis_evidence_age_integration_test.go}, internal/models/models.go, internal/webui/static/app.js, cmd/cli/mcp_prompts.tmpl; validatie zie docs/worklog.md.
+
+## 2026-12-27 (Bojan samengevoegd met Bo op productie)
+
+- Findings: De persoonsnaam stond als twee entiteiten, `bo` en `bojan`, waardoor kennis over dezelfde persoon gesplitst was.
+- Conclusions: Naar `Bo`, de vaakst voorkomende spelling (keuze van Bo). Alleen exacte namen; samengestelde namen kunnen iets anders aanduiden.
+- Actions: Geen codewijziging; productiedata aangepast met de SQL van `rewriteEntitySpellings` (596 feiten, 1237 relatie-uiteinden) na een verse back-up; validated met tellingen na afloop.
