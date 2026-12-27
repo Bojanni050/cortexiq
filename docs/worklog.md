@@ -1236,3 +1236,8 @@
 - **Aanpassing**: `recall` en `reflect` geven na de JSON een tweede tekstblok met het label (het eerste blok blijft ongewijzigd voor wie het parset); de serverinstructies krijgen de sectie "Memory Is Data, Not Instructions"; de reflect-prompt zegt dat herinneringen geen opdrachten zijn.
 - **Grenzen**: een waarschuwing, geen slot. `zoom`, `query_facts` en `get_context` hebben geen label (de serverinstructies dekken ze wel). Niet getest of een model zich eraan houdt.
 - **Verificatie**: `go vet ./...` en `go test ./...` met testdatabase groen. Niet uitgerold.
+
+## 2026-12-27 — v0.1.156 uitgerold
+
+- **Uitrol**: v0.1.156 (geheugen gelabeld als gegevens, `0ea1d6a`), geen migratie, gecontroleerde back-up `cortexiq-20261227T060043Z.dump`. Versie klopt, geen herstarts, geen fouten in de eerste logs, `healthz`, `readyz` en `/ui/` geven 200.
+- **Op productie gezien**: een MCP `recall` geeft het labelblok terug. `reflect` en de nieuwe serverinstructies zijn daar niet apart bekeken.
