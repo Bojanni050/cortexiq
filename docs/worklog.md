@@ -1261,3 +1261,10 @@
 - **Uitrol**: v0.1.157 (hypothesebewijs: alleen genoemde en latere feiten, geen bronfeiten; `fbffd75`, `d9a928e`), geen migratie, gecontroleerde back-up `cortexiq-20261227T123451Z.dump`, via `cortexiq-deploy`. Versie klopt, geen herstarts, geen fouten in de eerste logs, `healthz`, `readyz` en `/ui/` geven 200.
 - **Niet gezien**: nog geen hypothese-event met `cited_fact_ids` op productie.
 - **Niet hersteld**: bestaande supporttellingen en corroborations.
+
+## 2026-12-27 — Oude hypothesebeoordelingen op productie gereset
+
+- **Aanleiding**: supporttellingen, confidence en statussen van vóór v0.1.157 rustten op hele batches en oude importfeiten; 39 van de 51 afwijzingen vielen zonder dat er een later feit bestond.
+- **Actie** (na akkoord, in één transactie per database, eerst met rollback geproefd): `supported_by` geleegd en confidence terug naar de beginwaarde voor alle niet-bevestigde hypothesen; in de hoofddatabase 4 (438, 298, 367, 476) naar proposed en 39 afwijzingen heropend als proposed, elk met een logregel van actor `reset-v0.1.157`. Lapsed, 12 afwijzingen, de memoryspace-statussen en de 2 bevestigde hypothesen zijn niet van status veranderd.
+- **Back-up vooraf**: `cortexiq-20261227T123950Z.dump` plus beide memoryspaces.
+- **Niet hersteld**: datering, aliassen, duplicaten, patronen en tegenstrijdigheden.
