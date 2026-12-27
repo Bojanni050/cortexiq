@@ -45,3 +45,9 @@
 - Findings: De categoriestandaard van 18 december was te generiek en gaf weinig overzicht.
 - Conclusions: Bo koos uit drie rondes het metro-tegelontwerp (kleurvlakken en typografie als interface), met totalen op het overzicht; de vertrouwde drie kolommen blijven eronder.
 - Actions: internal/webui/static/{app.css,app.js,index.html}, internal/webui/{account,admin,login,spaces}.go, PRODUCT.md, DESIGN.md, surface brief; validated.
+
+## 2026-12-27 (Dedup: gewijzigde waarden niet meer samenvoegen)
+
+- Findings: Feiten met een gewijzigd getal of een ontkenning werden boven de dedup-drempel blind samengevoegd; de nieuwe inhoud verdween uit de feiten.
+- Conclusions: Deterministische controle zonder extra LLM-kosten; een zichtbaar duplicaat is beter dan een stil verloren waarde.
+- Actions: internal/brain/dedup_guard.go (+test), internal/brain/dedup.go; validated (`go test ./...` met testdatabase groen).

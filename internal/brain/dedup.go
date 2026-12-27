@@ -43,6 +43,9 @@ type nearestFact struct {
 	// Dormant is true for a fact that was ended only because it went unused. It
 	// is a candidate like an active one: seeing it again is the same fact.
 	Dormant bool
+	// Lossy is true when folding the new fact into this one would drop a number
+	// or a negation (see mergeWouldLose).
+	Lossy bool
 }
 
 // defaultDedupCandidates bounds how many nearest facts one new fact is weighed
@@ -129,6 +132,9 @@ func (b *Brain) findDuplicateWithConfig(ctx context.Context, nsID int64, vec []f
 	if len(candidates) == 0 {
 		return out, nil
 	}
+	for i := range candidates {
+		candidates[i].Lossy = mergeWouldLose(candidates[i].Content, summary)
+	}
 	out.Candidates = len(candidates)
 	out.BestScore = candidates[0].Score
 
@@ -151,7 +157,8 @@ func (b *Brain) findDuplicateWithConfig(ctx context.Context, nsID int64, vec []f
 }
 
 // pickDedupTarget walks candidates in descending score order and returns the
-// first one that counts as the same fact: at or above high without asking, or
+// first one that counts as the same fact: at or above high without asking (unless
+// that would lose a number or a negation), or
 // accepted by review inside the borderline band. The walk stops at the first
 // candidate below that band, since none after it can score higher. review is
 // only called for borderline candidates, so the number of LLM calls stays
@@ -160,6 +167,11 @@ func pickDedupTarget(candidates []nearestFact, high, review float32, ask func(ne
 	for _, c := range candidates {
 		switch decideDedup(c.Score, high, review) {
 		case dedupDuplicate:
+			if c.Lossy {
+				// Stored as its own fact, so that contradiction detection sees
+				// it. A later candidate may still hold the same values.
+				continue
+			}
 			return c.ID, true, llmCalls, nil
 		case dedupReview:
 			llmCalls++
@@ -314,7 +326,10 @@ func (b *Brain) DedupeFacts(ctx context.Context, opts DedupeOptions) (DedupeResu
 	for _, p := range pairs {
 		contents[p.a], contents[p.b] = p.ca, p.cb
 		if p.sim >= opts.Threshold {
-			uf.union(p.a, p.b)
+			// Either fact may be the one that is dropped, so check both ways.
+			if !mergeWouldLose(p.ca, p.cb) && !mergeWouldLose(p.cb, p.ca) {
+				unionLossless(uf, contents, p.a, p.b)
+			}
 			continue
 		}
 		// Borderline pair: only the LLM can say whether it is a rewording.
@@ -328,7 +343,7 @@ func (b *Brain) DedupeFacts(ctx context.Context, opts DedupeOptions) (DedupeResu
 			continue
 		}
 		if same {
-			uf.union(p.a, p.b)
+			unionLossless(uf, contents, p.a, p.b)
 		}
 	}
 
@@ -484,6 +499,36 @@ func (u *unionFind) union(a, b int64) {
 	if ra != rb {
 		u.parent[rb] = ra
 	}
+}
+
+// unionLossless joins the groups of a and b, a pair already accepted as the same
+// fact. Groups grow transitively, so two facts that must not be merged could meet
+// through a third one without a number; such a join is refused.
+func unionLossless(u *unionFind, contents map[int64]string, a, b int64) {
+	ra, rb := u.find(a), u.find(b)
+	if ra == rb {
+		return
+	}
+	var left, right []int64
+	for id := range u.parent {
+		switch u.find(id) {
+		case ra:
+			left = append(left, id)
+		case rb:
+			right = append(right, id)
+		}
+	}
+	for _, l := range left {
+		for _, r := range right {
+			if l == a && r == b {
+				continue
+			}
+			if mergeWouldLose(contents[l], contents[r]) || mergeWouldLose(contents[r], contents[l]) {
+				return
+			}
+		}
+	}
+	u.union(a, b)
 }
 
 // groups returns the sets with more than one member, each sorted ascending.

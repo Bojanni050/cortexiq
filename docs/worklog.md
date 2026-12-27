@@ -1216,3 +1216,10 @@
 - **Wijziging**: `cimdAuthMethod` in `internal/oauth/cimd.go` volgt nu MCP SEP-3149: de plural lijst is leidend wanneer aanwezig en de keuze is de doorsnede met wat de server ondersteunt (`none`, want er is geen JWKS voor `private_key_jwt`); alleen zonder plural valt het terug op het singular veld. `authorize.go` logt nu een waarschuwing met de onderliggende fout bij een niet-opgeloste client. Tests in `internal/oauth/oauth_test.go` met het echte ChatGPT-document en de randgevallen.
 - **Verificatie**: `go test ./internal/oauth/ ./cmd/...` groen; vanaf de VPS geeft `https://chatgpt.com/oauth/client.json` direct 200 zonder redirect.
 - **Uitrol**: v0.1.154 (release-workflow groen), gecontroleerde back-up `/opt/cortexiq/backups/cortexiq-20261226T235732Z.dump`, app en dashboard draaien. Productie geeft op `/oauth/authorize` met het echte ChatGPT-document nu de consentpagina "Connect ChatGPT" (HTTP 200) in plaats van "Unknown client".
+
+## 2026-12-27 — Dedup voegde gewijzigde waarden en ontkenningen samen
+
+- **Aanleiding**: een nieuw feit met cosine >= de dedup-drempel (standaard 0.85) werd zonder controle in het oude gevouwen; alleen de tekst van het oude bleef over en `DetectContradictions` draaide niet. Bevestigd met een integratietest (getal gewijzigd, "not" toegevoegd) en met de productie-embedder (zulke varianten scoren 0.92 tot 0.97).
+- **Wijziging**: `internal/brain/dedup_guard.go` (`mergeWouldLose`): niet automatisch samenvoegen als het nieuwe feit een getal bevat dat het oude mist, of als maar een van beide een ontkenning (NL/EN) bevat. Het feit wordt apart opgeslagen. `DedupeFacts` controleert in beide richtingen en ook via ketens. De LLM-review onder de drempel is ongewijzigd.
+- **Grenzen**: verschillen in alleen woorden ("enabled"/"disabled") worden niet gezien. Een datum in woorden tegenover ISO kan een extra duplicaat geven. Al verloren waarden zijn niet hersteld.
+- **Verificatie**: `go vet ./...` en `go test ./...` met testdatabase groen. Niet uitgerold.
