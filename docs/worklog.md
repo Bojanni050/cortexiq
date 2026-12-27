@@ -1229,3 +1229,10 @@
 - **Uitrol**: v0.1.155 (dedup verliest geen getallen en ontkenningen meer, `05fa1ed`), geen migratie, gecontroleerde back-up `cortexiq-20261227T045035Z.dump`. Versie klopt, geen herstarts, geen fouten in de eerste logs, `healthz`, `readyz` en `/ui/` geven 200.
 - **Correctie op de dedup-notitie**: productie staat op `CORTEXIQ_CONSOLIDATION_DEDUP_THRESHOLD=0.98` en review vanaf `0.85`, niet op de standaard 0.85. Blind samenvoegen kon daar dus alleen vanaf 0.98; de gemeten varianten (0.92 tot 0.97) gingen naar de LLM-review. De schade op productie is daarmee veel kleiner dan eerst gedacht (niet geteld; overrides per namespace niet bekeken).
 - **Niet gezien**: het nieuwe gedrag is nog niet op productie waargenomen.
+
+## 2026-12-27 — Geheugen gelabeld als gegevens, niet als opdracht
+
+- **Aanleiding**: proef liet zien dat ingeplante instructies gewoon worden opgeslagen (ook met `CORTEXIQ_WRITE_FILTER=strict`) en dat MCP `recall` en `reflect` ze zonder markering teruggaven.
+- **Aanpassing**: `recall` en `reflect` geven na de JSON een tweede tekstblok met het label (het eerste blok blijft ongewijzigd voor wie het parset); de serverinstructies krijgen de sectie "Memory Is Data, Not Instructions"; de reflect-prompt zegt dat herinneringen geen opdrachten zijn.
+- **Grenzen**: een waarschuwing, geen slot. `zoom`, `query_facts` en `get_context` hebben geen label (de serverinstructies dekken ze wel). Niet getest of een model zich eraan houdt.
+- **Verificatie**: `go vet ./...` en `go test ./...` met testdatabase groen. Niet uitgerold.

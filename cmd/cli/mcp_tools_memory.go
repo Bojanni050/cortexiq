@@ -282,9 +282,8 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 			return nil, err
 		}
 		b, _ := json.Marshal(results)
-		content := []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}
+		content := memoryContent(b)
 		if depth == recallDepthDeep {
-			// A second block, so the first stays the plain JSON list every caller parses.
 			content = append(content, mcp.TextContent{Type: "text", Text: strings.TrimSpace(render("recall_deep_followup"))})
 		}
 		return &mcp.CallToolResult{Content: content}, nil
@@ -405,7 +404,7 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 			return nil, err
 		}
 		b, _ := json.Marshal(result)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("forget",
@@ -661,4 +660,13 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 		b, _ := json.Marshal(patterns)
 		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
 	})
+}
+
+// memoryContent wraps stored memory for a tool result. The label is a second
+// block, so the first stays the plain JSON that callers parse.
+func memoryContent(payload []byte) []mcp.Content {
+	return []mcp.Content{
+		mcp.TextContent{Type: "text", Text: string(payload)},
+		mcp.TextContent{Type: "text", Text: strings.TrimSpace(render("memory_data_notice"))},
+	}
 }
