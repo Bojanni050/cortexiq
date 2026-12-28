@@ -534,9 +534,9 @@ Output ONLY this exact JSON structure:
 {"classification": "replacement|contradiction|compatible", "confidence": 0.0, "explanation": "string"}
 
 Rules, read the sentences and dates and not only the values:
-- "compatible": nothing has to be corrected. Use it when both say the same thing in other words; when they are about different changes, events, releases, runs or objects (a project has many commits, so one commit hash does not replace another); when each records something that happened or was measured at its own moment and stays true as history; or when both can simply hold at once.
-- "replacement": both describe the current state of the same thing (a status, a list of open items, a version in use, a setting, an address) and the newer one is what holds now. The older statement is out of date.
-- "contradiction": they cannot both be true and the dates do not settle which one is right. A person has to decide. This is rare.
+- "compatible": nothing has to be corrected. Use it when both say the same thing in other words; when they are about different changes, events, releases, runs or objects (a project has many commits, so one commit hash does not replace another); when each records something that happened or was measured at its own moment and stays true as history; when they are variants or successive drafts of a work and nothing shows which one came last; or when both can simply hold at once.
+- "replacement": both describe the current state of the same thing (a status, a list of open items, a version in use, a setting, an address) and the newer one is what holds now. The older statement is out of date. This includes a deliberate change to something still being worked on, such as a new tempo, key, style or design of a song or draft: be confident about it when the newer sentence says the value was changed or is new.
+- "contradiction": they cannot both be true and the dates do not settle which one is right. A person has to decide. This is rare. Someone changing their mind or revising their own work is never a contradiction.
 - confidence must be between 0.0 and 1.0.
 - explanation must be a brief sentence justifying the classification.`, entity, property, day(older.RecordedAt), older.Value, older.Content, day(newer.RecordedAt), newer.Value, newer.Content)
 

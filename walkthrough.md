@@ -75,3 +75,9 @@
 - Findings: De persoonsnaam stond als twee entiteiten, `bo` en `bojan`, waardoor kennis over dezelfde persoon gesplitst was.
 - Conclusions: Naar `Bo`, de vaakst voorkomende spelling (keuze van Bo). Alleen exacte namen; samengestelde namen kunnen iets anders aanduiden.
 - Actions: Geen codewijziging; productiedata aangepast met de SQL van `rewriteEntitySpellings` (596 feiten, 1237 relatie-uiteinden) na een verse back-up; validated met tellingen na afloop.
+
+## 2026-12-28 (Tempowijziging is geen tegenspraak)
+
+- Findings: Een aangepast tempo van een nummer werd als tegenspraak aan de gebruiker voorgelegd.
+- Conclusions: De promptregel dekte alleen instellingen en statussen; revisies van eigen werk staan er nu expliciet in, en zonder herkenbare volgorde blijven beide varianten staan. Drempels ongewijzigd.
+- Actions: internal/reasoner/extract.go (ReasonContradiction-prompt), docs/worklog.md; validated met go build en go test, niet op het echte model.

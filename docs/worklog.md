@@ -1274,3 +1274,9 @@
 - **Actie** (na akkoord, hoofddatabase, één transactie): entiteit `bojan`/`bo` naar `Bo` op 596 feiten en in de relaties (1030 from, 207 to); 12 zelfverwijzingen en 7 dubbele relaties zacht verwijderd. Back-up vooraf `cortexiq-20261227T125839Z.dump`.
 - **Niet aangepast**: feitteksten, samengestelde namen (`Bojan van der Heide`, `bojan ui`, `Bo (gebruiker)`), de memoryspaces.
 - **Open**: er is geen aliasregel bij het wegschrijven, dus nieuwe feiten kunnen weer onder `Bojan` binnenkomen.
+
+## 2026-12-28 — Gewijzigde instellingen van een werk zijn geen tegenspraak
+
+- **Aanleiding**: tempowijzigingen bij twee nummers (150/128 BPM en 66/60 BPM, uit de Hindsight-import) stonden als open tegenspraak.
+- **Actie**: de prompt van `ReasonContradiction` noemt een bewuste wijziging aan een werk in uitvoering nu een vervanging, nooit een tegenspraak; varianten zonder herkenbare volgorde zijn "compatible". `go build` en de tests van `internal/reasoner` en `internal/brain` slagen.
+- **Niet gedaan**: niet op het productiemodel gemeten, niet uitgerold; de open meldingen zijn niet afgesloten.
