@@ -1280,3 +1280,9 @@
 - **Aanleiding**: tempowijzigingen bij twee nummers (150/128 BPM en 66/60 BPM, uit de Hindsight-import) stonden als open tegenspraak.
 - **Actie**: de prompt van `ReasonContradiction` noemt een bewuste wijziging aan een werk in uitvoering nu een vervanging, nooit een tegenspraak; varianten zonder herkenbare volgorde zijn "compatible". `go build` en de tests van `internal/reasoner` en `internal/brain` slagen.
 - **Niet gedaan**: niet op het productiemodel gemeten, niet uitgerold; de open meldingen zijn niet afgesloten.
+
+## 2026-12-28 — Release v0.1.158 uitgerold
+
+- **Uitrol** (na akkoord): v0.1.158 (`9f12d46`), geen migratie, gecontroleerde back-up `cortexiq-20261228T002353Z.dump`, via `cortexiq-deploy`. Versie klopt, app en dashboard draaien, geen fouten of waarschuwingen in de eerste logs.
+- **Data** (op verzoek): tegenspraken 155 t/m 159 als geen conflict afgesloten; feiten niet gewijzigd.
+- **Niet gezien**: nog geen nieuwe revisie door de aangepaste regel op productie beoordeeld.
