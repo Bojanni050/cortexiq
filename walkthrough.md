@@ -87,3 +87,9 @@
 - Findings: Een samenvoeging van entiteiten hield niet, omdat nieuwe feiten en relaties de oude naam weer gebruikten.
 - Conclusions: De regel hoort op het schrijfpad, en een menselijke samenvoeging of hernoeming moet hem vanzelf vastleggen.
 - Actions: internal/db/migrations/00076_entity_aliases.sql, internal/brain/{entity_alias.go,entity_alias_integration_test.go,fact_insert.go,consolidate_graph.go,entity_merge.go,entity_rename.go}, cmd/cli/{alias.go,main.go}; validated (`go test ./...` met testdatabase groen).
+
+## 2026-12-29 (Fact fidelity: huidige reasoner Haiku 5.5)
+
+- Findings: de reasoner die nu in productie staat (`anthropic/claude-haiku-5-5`) was niet gemeten. `TestFactFidelity` op dezelfde 21 episodes als op 18 november: 150 van 171 cijfertokens behouden, 101 facts, 2 verwerpingen door de poort; in episode 558 ontbreekt een conclusie.
+- Conclusions: tweede na Opus 5.5 (159) en boven DeepSeek-V4-Flash (141), met het voorbehoud van een run per model en gewijzigde code sinds november. Geen reden om van model te wisselen op basis van deze meting; kosten niet gemeten.
+- Actions: `eval/fidelity-2026-12-29/` (rapport en ruwe uitvoer), `docs/worklog.md`; geen codewijziging. De test draaide op de server omdat de sleutel alleen daar staat; validated: run `PASS`.

@@ -1308,3 +1308,11 @@
 - **Gebruik** (157 Claude Code-transcripts sinds 7 december): 21 van 178 `recall`-aanroepen gaven iets uit `/archief`; bij hooguit 1 of 2 voegde de letterlijke tekst iets toe. Dit is een inschatting met de hand op de kandidaten van een woordvergelijking.
 - **Niet gemeten**: de injectie bij sessiestart, het teruglezen van sessies, en het gebruik door OpenCode, Vibe en Hermes.
 - **Besluit** (Bo, 29 december): de hook blijft aan; de proef is afgerond.
+
+## 2026-12-29 — Feitgetrouwheid van de huidige reasoner gemeten (Haiku 5.5)
+
+- **Run**: `TestFactFidelity` op strato-vps met `anthropic/claude-haiku-5-5` via Hopscotch, max_tokens 8192, dezelfde 21 episodes als op 18 november, een run. Rapporten in `eval/fidelity-2026-12-29/`. Tijdelijke map op de server verwijderd; database en containers niet aangeraakt.
+- **Uitslag**: 150 van 171 cijfertokens behouden (arm B zonder poort: 152), 101 facts, poort verwerpt 2. De 7 "verzonnen" cijfers zijn alle komma-naar-punt bij vertaling.
+- **Vergelijking** (18 november, poort 0,95; de code is sindsdien gewijzigd, dus niet een-op-een): Opus 5.5 159, DeepSeek-V4-Flash 141, gpt-oss-120b 129, Gemini 2.5 Flash 124.
+- **Gelezen** (7 van 21): cijfers en strekking kloppen grotendeels. Uitzondering is episode 558: de slotzin dat eerdere gaten in CortexIQ gedicht zijn ontbreekt in de facts. De facts zijn Engels bij Nederlandse episodes.
+- **Aliasregel**: niet door deze test gemeten. Sinds de uitrol 12 nieuwe facts op productie, geen onder `bojan` of `Bo`; nog niet bewezen.
