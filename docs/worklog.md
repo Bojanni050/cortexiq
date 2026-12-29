@@ -1342,3 +1342,12 @@ Alleen gelezen op productie; geen codewijziging. De 13 gemiste vragen uit de nam
 
 - `cortexiq-deploy 0.1.160` op strato-vps: back-up geverifieerd (`cortexiq-20261229T043033Z.dump`), versie v0.1.160 (497cd4a), healthz, readyz en /ui/ 200, geen warn- of errorregels in de eerste minuten.
 - Nog niet gezien: een nieuw Nederlands feit uit consolidatie. Let op dubbele feiten in twee talen.
+
+## 2026-12-29 — Waar de ontbrekende feiten verloren gingen
+
+Alleen gelezen op productie.
+
+- **Vier van de vijf** (episodes 834, 877, 897, 972; 9 t/m 15 november): geen enkele regel in `fact_sources`. Ze vallen in de storing van de reasoner-binding van 8 tot 16 november (outputbudget 1024 te klein, en een `{"facts": […]}`-wikkel die stil werd weggegooid; zie `docs/archive/walkthrough2.md`, 16 november). De checkpoint schoof door, dus ze worden niet opnieuw gelezen.
+- **De vijfde** (episode 420, 27 oktober) heeft wel 5 facts, maar zonder de reden: een mager feit, geen ontbrekend feit.
+- **Omvang** (episodes van 200+ tekens, zonder archief): 159 van 849 uit november hebben geen enkel feit; 138 daarvan van 8 t/m 15 november en 17 van 22 en 23 november (vermoedelijk de dag van de fix voor content-blokken, niet nagegaan). Andere maanden: 0 tot 4 per maand, behalve 9 in december.
+- **Niet gedaan**: opnieuw extraheren. Dat schrijft naar productie en wacht op een besluit.
