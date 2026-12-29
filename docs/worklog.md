@@ -1328,3 +1328,10 @@ Alleen gelezen op productie; geen codewijziging. De 13 gemiste vragen uit de nam
 - **Feit goed, komt niet boven (4)**: 4, 8, 18, 23. In de andere taal gevraagd gaat 18 van buiten de top 50 naar plek 1, 23 naar plek 5 en 4 van plek 9 naar 5; 8 wordt slechter (7 naar 48).
 - **Oorzaken die hieruit volgen**: de extractieprompt zegt niets over taal, dus feiten zijn Engels terwijl vragen en episodes meestal Nederlands zijn; en feiten zijn niet altijd op zichzelf leesbaar. Of de grens van 6 feiten per aanroep meespeelt is niet onderzocht.
 - **Kanttekening**: 30 vragen, een run, 8 met de hand vertaald. Gecombineerd zoeken haalt 27, omdat de episodes dit opvangen.
+
+## 2026-12-29 — Extractieprompt: brontaal en reden erbij (gemeten, niet uitgerold)
+
+- **Wijziging** (nog niet gecommit): drie regels in `internal/reasoner/extract.go`: brontaal aanhouden, de reden meenemen, benoemen wat een hash of bestand is.
+- **21 vaste episodes, oud → nieuw** (Haiku 5.5, een run elk): cijfers 150 → 153 van 171, facts 101 → 102, Nederlandse feiten bij Nederlandse bron 0 van 97 → 76 van 98. Zonder herhaling zou het kopiefilter 11 facts weigeren (was 2); productie vraagt dan het model nog een keer en houdt een kopie daarna alsnog, dus dit kost extra aanroepen.
+- **13 gemiste vragen**: ook de oude prompt geeft op de losse episode meestal een feit met het antwoord, voor alle vijf die op productie in geen feit stonden. **Correctie** op de bevinding hierboven: ontbrekende en magere feiten komen dus niet in de eerste plaats door de prompt. Mogelijke oorzaken, niet onderzocht: meerdere episodes per aanroep met hoogstens 6 feiten, een ouder model destijds, of ontdubbeling.
+- **Niet gemeten**: of zoeken op feiten echt beter wordt, en hoe Nederlandse feiten ontdubbelen tegen bestaande Engelse.
