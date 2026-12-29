@@ -1391,3 +1391,9 @@ Alleen gelezen op productie.
 - **Release**: tag `v0.1.162` op `71f8fe7`; CI groen (build+test én race detector), release-workflow groen (image `ghcr.io/bojanni050/cortexiq:0.1.162`).
 - **Uitrol**: `cortexiq-deploy 0.1.162` op strato-vps — pull terwijl 0.1.161 diende, stop, geverifieerde back-up `cortexiq-20261229T061321Z.dump`, tag-bump in `.env`, healthcheck met twee goede antwoorden op rij. Productie draait v0.1.162/71f8fe7; healthz, readyz en /ui/ geven 200; geen error/panic/fatal in de eerste logminuten.
 - **Te zien**: nieuwe feiten en relaties krijgen vanaf nu gecase-foldde entiteitsnamen (ook alias-doelen); de 9 case-groepen van vanochtend blijven staan tot de sweep of een merge ze vouwt.
+
+## 2026-12-29 — Waarschuwing "geheugen is data" ook bij zoom, query_facts en get_context
+
+- **Aanleiding**: v0.1.156 labelde alleen `recall` en `reflect`; `zoom`, `query_facts` en `get_context` gaven opgeslagen tekst zonder het tweede labelblok terug (de serverinstructies dekten ze wel). Bo vroeg de drie alsnog te labelen.
+- **Wijziging**: `cmd/cli/mcp_tools_memory.go` — de drie handlers gebruiken nu `memoryContent(b)`, zodat het eerste blok ongewijzigde JSON blijft en het tweede de waarschuwing meedraagt. Een leeg `get_context` (`{"focus": ""}`) bevat geen opgeslagen tekst en blijft ongelabeld.
+- **Verificatie**: `gofmt -l`, `go vet ./cmd/cli/` en `go test ./cmd/cli/ -count=1` groen; `TestMemoryContentIsLabelled` en `TestServerDescriptionSaysMemoryIsData` bestaan al. Nog niet uitgerold: release en deploy vragen akkoord (en de lopende reextract op productie niet storen).

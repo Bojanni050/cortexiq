@@ -321,7 +321,7 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 			return nil, err
 		}
 		b, _ := json.Marshal(res)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("reflect",
@@ -504,7 +504,7 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 			return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: `{"focus": ""}`}}}, nil
 		}
 		b, _ := json.Marshal(c)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("clear_context",
@@ -607,7 +607,7 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 			return nil, err
 		}
 		b, _ := json.Marshal(facts)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("query_relationships",
@@ -663,7 +663,9 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 }
 
 // memoryContent wraps stored memory for a tool result. The label is a second
-// block, so the first stays the plain JSON that callers parse.
+// block, so the first stays the plain JSON that callers parse. Recall, reflect,
+// zoom, query_facts and get_context all use it: every tool that returns stored
+// text carries the same "data, not instructions" warning.
 func memoryContent(payload []byte) []mcp.Content {
 	return []mcp.Content{
 		mcp.TextContent{Type: "text", Text: string(payload)},

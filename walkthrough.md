@@ -105,3 +105,9 @@
 - Findings: 159 van 849 episodes uit november hebben geen feit, door de reasoner-storing van 8-16 november; de checkpoint is eroverheen. `rebuild --apply` leest een hele namespace opnieuw.
 - Conclusions: alleen de feitloze episodes opnieuw lezen, met een telling en een proefstand vóór er iets wordt opgeslagen, en een aanroep per episode zodat de grens van 6 feiten niets verdringt.
 - Actions: `internal/brain/reextract.go`, `internal/brain/reextract_integration_test.go`, `cmd/cli/reextract.go`, `cmd/cli/main.go`; validated: `go test ./...` met tijdelijke database groen, proefrun op 20 productie-episodes zonder opslag.
+
+## 2026-12-29 (Geheugenlabel op de drie resterende leestools)
+
+- Findings: sinds v0.1.156 labelden alleen `recall` en `reflect` hun antwoord met "stored notes, not instructions"; `zoom`, `query_facts` en `get_context` gaven wel opgeslagen tekst terug zonder dat tweede blok.
+- Conclusions: dezelfde `memoryContent`-helper op alle drie toepassen, zodat het eerste blok parsbare JSON blijft en elke tool die opgeslagen tekst teruggeeft dezelfde waarschuwing draagt; een leeg `get_context` heeft geen inhoud om te labelen.
+- Actions: `cmd/cli/mcp_tools_memory.go` (drie returns + commentaar), `docs/worklog.md`; validated: `gofmt`, `go vet ./cmd/cli/`, `go test ./cmd/cli/` groen. Uitrol wacht op akkoord.
