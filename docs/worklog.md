@@ -1318,3 +1318,13 @@
 - **Aliasregel**: niet door deze test gemeten. Sinds de uitrol 12 nieuwe facts op productie, geen onder `bojan` of `Bo`; nog niet bewezen.
 
 - **Besluit** (Bo, 29 december): Haiku 5.5 blijft de reasoner; doel 1 is afgerond.
+
+## 2026-12-29 — Waarom alleen-feiten zoekt 17 van 30 haalt
+
+Alleen gelezen op productie; geen codewijziging. De 13 gemiste vragen uit de nameting, beoordeeld met het zoekpatroon en met de hand:
+
+- **Antwoord staat in geen feit (5)**: vragen 2, 10, 11, 20 en 21 (nummering vanaf 0 in `eval/local/questions.json`). De episodes zijn geconsolideerd waar nagekeken (2, 10, 20, 21).
+- **Feit te mager (4)**: 1, 19, 26, 28. Het "waarom" of de naam van het ding ontbreekt (bijv. commit `14b9d4a` zonder "NightCafe-modellenlijst"; `zett.db` zonder "notitie-app").
+- **Feit goed, komt niet boven (4)**: 4, 8, 18, 23. In de andere taal gevraagd gaat 18 van buiten de top 50 naar plek 1, 23 naar plek 5 en 4 van plek 9 naar 5; 8 wordt slechter (7 naar 48).
+- **Oorzaken die hieruit volgen**: de extractieprompt zegt niets over taal, dus feiten zijn Engels terwijl vragen en episodes meestal Nederlands zijn; en feiten zijn niet altijd op zichzelf leesbaar. Of de grens van 6 feiten per aanroep meespeelt is niet onderzocht.
+- **Kanttekening**: 30 vragen, een run, 8 met de hand vertaald. Gecombineerd zoeken haalt 27, omdat de episodes dit opvangen.
