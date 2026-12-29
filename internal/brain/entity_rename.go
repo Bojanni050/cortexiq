@@ -84,6 +84,16 @@ func (b *Brain) RenameEntity(ctx context.Context, namespaceSlugs []string, from,
 	}
 	rep.Facts, rep.Relations, rep.Duplicates, rep.SelfLoops = rw.Facts, rw.Relations, rw.Duplicates, rw.SelfLoops
 
+	scopes, err := b.aliasScopes(ctx, namespaceSlugs)
+	if err != nil {
+		return nil, fmt.Errorf("rename entity: %w", err)
+	}
+	for _, scope := range scopes {
+		if err := recordEntityAlias(ctx, tx, scope, entityKey(from), stored); err != nil {
+			return nil, fmt.Errorf("rename entity: %w", err)
+		}
+	}
+
 	if dryRun {
 		return rep, nil
 	}

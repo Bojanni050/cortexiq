@@ -81,3 +81,9 @@
 - Findings: Een aangepast tempo van een nummer werd als tegenspraak aan de gebruiker voorgelegd.
 - Conclusions: De promptregel dekte alleen instellingen en statussen; revisies van eigen werk staan er nu expliciet in, en zonder herkenbare volgorde blijven beide varianten staan. Drempels ongewijzigd.
 - Actions: internal/reasoner/extract.go (ReasonContradiction-prompt), docs/worklog.md; validated met go build en go test, niet op het echte model.
+
+## 2026-12-29 (Aliasregel voor entiteiten)
+
+- Findings: Een samenvoeging van entiteiten hield niet, omdat nieuwe feiten en relaties de oude naam weer gebruikten.
+- Conclusions: De regel hoort op het schrijfpad, en een menselijke samenvoeging of hernoeming moet hem vanzelf vastleggen.
+- Actions: internal/db/migrations/00076_entity_aliases.sql, internal/brain/{entity_alias.go,entity_alias_integration_test.go,fact_insert.go,consolidate_graph.go,entity_merge.go,entity_rename.go}, cmd/cli/{alias.go,main.go}; validated (`go test ./...` met testdatabase groen).

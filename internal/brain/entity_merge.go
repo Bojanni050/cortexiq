@@ -105,6 +105,19 @@ func (b *Brain) MergeEntities(ctx context.Context, namespaceSlugs []string, keep
 	}
 	rep.Facts, rep.Relations, rep.Duplicates, rep.SelfLoops = rw.Facts, rw.Relations, rw.Duplicates, rw.SelfLoops
 
+	// Remember the decision, or the next extraction writes the old spelling again.
+	scopes, err := b.aliasScopes(ctx, namespaceSlugs)
+	if err != nil {
+		return nil, fmt.Errorf("merge entities: %w", err)
+	}
+	for _, scope := range scopes {
+		for _, key := range keys {
+			if err := recordEntityAlias(ctx, tx, scope, key, keep); err != nil {
+				return nil, fmt.Errorf("merge entities: %w", err)
+			}
+		}
+	}
+
 	if dryRun {
 		return rep, nil
 	}

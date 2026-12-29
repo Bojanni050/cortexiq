@@ -174,6 +174,18 @@ func (b *Brain) storeRelationship(ctx context.Context, nsID, factID int64, rel *
 		// the graph honest; the fact itself is still there to be recalled.
 		return false, nil
 	}
+	from, err := resolveEntityAlias(ctx, b.pool, nsID, from)
+	if err != nil {
+		return false, err
+	}
+	to, err = resolveEntityAlias(ctx, b.pool, nsID, to)
+	if err != nil {
+		return false, err
+	}
+	// Two names for one thing make a relation from the thing to itself.
+	if entityKey(from) == entityKey(to) {
+		return false, nil
+	}
 	// A model that has nothing to say sometimes answers with the word for it. A
 	// relation whose type is "null" says nothing either, and it would sit in the
 	// graph as a real edge.
@@ -191,7 +203,7 @@ func (b *Brain) storeRelationship(ctx context.Context, nsID, factID int64, rel *
 
 	var id int64
 	var conf float32
-	err := b.pool.QueryRow(ctx,
+	err = b.pool.QueryRow(ctx,
 		`SELECT id, confidence FROM relationships
 		 WHERE namespace_id = $1 AND lower(from_entity) = lower($2) AND lower(to_entity) = lower($3)
 		   AND COALESCE(canonical_type, lower(regexp_replace(btrim(relation_type), '[[:space:]-]+', '_', 'g'))) = $4

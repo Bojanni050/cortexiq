@@ -1286,3 +1286,10 @@
 - **Uitrol** (na akkoord): v0.1.158 (`9f12d46`), geen migratie, gecontroleerde back-up `cortexiq-20261228T002353Z.dump`, via `cortexiq-deploy`. Versie klopt, app en dashboard draaien, geen fouten of waarschuwingen in de eerste logs.
 - **Data** (op verzoek): tegenspraken 155 t/m 159 als geen conflict afgesloten; feiten niet gewijzigd.
 - **Niet gezien**: nog geen nieuwe revisie door de aangepaste regel op productie beoordeeld.
+
+## 2026-12-29 — Aliasregel voor entiteiten bij het wegschrijven
+
+- **Aanleiding**: `Bojan` en `Bo` zijn op productie samengevoegd, maar nieuwe feiten konden weer onder `Bojan` binnenkomen.
+- **Wijziging**: tabel `entity_aliases` (migratie 00076); `insertFact` en `storeRelationship` passen de alias toe (dichtstbijzijnde namespace wint, `/` geldt overal). Samenvoegen en hernoemen leggen zelf een alias vast. Nieuw: `cortexiq alias add|list|remove`.
+- **Grenzen**: bestaande rijen worden niet herschreven. De eerdere SQL-samenvoeging op productie liet geen alias achter; na uitrol eenmalig `/cortexiq alias add bojan Bo` draaien. Alleen de exacte naam telt, niet "Bojan van der Heide".
+- **Verificatie**: `go test ./...` met testdatabase groen, twee nieuwe integratietests. Niet uitgerold.

@@ -521,6 +521,31 @@ func main() {
 				},
 			},
 			{
+				Name:  "alias",
+				Usage: "Entity names that are written as another name",
+				Commands: []*cli.Command{
+					{
+						Name:      "add",
+						Usage:     "Write <alias> as <target> in new facts and relations",
+						ArgsUsage: "<alias> <target>",
+						Action:    aliasAddCmd,
+						Flags: []cli.Flag{
+							&cli.StringFlag{Name: "namespace", Aliases: []string{"n"}, Value: "/", Usage: "Namespace the alias applies to, descendants included"},
+						},
+					},
+					{Name: "list", Usage: "List every alias", Action: aliasListCmd},
+					{
+						Name:      "remove",
+						Usage:     "Stop rewriting <alias>",
+						ArgsUsage: "<alias>",
+						Action:    aliasRemoveCmd,
+						Flags: []cli.Flag{
+							&cli.StringFlag{Name: "namespace", Aliases: []string{"n"}, Value: "/", Usage: "Namespace the alias was added to"},
+						},
+					},
+				},
+			},
+			{
 				Name:  "canonicalize",
 				Usage: "Fold entity name variants onto one spelling",
 				Commands: []*cli.Command{

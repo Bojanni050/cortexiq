@@ -98,6 +98,13 @@ func (b *Brain) insertFact(ctx context.Context, q factRower, in factInsert) (int
 	if err := checkRejectedValue(ctx, q, in); err != nil {
 		return 0, err
 	}
+	if in.Entity != nil {
+		entity, err := resolveEntityAlias(ctx, q, in.NamespaceID, *in.Entity)
+		if err != nil {
+			return 0, err
+		}
+		in.Entity = &entity
+	}
 	var ref *string
 	if in.OriginRef != "" {
 		ref = &in.OriginRef
