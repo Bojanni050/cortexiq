@@ -1335,3 +1335,5 @@ Alleen gelezen op productie; geen codewijziging. De 13 gemiste vragen uit de nam
 - **21 vaste episodes, oud → nieuw** (Haiku 5.5, een run elk): cijfers 150 → 153 van 171, facts 101 → 102, Nederlandse feiten bij Nederlandse bron 0 van 97 → 76 van 98. Zonder herhaling zou het kopiefilter 11 facts weigeren (was 2); productie vraagt dan het model nog een keer en houdt een kopie daarna alsnog, dus dit kost extra aanroepen.
 - **13 gemiste vragen**: ook de oude prompt geeft op de losse episode meestal een feit met het antwoord, voor alle vijf die op productie in geen feit stonden. **Correctie** op de bevinding hierboven: ontbrekende en magere feiten komen dus niet in de eerste plaats door de prompt. Mogelijke oorzaken, niet onderzocht: meerdere episodes per aanroep met hoogstens 6 feiten, een ouder model destijds, of ontdubbeling.
 - **Niet gemeten**: of zoeken op feiten echt beter wordt, en hoe Nederlandse feiten ontdubbelen tegen bestaande Engelse.
+
+- **Uitrol** (Bo, 29 december): akkoord; commit en release v0.1.160.

@@ -87,6 +87,9 @@ Rules:
 - If the Events contain no durable information worth remembering (small talk, a status update without outcome, an action without subject or result, a bare question), output an empty array: []
 - Turns that only keep the conversation going — picking an option from a list ("2"), confirming ("gedaan", "ok", "zo moet het goed zijn"), announcing a next step ("we gaan het zien") — are not facts about any system. Never describe such a turn as a feature, signal, reminder or design choice, and never make the text of a turn the subject of a fact. If the Events consist only of such turns, output an empty array: []
 - Every summary MUST be specific and detailed. Keep the wording of the Events where it is correct and already self-contained. Rewrite only to remove first-person markers, pronouns such as "it" or "this", and temporary states. Keep subject and object exactly as the Events state them: never swap them.
+- Write every summary and value in the language of the Events: Dutch Events give Dutch summaries, English Events give English summaries. Never translate. Keep "property" in English.
+- When the Events give the reason, cause or purpose of something, or why an alternative was rejected, say it in the same summary.
+- When a summary names a commit hash, file, id or short name, also say what it is or does, as far as the Events say that.
 - Remove first-person markers ("I", "my", "we") — state facts about subjects, not the narrator.
 - All values MUST come ONLY from the Events. Do not add outside details.
 - If a field is not explicitly stated in the Events, use null for entity, property or value.

@@ -93,3 +93,9 @@
 - Findings: de reasoner die nu in productie staat (`anthropic/claude-haiku-5-5`) was niet gemeten. `TestFactFidelity` op dezelfde 21 episodes als op 18 november: 150 van 171 cijfertokens behouden, 101 facts, 2 verwerpingen door de poort; in episode 558 ontbreekt een conclusie.
 - Conclusions: tweede na Opus 5.5 (159) en boven DeepSeek-V4-Flash (141), met het voorbehoud van een run per model en gewijzigde code sinds november. Geen reden om van model te wisselen op basis van deze meting; kosten niet gemeten.
 - Actions: `eval/fidelity-2026-12-29/` (rapport en ruwe uitvoer), `docs/worklog.md`; geen codewijziging. De test draaide op de server omdat de sleutel alleen daar staat; validated: run `PASS`.
+
+## 2026-12-29 (Extractieprompt: brontaal en reden erbij)
+
+- Findings: feiten werden in het Engels geschreven terwijl vragen en episodes meestal Nederlands zijn; in het Engels gevraagd kwam een deel van de gemiste feiten wel boven. De prompt zei niets over taal.
+- Conclusions: feiten in de taal van de bron, `property` blijft Engels zodat vervanging op entiteit en eigenschap blijft werken. Gemeten op 21 episodes: 153 tegen 150 cijfers, 76 van 98 feiten Nederlands bij Nederlandse bron. Ontbrekende feiten komen niet door de prompt; die oorzaak staat nog open. Niet gemeten: effect op zoeken en ontdubbeling tussen talen.
+- Actions: `internal/reasoner/extract.go` (drie regels in `structuredPrompt`), rapport in `eval/fidelity-2026-12-29/prompt-taal/`, `docs/worklog.md`; validated: `go test ./internal/reasoner/ ./internal/brain/` groen.
