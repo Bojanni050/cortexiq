@@ -1337,3 +1337,8 @@ Alleen gelezen op productie; geen codewijziging. De 13 gemiste vragen uit de nam
 - **Niet gemeten**: of zoeken op feiten echt beter wordt, en hoe Nederlandse feiten ontdubbelen tegen bestaande Engelse.
 
 - **Uitrol** (Bo, 29 december): akkoord; commit en release v0.1.160.
+
+## 2026-12-29 — v0.1.160 uitgerold
+
+- `cortexiq-deploy 0.1.160` op strato-vps: back-up geverifieerd (`cortexiq-20261229T043033Z.dump`), versie v0.1.160 (497cd4a), healthz, readyz en /ui/ 200, geen warn- of errorregels in de eerste minuten.
+- Nog niet gezien: een nieuw Nederlands feit uit consolidatie. Let op dubbele feiten in twee talen.
