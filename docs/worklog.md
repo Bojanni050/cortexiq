@@ -1293,3 +1293,10 @@
 - **Wijziging**: tabel `entity_aliases` (migratie 00076); `insertFact` en `storeRelationship` passen de alias toe (dichtstbijzijnde namespace wint, `/` geldt overal). Samenvoegen en hernoemen leggen zelf een alias vast. Nieuw: `cortexiq alias add|list|remove`.
 - **Grenzen**: bestaande rijen worden niet herschreven. De eerdere SQL-samenvoeging op productie liet geen alias achter; na uitrol eenmalig `/cortexiq alias add bojan Bo` draaien. Alleen de exacte naam telt, niet "Bojan van der Heide".
 - **Verificatie**: `go test ./...` met testdatabase groen, twee nieuwe integratietests. Niet uitgerold.
+
+## 2026-12-29 — v0.1.159 uitgerold
+
+- **Uitrol** (na akkoord): v0.1.159 (`d5252ce`, aliasregel), migratie 00076 (schema 76), gecontroleerde back-up `cortexiq-20261229T023319Z.dump`, via `cortexiq-deploy`. Versie klopt, `healthz`, `readyz` en `/ui/` geven 200, geen waarschuwingen of fouten in de eerste logs.
+- **Alias**: `bojan` → `Bo` toegevoegd op `/` (hoofddatabase).
+- **Over**: 2 relaties van vóór de alias staan nog onder `bojan`; feiten 0. Niet herschreven.
+- **Niet gezien**: nog geen nieuwe extractie waarbij de alias is toegepast.
