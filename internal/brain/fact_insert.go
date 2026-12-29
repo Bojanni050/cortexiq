@@ -103,7 +103,15 @@ func (b *Brain) insertFact(ctx context.Context, q factRower, in factInsert) (int
 		if err != nil {
 			return 0, err
 		}
-		in.Entity = &entity
+		// Fold after the alias lookup, so an alias target written with capitals
+		// ("Bo") lands on the same canonical form as every other writer — the
+		// extractor quotes names verbatim, and without the fold "CortexIQ" and
+		// "cortexiq" would split one entity in two again.
+		if entity = foldEntityCase(entity); entity == "" {
+			in.Entity = nil
+		} else {
+			in.Entity = &entity
+		}
 	}
 	var ref *string
 	if in.OriginRef != "" {

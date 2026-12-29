@@ -182,6 +182,10 @@ func (b *Brain) storeRelationship(ctx context.Context, nsID, factID int64, rel *
 	if err != nil {
 		return false, err
 	}
+	// Fold the alias target too, so an alias written with capitals stores the
+	// same spelling as every other writer (see foldEntityCase).
+	from = foldEntityCase(from)
+	to = foldEntityCase(to)
 	// Two names for one thing make a relation from the thing to itself.
 	if entityKey(from) == entityKey(to) {
 		return false, nil

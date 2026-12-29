@@ -166,3 +166,33 @@ func TestNormalizeEntityGerundRuleSparesIdentifiers(t *testing.T) {
 		}
 	}
 }
+
+// TestFoldEntityCase pins the storage form every writer uses now: case folded,
+// whitespace collapsed, and nothing else. The cases that differ from
+// NormalizeEntity are the point — a fact keeps its notes and tails where an
+// edge would cut them.
+func TestFoldEntityCase(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"CortexIQ", "cortexiq"},
+		{"  Hermes   Agent ", "hermes agent"},
+		{".env", ".env"},
+		{"Bo", "bo"},
+		{"BOJAN", "bojan"},
+		// A note stays part of the name on the fact side, where NormalizeEntity
+		// would drop it as a source.
+		{"Varnish (white-vision.nl server)", "varnish (white-vision.nl server)"},
+		// Tails and possessives stay too: folding is not NormalizeEntity.
+		{"Hindsight's MCP server", "hindsight's mcp server"},
+		{"CortexIQ on strato-vps", "cortexiq on strato-vps"},
+		{"", ""},
+		{"   ", ""},
+	}
+	for _, c := range cases {
+		if got := foldEntityCase(c.in); got != c.want {
+			t.Errorf("foldEntityCase(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

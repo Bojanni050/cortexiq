@@ -38,11 +38,17 @@ func TestIntegrationEntityAliasAppliesToNewWrites(t *testing.T) {
 		return got
 	}
 
-	if got := writeFact(e.nsID, "bojan"); got != "Bo" {
-		t.Errorf("fact entity = %q, want Bo", got)
+	// The alias target is stored case-folded: "Bo" lands on "bo", the same
+	// canonical form relationships and the sweep use, so the alias cannot
+	// split one entity into a capitalised and a lowercase spelling.
+	if got := writeFact(e.nsID, "bojan"); got != "bo" {
+		t.Errorf("fact entity = %q, want bo", got)
 	}
-	if got := writeFact(child, "Bojan"); got != "Bo" {
-		t.Errorf("fact entity in a child namespace = %q, want Bo", got)
+	if got := writeFact(child, "Bojan"); got != "bo" {
+		t.Errorf("fact entity in a child namespace = %q, want bo", got)
+	}
+	if got := writeFact(e.nsID, "BOJAN"); got != "bo" {
+		t.Errorf("fact entity = %q, want bo (alias lookup is case-insensitive)", got)
 	}
 	if got := writeFact(e.nsID, "bojana"); got != "bojana" {
 		t.Errorf("fact entity = %q, an unrelated name must stay", got)

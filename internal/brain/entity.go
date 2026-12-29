@@ -67,6 +67,16 @@ var entityClauseWords = map[string]bool{
 	"using": true, "each": true, "by": true, "at": true, "and": true, "as": true,
 }
 
+// foldEntityCase is the storage form of an entity name: lowercased with runs of
+// whitespace collapsed, so "CortexIQ" and "cortexiq" are one entity. It is
+// deliberately not NormalizeEntity — that function also cuts tails and drops
+// notes, which suits relationship endpoints but would rewrite what a fact says.
+// The alias lookup compares on the same folded key, so folding at write keeps a
+// capitalised variant from re-opening a group the sweep or a merge just folded.
+func foldEntityCase(name string) string {
+	return strings.ToLower(strings.Join(strings.Fields(name), " "))
+}
+
 // NormalizeEntity returns the canonical spelling of an entity name and whether it
 // identifies anything at all. A false second result means the name is a
 // description ("the problem", "the setup") and an edge carrying it should not be
