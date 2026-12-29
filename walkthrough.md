@@ -117,3 +117,9 @@
 - Findings: na de drie eerdere tools gaven nog 14 andere leestools opgeslagen tekst door zonder het labelblok, terwijl de serverinstructies het geheugen al als data markeerden.
 - Conclusions: `memoryContent` op elke leestool die opgeslagen inhoud teruggeeft (inclusief afgeleide lagen als patronen, hypothesen en mental models); schrijfbevestigingen en metadata-endpoints niet, omdat die geen opgeslagen herinneringstekst teruggeven en de waarschuwing daar niet op zit.
 - Actions: `cmd/cli/mcp_tools_memory.go`, `cmd/cli/mcp_tools_reasoning.go`, `cmd/cli/mcp_tools_mental_models.go`, `docs/worklog.md`; validated: `gofmt`, `go vet ./cmd/cli/`, `go test ./... -count=1` groen. Uitrol wacht op akkoord.
+
+## 2026-12-29 (v0.1.163: label bevestigd op productie)
+
+- Findings: na akkoord van Bo kon de release ook direct op de draaiende server worden gecontroleerd; eerder was het label alleen op basis van unit-tests en code aangenomen.
+- Conclusions: echte MCP-aanroepen zijn het bewijs dat het tweede labelblok bij alle 19 leestools aankomt zonder de JSON in het eerste blok te wijzigen; metadata en lege context blijven bewust ongelabeld.
+- Actions: release `v0.1.163` (`72feb67`), `cortexiq-deploy 0.1.163` met geverifieerde back-up, 19 tools aangeroepen op `127.0.0.1:18100/mcp`; `docs/worklog.md` bijgewerkt; validated: versie, healthz/readyz/ui, logs en alle 19 labelcontroles.
