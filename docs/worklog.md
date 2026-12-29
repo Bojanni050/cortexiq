@@ -1300,3 +1300,11 @@
 - **Alias**: `bojan` → `Bo` toegevoegd op `/` (hoofddatabase).
 - **Over**: 2 relaties van vóór de alias staan nog onder `bojan`; feiten 0. Niet herschreven.
 - **Niet gezien**: nog geen nieuwe extractie waarbij de alias is toegepast.
+
+## 2026-12-29 — Nameting van de proef met het sessie-archief
+
+- **Zoekmeting** (30 vragen, top 5; nulmeting 7 december tussen haakjes): episodes+facts 27 (28) bij limit 5 en 26 (27) bij limit 20, alleen episodes 28 (29), alleen facts 17 (18). Het geheugen is sindsdien sterk gegroeid, onder meer door de Hindsight-import, dus het verschil van een vraag is niet aan het archief toe te schrijven.
+- **Aandeel archief**: 632 van 4989 episodes. In de top 5 van episodes+facts 4 van 150 resultaten; geen treffer hing alleen op het archief, en bij limit 20 gaf wegfilteren dezelfde score (26).
+- **Gebruik** (157 Claude Code-transcripts sinds 7 december): 21 van 178 `recall`-aanroepen gaven iets uit `/archief`; bij hooguit 1 of 2 voegde de letterlijke tekst iets toe. Dit is een inschatting met de hand op de kandidaten van een woordvergelijking.
+- **Niet gemeten**: de injectie bij sessiestart, het teruglezen van sessies, en het gebruik door OpenCode, Vibe en Hermes.
+- **Open**: besluit van Bo of de hook aan blijft.
