@@ -1316,3 +1316,5 @@
 - **Vergelijking** (18 november, poort 0,95; de code is sindsdien gewijzigd, dus niet een-op-een): Opus 5.5 159, DeepSeek-V4-Flash 141, gpt-oss-120b 129, Gemini 2.5 Flash 124.
 - **Gelezen** (7 van 21): cijfers en strekking kloppen grotendeels. Uitzondering is episode 558: de slotzin dat eerdere gaten in CortexIQ gedicht zijn ontbreekt in de facts. De facts zijn Engels bij Nederlandse episodes.
 - **Aliasregel**: niet door deze test gemeten. Sinds de uitrol 12 nieuwe facts op productie, geen onder `bojan` of `Bo`; nog niet bewezen.
+
+- **Besluit** (Bo, 29 december): Haiku 5.5 blijft de reasoner; doel 1 is afgerond.
