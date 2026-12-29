@@ -1385,3 +1385,9 @@ Alleen gelezen op productie.
 - **Gevolg voor bestaand gedrag**: de alias-integratietest verwachtte eerder dat het doel `Bo` verbatim werd opgeslagen; die verwachting is aangepast naar `bo` (de relatiekant en de sweep gebruiken al overal de lowercase vorm). Bestaande rijen worden niet herschreven — de 9 nieuwe case-groepen van vanochtend blijven staan tot de sweep of een merge ze vouwt.
 - **Tests**: `TestFoldEntityCase` (unit, productienamen incl. notitie- en staartgevallen), `TestIntegrationFactEntityIsCaseFolded` (nieuw, o.a. notitie behouden en whitespace→NULL), alias-integratietest aangepast incl. hoofdletterongevoelige lookup (`BOJAN`→`bo`). `gofmt`, `go build ./...`, `go vet` schoon; volledige `internal/brain`-integratiesuite groen tegen een tijdelijke `cortexiq-postgres:ci`-container (0 skips); volledige `go test ./...` met die testdatabase groen (alle packages ok).
 - **Niet gedaan**: uitrollen (vraagt release + deploy), bestaande rijen canonicaliseren.
+
+## 2026-12-29 — v0.1.162 uitgerold: entiteit case-folded bij het wegschrijven
+
+- **Release**: tag `v0.1.162` op `71f8fe7`; CI groen (build+test én race detector), release-workflow groen (image `ghcr.io/bojanni050/cortexiq:0.1.162`).
+- **Uitrol**: `cortexiq-deploy 0.1.162` op strato-vps — pull terwijl 0.1.161 diende, stop, geverifieerde back-up `cortexiq-20261229T061321Z.dump`, tag-bump in `.env`, healthcheck met twee goede antwoorden op rij. Productie draait v0.1.162/71f8fe7; healthz, readyz en /ui/ geven 200; geen error/panic/fatal in de eerste logminuten.
+- **Te zien**: nieuwe feiten en relaties krijgen vanaf nu gecase-foldde entiteitsnamen (ook alias-doelen); de 9 case-groepen van vanochtend blijven staan tot de sweep of een merge ze vouwt.
