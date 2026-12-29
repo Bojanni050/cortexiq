@@ -1307,4 +1307,4 @@
 - **Aandeel archief**: 632 van 4989 episodes. In de top 5 van episodes+facts 4 van 150 resultaten; geen treffer hing alleen op het archief, en bij limit 20 gaf wegfilteren dezelfde score (26).
 - **Gebruik** (157 Claude Code-transcripts sinds 7 december): 21 van 178 `recall`-aanroepen gaven iets uit `/archief`; bij hooguit 1 of 2 voegde de letterlijke tekst iets toe. Dit is een inschatting met de hand op de kandidaten van een woordvergelijking.
 - **Niet gemeten**: de injectie bij sessiestart, het teruglezen van sessies, en het gebruik door OpenCode, Vibe en Hermes.
-- **Open**: besluit van Bo of de hook aan blijft.
+- **Besluit** (Bo, 29 december): de hook blijft aan; de proef is afgerond.
