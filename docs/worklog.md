@@ -1351,3 +1351,11 @@ Alleen gelezen op productie.
 - **De vijfde** (episode 420, 27 oktober) heeft wel 5 facts, maar zonder de reden: een mager feit, geen ontbrekend feit.
 - **Omvang** (episodes van 200+ tekens, zonder archief): 159 van 849 uit november hebben geen enkel feit; 138 daarvan van 8 t/m 15 november en 17 van 22 en 23 november (vermoedelijk de dag van de fix voor content-blokken, niet nagegaan). Andere maanden: 0 tot 4 per maand, behalve 9 in december.
 - **Niet gedaan**: opnieuw extraheren. Dat schrijft naar productie en wacht op een besluit.
+
+## 2026-12-29 — `cortexiq reextract` gebouwd en op proef gedraaid
+
+- **Opdracht**: `cortexiq reextract <namespace> [--from] [--to] [--limit] [--preview | --apply]`. Pakt alleen geconsolideerde episodes (200+ tekens) zonder enige regel in `fact_sources`, een aanroep per episode, slaat namespaces met consolidatie uit over, verzet de checkpoint niet.
+- **Tegenspraak**: die ordent op het moment van de bron-episodes, dus een oud feit laat een nieuwer niet vervallen.
+- **Test**: `go test ./...` met een tijdelijke Postgres groen, met `TestIntegrationReextractOnlyFactlessEpisodes`.
+- **Proef op productie** (nieuwe binary eenmalig in een losse container, niets opgeslagen): 182 kandidaten, 155 van 8 t/m 23 november. 20 episodes van 9 november af: 19 gaven samen 100 facts, 1 was gebabbel, 0 fouten.
+- **Open**: committen, uitrollen en `--apply` wachten op Bo.

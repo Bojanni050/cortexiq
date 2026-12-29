@@ -255,6 +255,19 @@ func main() {
 				},
 			},
 			{
+				Name:      "reextract",
+				Usage:     "Count consolidated episodes without a fact; --preview extracts them, --apply stores the facts",
+				ArgsUsage: "<namespace>",
+				Action:    reextractCmd,
+				Flags: []cli.Flag{
+					&cli.BoolFlag{Name: "preview", Usage: "Call the model and show the facts, store nothing"},
+					&cli.BoolFlag{Name: "apply", Usage: "Call the model and store the facts"},
+					&cli.StringFlag{Name: "from", Usage: "Only episodes stored on or after YYYY-MM-DD"},
+					&cli.StringFlag{Name: "to", Usage: "Only episodes stored before YYYY-MM-DD"},
+					&cli.IntFlag{Name: "limit", Usage: "At most this many episodes (0: all)"},
+				},
+			},
+			{
 				Name:      "rebuild",
 				Usage:     "Report on the derived layer of a namespace; --apply prepares a rebuild",
 				ArgsUsage: "<namespace>",

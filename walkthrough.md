@@ -99,3 +99,9 @@
 - Findings: feiten werden in het Engels geschreven terwijl vragen en episodes meestal Nederlands zijn; in het Engels gevraagd kwam een deel van de gemiste feiten wel boven. De prompt zei niets over taal.
 - Conclusions: feiten in de taal van de bron, `property` blijft Engels zodat vervanging op entiteit en eigenschap blijft werken. Gemeten op 21 episodes: 153 tegen 150 cijfers, 76 van 98 feiten Nederlands bij Nederlandse bron. Ontbrekende feiten komen niet door de prompt; die oorzaak staat nog open. Niet gemeten: effect op zoeken en ontdubbeling tussen talen.
 - Actions: `internal/reasoner/extract.go` (drie regels in `structuredPrompt`), rapport in `eval/fidelity-2026-12-29/prompt-taal/`, `docs/worklog.md`; validated: `go test ./internal/reasoner/ ./internal/brain/` groen.
+
+## 2026-12-29 (Herextractie van episodes zonder feit)
+
+- Findings: 159 van 849 episodes uit november hebben geen feit, door de reasoner-storing van 8-16 november; de checkpoint is eroverheen. `rebuild --apply` leest een hele namespace opnieuw.
+- Conclusions: alleen de feitloze episodes opnieuw lezen, met een telling en een proefstand vóór er iets wordt opgeslagen, en een aanroep per episode zodat de grens van 6 feiten niets verdringt.
+- Actions: `internal/brain/reextract.go`, `internal/brain/reextract_integration_test.go`, `cmd/cli/reextract.go`, `cmd/cli/main.go`; validated: `go test ./...` met tijdelijke database groen, proefrun op 20 productie-episodes zonder opslag.
