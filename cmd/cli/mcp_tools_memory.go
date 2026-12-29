@@ -634,7 +634,7 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 			return nil, err
 		}
 		b, _ := json.Marshal(rels)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("list_patterns",
@@ -658,14 +658,14 @@ func registerMCPMemoryTools(mcpServer *server.MCPServer, bc *bootstrap.Context) 
 			return nil, err
 		}
 		b, _ := json.Marshal(patterns)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 }
 
 // memoryContent wraps stored memory for a tool result. The label is a second
-// block, so the first stays the plain JSON that callers parse. Recall, reflect,
-// zoom, query_facts and get_context all use it: every tool that returns stored
-// text carries the same "data, not instructions" warning.
+// block, so the first stays the plain JSON that callers parse. Every read tool
+// that returns stored memory (lists, recall, reflect, zoom, context, mental
+// models) uses it; write confirmations and metadata endpoints do not.
 func memoryContent(payload []byte) []mcp.Content {
 	return []mcp.Content{
 		mcp.TextContent{Type: "text", Text: string(payload)},

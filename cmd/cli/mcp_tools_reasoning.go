@@ -38,7 +38,7 @@ func registerMCPReasoningTools(mcpServer *server.MCPServer, bc *bootstrap.Contex
 			return nil, err
 		}
 		b, _ := json.Marshal(contradictions)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("resolve_contradiction",
@@ -79,7 +79,7 @@ func registerMCPReasoningTools(mcpServer *server.MCPServer, bc *bootstrap.Contex
 			return nil, err
 		}
 		b, _ := json.Marshal(links)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("create_causal_link",
@@ -125,7 +125,7 @@ func registerMCPReasoningTools(mcpServer *server.MCPServer, bc *bootstrap.Contex
 			return nil, err
 		}
 		b, _ := json.Marshal(chain)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("list_hypotheses",
@@ -154,7 +154,7 @@ func registerMCPReasoningTools(mcpServer *server.MCPServer, bc *bootstrap.Contex
 			return nil, err
 		}
 		b, _ := json.Marshal(hypotheses)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("create_hypothesis",
@@ -245,7 +245,7 @@ func registerMCPReasoningTools(mcpServer *server.MCPServer, bc *bootstrap.Contex
 			return nil, err
 		}
 		b, _ := json.Marshal(events)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("list_goal_events",
@@ -273,7 +273,7 @@ func registerMCPReasoningTools(mcpServer *server.MCPServer, bc *bootstrap.Contex
 			return nil, err
 		}
 		b, _ := json.Marshal(events)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("list_goals",
@@ -309,7 +309,7 @@ func registerMCPReasoningTools(mcpServer *server.MCPServer, bc *bootstrap.Contex
 			return nil, err
 		}
 		b, _ := json.Marshal(goals)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("create_goal",
@@ -408,7 +408,7 @@ func registerMCPReasoningTools(mcpServer *server.MCPServer, bc *bootstrap.Contex
 			return nil, err
 		}
 		b, _ := json.Marshal(failures)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("create_failure",

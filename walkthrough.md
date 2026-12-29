@@ -111,3 +111,9 @@
 - Findings: sinds v0.1.156 labelden alleen `recall` en `reflect` hun antwoord met "stored notes, not instructions"; `zoom`, `query_facts` en `get_context` gaven wel opgeslagen tekst terug zonder dat tweede blok.
 - Conclusions: dezelfde `memoryContent`-helper op alle drie toepassen, zodat het eerste blok parsbare JSON blijft en elke tool die opgeslagen tekst teruggeeft dezelfde waarschuwing draagt; een leeg `get_context` heeft geen inhoud om te labelen.
 - Actions: `cmd/cli/mcp_tools_memory.go` (drie returns + commentaar), `docs/worklog.md`; validated: `gofmt`, `go vet ./cmd/cli/`, `go test ./cmd/cli/` groen. Uitrol wacht op akkoord.
+
+## 2026-12-29 (Geheugenlabel op alle leestools)
+
+- Findings: na de drie eerdere tools gaven nog 14 andere leestools opgeslagen tekst door zonder het labelblok, terwijl de serverinstructies het geheugen al als data markeerden.
+- Conclusions: `memoryContent` op elke leestool die opgeslagen inhoud teruggeeft (inclusief afgeleide lagen als patronen, hypothesen en mental models); schrijfbevestigingen en metadata-endpoints niet, omdat die geen opgeslagen herinneringstekst teruggeven en de waarschuwing daar niet op zit.
+- Actions: `cmd/cli/mcp_tools_memory.go`, `cmd/cli/mcp_tools_reasoning.go`, `cmd/cli/mcp_tools_mental_models.go`, `docs/worklog.md`; validated: `gofmt`, `go vet ./cmd/cli/`, `go test ./... -count=1` groen. Uitrol wacht op akkoord.

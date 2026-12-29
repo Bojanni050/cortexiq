@@ -96,7 +96,7 @@ func registerMCPMentalModelTools(mcpServer *server.MCPServer, bc *bootstrap.Cont
 			return nil, err
 		}
 		b, _ := json.Marshal(map[string]any{"mental_models": models, "count": len(models)})
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("mental_model_get",
@@ -112,7 +112,7 @@ func registerMCPMentalModelTools(mcpServer *server.MCPServer, bc *bootstrap.Cont
 			return nil, err
 		}
 		b, _ := json.Marshal(mm)
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("mental_model_refresh",
@@ -199,7 +199,7 @@ func registerMCPMentalModelTools(mcpServer *server.MCPServer, bc *bootstrap.Cont
 			return nil, err
 		}
 		b, _ := json.Marshal(map[string]any{"versions": versions, "count": len(versions)})
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 
 	mcpServer.AddTool(mcp.NewTool("mental_model_delete",
@@ -251,7 +251,7 @@ func registerMCPMentalModelTools(mcpServer *server.MCPServer, bc *bootstrap.Cont
 			return nil, err
 		}
 		b, _ := json.Marshal(map[string]any{"results": results, "count": len(results)})
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+		return &mcp.CallToolResult{Content: memoryContent(b)}, nil
 	})
 	mcpServer.AddTool(mcp.NewTool("consolidate",
 		mcp.WithDescription(render("consolidate_description")),
