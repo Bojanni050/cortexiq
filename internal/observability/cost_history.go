@@ -27,6 +27,10 @@ const (
 	// daysPerMonth is an average month in a 365-day year, so Monthly*12 and
 	// Yearly (daily*365) always agree.
 	daysPerMonth = 365.0 / 12.0
+	// counterResetTolerance (USD) absorbs float64 summation-order noise between
+	// summing metric_counters in SQL and summing live samples in Go (~1e-15 at
+	// $10). A real counter reset drops by cents or dollars, never 1e-15.
+	counterResetTolerance = 1e-9
 )
 
 // CostBaseline is one past observation of the cumulative reasoner cost total.
@@ -65,15 +69,19 @@ func EstimateCost(now time.Time, currentTotal float64, baseline CostBaseline, fo
 		elapsed = 0
 	}
 	elapsedDays := elapsed.Hours() / 24
-	if currentTotal < baseline.CostTotal {
+	if baseline.CostTotal-currentTotal > counterResetTolerance {
 		return CostEstimate{
 			WindowDays: elapsedDays,
 			Reason:     "cost counter was reset since the baseline; waiting for new snapshots",
 		}
 	}
 
+	windowCost := currentTotal - baseline.CostTotal
+	if windowCost < 0 {
+		windowCost = 0
+	}
 	est := CostEstimate{
-		WindowCost: currentTotal - baseline.CostTotal,
+		WindowCost: windowCost,
 		WindowDays: elapsedDays,
 	}
 	if elapsed < MinCostEstimateWindow {

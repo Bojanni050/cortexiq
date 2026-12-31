@@ -70,6 +70,14 @@ func TestEstimateCostNotReady(t *testing.T) {
 			t.Errorf("WindowCost = %v, want 1 (still reported while warming up)", est.WindowCost)
 		}
 	})
+	t.Run("float summation noise is not a reset", func(t *testing.T) {
+		// Seen on production: SQL sum(metric_counters) and Go sum over live
+		// samples differed by 2e-15 from summing 82 tiny floats in another order.
+		est := EstimateCost(now, 10.842658554000001, CostBaseline{RecordedAt: now.Add(-2 * time.Hour), CostTotal: 10.842658554000003}, true)
+		if !est.Ready || est.WindowCost != 0 {
+			t.Fatalf("2e-15 float difference must clamp to 0, not report a reset: %+v", est)
+		}
+	})
 	t.Run("counter went backwards", func(t *testing.T) {
 		est := EstimateCost(now, 1, CostBaseline{RecordedAt: now.Add(-10 * 24 * time.Hour), CostTotal: 5}, true)
 		if est.Ready || est.WindowCost != 0 {
