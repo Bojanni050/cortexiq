@@ -4,16 +4,16 @@ Living page: what this build is, what is switched on, and what is still open.
 For the dated snapshot it replaces, see [handoff-2026-10-18](handoff-2026-10-18.md) —
 that file is history and is deliberately not updated.
 
-Last updated: 2026-12-29, `v0.1.163` is released and deployed (see [worklog.md](worklog.md) for the per-change session log).
+Last updated: 2026-12-31, `v0.1.165` is released and deployed (see [worklog.md](worklog.md) for the per-change session log).
 
 ## Build
 
 | | |
 |---|---|
-| Latest release | `v0.1.163`, 2026-12-29 (deployed) |
-| Release commit | `72feb67` |
+| Latest release | `v0.1.165`, 2026-12-31 (deployed) |
+| Release commit | `197ca4d` |
 | Every release | tagged and published; `gh release list` is the authoritative list |
-| Schema | `goose_db_version` reads `76`; migrations are append-only |
+| Schema | `goose_db_version` reads `77`; migrations are append-only |
 | How to check | `docker compose exec -T cortexiq /cortexiq version` — the image has no shell and `cortexiq` is not on `PATH`, so the absolute path matters |
 
 A binary built from a working tree reports `cortexiq dev (built from source)`.
@@ -931,3 +931,4 @@ What is left:
 - 2026-12-06: `v0.1.112` (47d510d) uitgerold: een entiteit kan hernoemd worden. `Brain.RenameEntity` (`internal/brain/entity_rename.go`) herschrijft `facts.entity` en beide uiteinden van elke relatie in één transactie en past daarna dezelfde opruiming als een merge toe (dubbele relaties samen, self-loops weg) via de SQL die merge en rename nu delen (`rewriteEntitySpellings` in `entity_rewrite.go`). Opgeslagen wordt de vorm van `NormalizeEntity`; wijkt de getypte naam daarvan af, dan zegt de bevestiging dat vóór er iets verandert. `POST /api/v1/entities/rename` met `{from,to,dry_run}`; lege of gelijke naam en een entiteit zonder feiten/relaties worden geweigerd (400/404). In de UI een `Rename…`-knop in de entiteitsrail. Geen migratie of nieuwe omgevingsvariabele. Back-up `backups/cortexiq-20261206T073627Z.dump` (geverifieerd). Productie draait 0.1.112, checkout `47d510d`, `/cortexiq version` geeft v0.1.112, `/healthz` 200, UI `/ui/` 200, vier containers up, 0 errors/panics in 3 minuten logs. Op prod een dry run gedaan op `Varnish (white-vision.nl server)` → `Varnish White Vision`: 1 feit, 0 relaties, opgeslagen vorm `varnish white vision`, niets gewijzigd.
 - 2026-12-29: `v0.1.161` (68db6a0) uitgerold rond 04:50 UTC (back-up `cortexiq-20261229T045055Z.dump`): nieuw CLI-commando `cortexiq reextract <namespace> [--from] [--to] [--limit] [--preview|--apply]` — heroverweegt geconsolideerde episodes (200+ tekens) zonder enig feit, een modelaanroep per episode, checkpoint ongemoeid, niets verwijderd. Stond bij uitrol nog niet in deze log; aangevuld bij controle op 29 dec. Productie draaide bij controle v0.1.161/68db6a0, `healthz`/`readyz` 200.
 - 2026-12-29: `v0.1.162` (71f8fe7) uitgerold (~06:15 UTC, back-up `cortexiq-20261229T061321Z.dump`): entiteitsnamen worden bij het wegschrijven gecase-fold (`foldEntityCase`, na de alias-lookup in `insertFact` en `storeRelationship`), zodat een hoofdlettervariant een entiteit niet meer in tweeën splitst en alias-doelen op de canonieke lowercase vorm landen. Feiten behouden notities en staarten. Geen migratie. Productie draait v0.1.162/71f8fe7, healthz/readyz/ui 200.
+- 2026-12-31: `v0.1.165` (`197ca4d`) uitgerold (~21:40 UTC, back-up `cortexiq-20261231T213836Z.dump`; voorganger `v0.1.164`/`18616ab` had back-up `cortexiq-20261231T212935Z.dump`): geschatte maandelijkse en jaarlijkse LLM-kosten op de Metrics-pagina naast de cumulatieve reasoner-kosten, berekend uit het verschil tussen de live `reasoner_cost_total` en snapshots in nieuwe tabel `llm_cost_snapshots` (migratie `00077`, elke minuut geschreven door `PGStore.Save`, 32 dagen bewaard; schema nu 77). Onder 1 uur meetdata `—` met warmdraai-toelichting, daarna extrapolatie met vermelding van het meetvenster, vanaf 30 dagen gemeten 30-daags gemiddelde. `v0.1.165` herstelt een vals positieve resetmelding door ~`2e-15` float64-optelverschil tussen SQL `sum()` en Go (`counterResetTolerance` van `1e-9` USD). Back-ups beide geverifieerd; `healthz`/`readyz`/`/ui/` 200, `cost_estimate` op `/api/v1/metrics` geeft op productie de verwachte warmdraai-reden en geen fouten in de logs.
