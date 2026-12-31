@@ -109,7 +109,16 @@ func (s PGStore) Save(ctx context.Context, values []CounterValue) error {
 			v.Name, labels, v.Value,
 		)
 	}
-	return s.Pool.SendBatch(ctx, batch).Close()
+	if err := s.Pool.SendBatch(ctx, batch).Close(); err != nil {
+		return err
+	}
+	// Best effort: a missed snapshot only delays the monthly/yearly estimate by
+	// a minute. The counter totals above are already saved, so do not report
+	// their write as failed.
+	if err := recordCostSnapshot(ctx, s.Pool); err != nil {
+		log.Printf("persist reasoner cost snapshot: %v", err)
+	}
+	return nil
 }
 
 // encodeLabels stores the label set as JSON. encoding/json orders map keys, so

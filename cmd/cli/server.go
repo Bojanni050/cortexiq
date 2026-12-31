@@ -14,6 +14,7 @@ import (
 	"github.com/Bojanni050/cortexiq/internal/auth"
 	"github.com/Bojanni050/cortexiq/internal/bootstrap"
 	"github.com/Bojanni050/cortexiq/internal/llmreg"
+	"github.com/Bojanni050/cortexiq/internal/observability"
 	"github.com/Bojanni050/cortexiq/internal/webui"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -61,6 +62,11 @@ func newHTTPMux(bc *bootstrap.Context) *http.ServeMux {
 		MetricsToken: metricsToken(bc),
 		Prices:       bc.Prices,
 		Login:        dashboardLogin(bc),
+	}
+	if bc.Pool != nil {
+		ui.CostBaseline = func(ctx context.Context, target time.Time) (observability.CostBaseline, bool, error) {
+			return observability.LoadCostBaseline(ctx, bc.Pool, target)
+		}
 	}
 	if bc.Config != nil {
 		ui.Models = webui.ModelEnv{

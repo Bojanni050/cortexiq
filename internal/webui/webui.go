@@ -4,6 +4,7 @@ package webui
 
 import (
 	"bytes"
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -21,6 +22,7 @@ import (
 	"github.com/Bojanni050/cortexiq/internal/llmreg"
 	"github.com/Bojanni050/cortexiq/internal/modelprice"
 	"github.com/Bojanni050/cortexiq/internal/models"
+	"github.com/Bojanni050/cortexiq/internal/observability"
 	"github.com/Bojanni050/cortexiq/internal/scope"
 )
 
@@ -49,6 +51,10 @@ type Handler struct {
 	// MetricsToken authenticates that scrape when the peer requires a Bearer
 	// token.
 	MetricsToken string
+	// CostBaseline loads a stored reasoner-cost snapshot from around target,
+	// used to project monthly and yearly LLM spend on the Metrics tab. Nil
+	// disables the projection (e.g. a handler without database access).
+	CostBaseline func(ctx context.Context, target time.Time) (observability.CostBaseline, bool, error)
 	// Prices is the refresher that owns the cost table, so a saved rate is
 	// republished here at once instead of waiting for the next catalogue
 	// refresh. When nil, the rate is stored and only a refresher that reads the

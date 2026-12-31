@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Bojanni050/cortexiq/internal/observability"
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 	"github.com/prometheus/common/expfmt"
@@ -182,6 +183,39 @@ func formatFloat(value float64) string {
 	return strconv.FormatFloat(value, 'g', -1, 64)
 }
 
+// costEstimate computes the monthly and yearly LLM cost projection without
+// ever failing the metrics response itself: an unreadable baseline or an
+// unreachable peer is reported as a reason inside cost_estimate.
+func (h *Handler) costEstimate(ctx context.Context, now time.Time, samples []metricSampleJSON, source string) *observability.CostEstimate {
+	if h.CostBaseline == nil {
+		return nil
+	}
+	// When the scrape of the counter owner failed and gatherMetrics fell back
+	// to this dashboard process's registry, reasoner_cost_total belongs to a
+	// different counter (usually zero) than the persisted snapshots.
+	if h.MetricsSource != "" && source != "mcp" {
+		return &observability.CostEstimate{
+			Reason: "the process that owns the LLM cost counters is unreachable",
+		}
+	}
+	current := 0.0
+	for _, m := range samples {
+		if m.Name == "reasoner_cost_total" {
+			current += m.Value
+		}
+	}
+
+	cctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	baseline, found, err := h.CostBaseline(cctx, now.Add(-observability.CostWindow))
+	if err != nil {
+		log.Printf("metrics: load reasoner cost baseline: %v", err)
+		return &observability.CostEstimate{Reason: "cost history could not be read from the database"}
+	}
+	est := observability.EstimateCost(now, current, baseline, found)
+	return &est
+}
+
 func (h *Handler) metrics(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
@@ -192,9 +226,11 @@ func (h *Handler) metrics(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
+	now := time.Now().UTC()
 	writeJSON(w, http.StatusOK, map[string]any{
-		"updated_at": time.Now().UTC(),
-		"source":     source,
-		"metrics":    metrics,
+		"updated_at":    now,
+		"source":        source,
+		"metrics":       metrics,
+		"cost_estimate": h.costEstimate(r.Context(), now, metrics, source),
 	})
 }

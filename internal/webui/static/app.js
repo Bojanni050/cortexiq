@@ -1287,12 +1287,14 @@ function renderFactCtx(f, episodes, w) {
     ${recordActions('facts', f.id)}`);
 }
 
-function stat(num, lbl, tab, tone) {
+function stat(num, lbl, tab, tone, title) {
   const inner = `<div class="num">${num}</div><div class="lbl">${lbl}</div>`;
   // a count is set large; a word (Healthy, a date) has to fit its tile
   const word = !/^[\d-]/.test(String(num));
   const cls = 'stat' + (tone ? ' ' + tone : '') + (word ? ' word' : '');
-  return tab ? `<button class="${cls} clickable" onclick="goTab('${tab}')" title="Open ${esc(lbl)}">${inner}</button>` : `<div class="${cls}">${inner}</div>`;
+  return tab
+    ? `<button class="${cls} clickable" onclick="goTab('${tab}')" title="${esc(title || 'Open ' + lbl)}">${inner}</button>`
+    : `<div class="${cls}"${title ? ` title="${esc(title)}"` : ''}>${inner}</div>`;
 }
 function goTab(id) {
   state.tab = id;
@@ -2397,19 +2399,54 @@ async function renderMetrics() {
     byStage.set(stage, (byStage.get(stage) || 0) + Number(m.value || 0));
   }
   const money = n => Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  const moneyFine = n => Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 });
   const costRows = [...byStage.entries()].sort((a, b) => b[1] - a[1])
     .map(([stage, v]) => `<tr><td class="mono">${esc(stage)}</td><td class="mono">${money(v)}</td></tr>`);
+  // The backend compares the live reasoner_cost_total sum with a stored
+  // snapshot over a known window, because a persisted counter outlives process
+  // uptime and must never be divided by it.
+  const est = (body && body.cost_estimate) || null;
+  const fmtSpan = days => {
+    const mins = Math.max(0, Number(days || 0) * 24 * 60);
+    if (mins < 1) return 'less than a minute';
+    if (mins < 60) return `${Math.round(mins)} min`;
+    const hrs = mins / 60;
+    if (hrs < 48) return `${hrs.toFixed(1)} hours`;
+    return `${Number(days).toFixed(1)} days`;
+  };
+  let estNote, estTitle;
+  if (est && est.ready) {
+    const span = fmtSpan(est.window_days);
+    estTitle = `Based on ${moneyFine(est.window_cost)} of reasoner spend over ${span}`;
+    estNote = est.extrapolated
+      ? `Estimated monthly and yearly LLM costs (USD) are projected from ${moneyFine(est.window_cost)} of reasoner spend over the last ${span}, extrapolated to a month (30.42 days) and a year (365 days) at that rate. Once 30 days of history is stored, monthly uses measured 30-day spend. Excludes unpriced calls.`
+      : `Estimated monthly LLM cost (USD) averages ${moneyFine(est.window_cost)} of reasoner spend measured over the last ${span} to a 30.42-day month; yearly is twelve of those months (365 days). Excludes unpriced calls.`;
+  } else if (est && (!est.reason || /collecting baseline|first cost snapshot/.test(est.reason))) {
+    estTitle = est.reason || 'Collecting cost history';
+    estNote = `Collecting cost history for monthly and yearly LLM estimates: ${moneyFine(est.window_cost)} measured over the last ${fmtSpan(est.window_days)}. A cost baseline is saved every minute; projections appear after 1 hour of recorded spend and use a full 30-day window once 30 days of history exist.`;
+  } else if (est) {
+    estTitle = est.reason;
+    estNote = `Monthly and yearly LLM cost estimates are unavailable right now: ${est.reason}.`;
+  } else {
+    estTitle = 'Cost projection not configured';
+    estNote = 'Monthly and yearly LLM cost estimates are not configured on this server.';
+  }
   // The split deployment records these counters on the MCP process, not in the
   // dashboard process that serves this page; say which one is shown.
   const source = body && body.source === 'mcp' ? 'consolidation process' : 'dashboard process';
   document.getElementById('content').innerHTML =
-    `<div class="stats">
+    `<div class="stats" style="margin-bottom:10px">
       ${stat(money(cost), 'Estimated reasoner cost')}
+      ${stat(est && est.ready ? money(est.monthly) : '—', 'Estimated monthly LLM cost', '', '', estTitle)}
+      ${stat(est && est.ready ? money(est.yearly) : '—', 'Estimated yearly LLM cost', '', '', estTitle)}
       ${stat(unpriced.toLocaleString(), 'Unpriced reasoner calls')}
-      ${stat(items.length, 'Metric samples')}
-      ${stat(byName.size, 'Metric families')}
+    </div>` +
+    `<p class="muted" style="margin:0 0 20px">${esc(estNote)}</p>` +
+    `<div class="stats">
       ${stat(prompt.toLocaleString(), 'Reasoner prompt tokens')}
       ${stat(completion.toLocaleString(), 'Reasoner completion tokens')}
+      ${stat(items.length, 'Metric samples')}
+      ${stat(byName.size, 'Metric families')}
     </div>` +
     (costRows.length ? `<div class="card"><h2>Estimated cost by stage</h2><div class="tablewrap"><table><thead><tr><th>Stage</th><th>Cost (configured unit)</th></tr></thead><tbody>${costRows.join('')}</tbody></table></div></div>` : '') +
     hint +
